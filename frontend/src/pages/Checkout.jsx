@@ -143,8 +143,11 @@ function Checkout() {
     setCouponError('');
   };
 
+  // Si la respuesta se pierde y se vuelve a intentar, el servidor reconoce el mismo pedido por su
+  // request_id y no crea otro. Al cambiar algo del pedido, el identificador también cambia.
+  const lastRequest = useRef({});
   const createOrder = async () => {
-    const { order } = await orderService.createOrder({
+    const content = {
       items: cartItems.map((item) => ({
         product_id: item.id,
         quantity: item.quantity,
@@ -159,7 +162,10 @@ function Checkout() {
       payment_method: formData.payment_method,
       special_instructions: formData.special_instructions,
       couponId: appliedCoupon?.id
-    });
+    };
+    const key = JSON.stringify(content);
+    if (lastRequest.current.key !== key) lastRequest.current = { key, id: crypto.randomUUID?.() };
+    const { order } = await orderService.createOrder({ ...content, request_id: lastRequest.current.id });
     return order;
   };
 

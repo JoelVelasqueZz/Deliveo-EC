@@ -202,6 +202,13 @@ const UserManagement = () => {
       : <span className="badge badge-warning">Inactivo</span>;
   };
 
+  // has_password puede ser null: cuenta antigua de Google de la que no se sabe
+  const getAccessLabel = ({ google, has_password: hasPassword }) => {
+    if (!google) return hasPassword === false ? 'Sin contraseña válida' : 'Contraseña';
+    if (hasPassword) return 'Google y contraseña';
+    return hasPassword === false ? 'Solo Google' : 'Google (contraseña sin confirmar)';
+  };
+
   const formatDate = (dateString) => {
     if (!dateString) return 'Nunca';
     const date = new Date(dateString);
@@ -344,7 +351,11 @@ const UserManagement = () => {
                     <tr key={user.id}>
                       <td>{user.id}</td>
                       <td>{user.name}</td>
-                      <td>{user.email}</td>
+                      <td>
+                        {user.email}
+                        <br />
+                        <small className="text-muted">{getAccessLabel(user)}</small>
+                      </td>
                       <td>{user.phone || '-'}</td>
                       <td>{getRoleBadge(user.role)}</td>
                       <td>{getStatusBadge(user.is_active)}</td>
@@ -443,6 +454,13 @@ const UserManagement = () => {
                   <div className="form-group">
                     <label className="form-label">Teléfono</label>
                     <p>{selectedUser.phone || 'No proporcionado'}</p>
+                  </div>
+                </div>
+
+                <div className="form-row">
+                  <div className="form-group">
+                    <label className="form-label">Entra con</label>
+                    <p>{getAccessLabel(selectedUser)}</p>
                   </div>
                 </div>
 

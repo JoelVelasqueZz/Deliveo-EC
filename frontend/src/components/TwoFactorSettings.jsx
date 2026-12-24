@@ -14,6 +14,7 @@ function TwoFactorSettings() {
 
   // Con los dos pasos activos, el cambio espera a que se confirme la identidad
   const [canUseCode, setCanUseCode] = useState(false);
+  const [hasPassword, setHasPassword] = useState(true);
   const [pendingChange, setPendingChange] = useState(null); // { enabled, method }
   const [permiso, setPermiso] = useState();
 
@@ -37,6 +38,7 @@ function TwoFactorSettings() {
       setEnabled(data.enabled || false);
       setMethod(data.method || 'email');
       setCanUseCode(Boolean(data.codigoDisponible));
+      setHasPassword(data.tieneContrasena !== false);
 
     } catch (error) {
       console.error('❌ [2FA Settings] Error cargando estado:', error?.message);
@@ -235,6 +237,7 @@ function TwoFactorSettings() {
       {pendingChange && (
         <ConfirmIdentityModal
           canUseCode={canUseCode}
+          hasPassword={hasPassword}
           onCancel={() => setPendingChange(null)}
           onConfirmed={async (newPermiso) => {
             const change = pendingChange;

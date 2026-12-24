@@ -2,9 +2,9 @@ import { useState } from 'react';
 import twoFactorService from '../services/twoFactorService';
 import './TwoFactorSettings.css';
 
-// Pide la contraseña, o un código si la cuenta entra con Google, antes de quitar o cambiar los
-// dos pasos. onConfirmed recibe el permiso de un solo uso que da el servidor.
-function ConfirmIdentityModal({ canUseCode, onConfirmed, onCancel }) {
+// Pide la contraseña antes de quitar o cambiar los dos pasos, o un código si la cuenta es de Google
+// y no tiene contraseña (o no se sabe). onConfirmed recibe el permiso de un solo uso que da el servidor.
+function ConfirmIdentityModal({ canUseCode, hasPassword, onConfirmed, onCancel }) {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [challenge, setChallenge] = useState(null); // { challengeId, method }
@@ -63,6 +63,8 @@ function ConfirmIdentityModal({ canUseCode, onConfirmed, onCancel }) {
               autoFocus
             />
           </>
+        ) : !hasPassword ? (
+          <p>Entras con Google y no tienes contraseña. Pide un código para cambiar la verificación en dos pasos.</p>
         ) : (
           <>
             <p>Escribe tu contraseña para cambiar la verificación en dos pasos:</p>
@@ -82,16 +84,18 @@ function ConfirmIdentityModal({ canUseCode, onConfirmed, onCancel }) {
         {error && <div className="alert alert-error" role="alert"><p>⚠️ {error}</p></div>}
 
         <div className="modal-actions">
-          <button
-            type="submit"
-            className="btn btn-primary"
-            disabled={busy || (challenge ? code.length !== 6 : !password)}
-          >
-            {busy ? 'Comprobando...' : 'Confirmar'}
-          </button>
+          {(hasPassword || challenge) && (
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={busy || (challenge ? code.length !== 6 : !password)}
+            >
+              {busy ? 'Comprobando...' : 'Confirmar'}
+            </button>
+          )}
           {canUseCode && (
-            <button type="button" className="btn btn-secondary" onClick={requestCode} disabled={busy}>
-              {challenge ? 'Pedir otro código' : 'Entro con Google: usar un código'}
+            <button type="button" className={`btn ${hasPassword || challenge ? 'btn-secondary' : 'btn-primary'}`} onClick={requestCode} disabled={busy}>
+              {challenge ? 'Pedir otro código' : hasPassword ? 'Entro con Google: usar un código' : 'Pedir código'}
             </button>
           )}
           <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={busy}>
