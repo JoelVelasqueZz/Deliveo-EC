@@ -8,7 +8,6 @@ const couponController = {
    */
   getAllCoupons: async (req, res) => {
     try {
-      console.log('📋 [Coupons] Obteniendo cupones activos...');
 
       const result = await pool.query(
         `SELECT id, code, name, description, type, value,
@@ -19,15 +18,13 @@ const couponController = {
          ORDER BY created_at DESC`
       );
 
-      console.log(`✅ [Coupons] ${result.rows.length} cupones encontrados`);
-
       res.json({
         success: true,
         coupons: result.rows
       });
 
     } catch (error) {
-      console.error('❌ [Coupons] Error:', error);
+      console.error('❌ [Coupons] Error:', error.message);
       res.status(500).json({ error: 'Error al obtener cupones' });
     }
   },
@@ -39,7 +36,6 @@ const couponController = {
   getAvailableCoupons: async (req, res) => {
     try {
       const userId = req.user.userId;
-      console.log(`📋 [Coupons] Obteniendo cupones para usuario: ${userId}`);
 
       // Verificar si es primera compra
       const ordersResult = await pool.query(
@@ -92,8 +88,6 @@ const couponController = {
         };
       });
 
-      console.log(`✅ [Coupons] ${result.rows.length} cupones encontrados para el usuario`);
-
       res.json({
         success: true,
         coupons: couponsWithStatus,
@@ -101,7 +95,7 @@ const couponController = {
       });
 
     } catch (error) {
-      console.error('❌ [Coupons] Error:', error);
+      console.error('❌ [Coupons] Error:', error.message);
       res.status(500).json({ error: 'Error al obtener cupones disponibles' });
     }
   },
@@ -153,7 +147,7 @@ const couponController = {
       if (error instanceof CuponInvalido) {
         return res.status(400).json({ error: error.message });
       }
-      console.error('❌ [Coupons] Error validando cupón:', error);
+      console.error('❌ [Coupons] Error validando cupón:', error.message);
       res.status(500).json({ error: 'Error al validar cupón' });
     }
   },
@@ -166,8 +160,6 @@ const couponController = {
     try {
       const userId = req.user.userId;
 
-      console.log(`📜 [Coupons] Obteniendo historial para usuario: ${userId}`);
-
       const result = await pool.query(
         `SELECT cu.*, c.code, c.name, c.type, c.value, o.total as order_total
          FROM coupon_usage cu
@@ -178,15 +170,13 @@ const couponController = {
         [userId]
       );
 
-      console.log(`✅ [Coupons] ${result.rows.length} cupones usados`);
-
       res.json({
         success: true,
         history: result.rows
       });
 
     } catch (error) {
-      console.error('❌ [Coupons] Error:', error);
+      console.error('❌ [Coupons] Error:', error.message);
       res.status(500).json({ error: 'Error al obtener historial' });
     }
   }

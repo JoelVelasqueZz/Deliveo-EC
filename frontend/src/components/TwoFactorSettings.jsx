@@ -25,23 +25,14 @@ function TwoFactorSettings() {
 
   const loadTwoFactorStatus = async () => {
     try {
-      console.log('📊 [2FA Settings] Cargando estado actual...');
 
       const data = await twoFactorService.getStatus();
-
-      console.log('📊 [2FA Settings] Estado recibido del backend:', data);
-      console.log('📊 [2FA Settings] Enabled:', data.enabled);
-      console.log('📊 [2FA Settings] Method:', data.method);
 
       setEnabled(data.enabled || false);
       setMethod(data.method || 'email');
 
-      console.log('✅ [2FA Settings] Estados actualizados:', {
-        enabled: data.enabled,
-        method: data.method
-      });
     } catch (error) {
-      console.error('❌ [2FA Settings] Error cargando estado:', error);
+      console.error('❌ [2FA Settings] Error cargando estado:', error?.message);
       console.error('❌ [2FA Settings] Error completo:', error.response?.data);
       setEnabled(false);
       setMethod('email');
@@ -53,16 +44,14 @@ function TwoFactorSettings() {
       setSettingUpTotp(true);
       setMessage('');
 
-      console.log('🔐 [TOTP] Iniciando configuración...');
       const data = await totpService.setupTotp();
 
       setQrCode(data.qrCode);
       setTotpSecret(data.secret);
       setShowTotpSetup(true);
 
-      console.log('✅ [TOTP] QR Code generado');
     } catch (error) {
-      console.error('❌ [TOTP] Error:', error);
+      console.error('❌ [TOTP] Error:', error?.message);
       alert('Error al configurar TOTP');
     } finally {
       setSettingUpTotp(false);
@@ -79,10 +68,7 @@ function TwoFactorSettings() {
       setSaving(true);
       setMessage('');
 
-      console.log('🔐 [TOTP] Verificando código...');
       await totpService.enableTotp(totpVerifyCode, totpSecret);
-
-      console.log('✅ [TOTP] TOTP activado');
 
       setEnabled(true);
       setMethod('totp');
@@ -94,7 +80,7 @@ function TwoFactorSettings() {
       setMessage('✅ Authenticator App configurado exitosamente');
       setTimeout(() => setMessage(''), 5000);
     } catch (error) {
-      console.error('❌ [TOTP] Error:', error);
+      console.error('❌ [TOTP] Error:', error?.message);
       alert('Código inválido. Intenta de nuevo.');
     } finally {
       setSaving(false);
@@ -127,7 +113,7 @@ function TwoFactorSettings() {
         setTimeout(() => setMessage(''), 5000);
       }
     } catch (error) {
-      console.error('Error al cambiar 2FA:', error);
+      console.error('Error al cambiar 2FA:', error?.message);
       alert('Error al actualizar configuración de 2FA');
     } finally {
       setSaving(false);

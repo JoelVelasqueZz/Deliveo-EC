@@ -15,7 +15,7 @@ const adminMiddleware = (req, res, next) => {
     next();
 
   } catch (error) {
-    console.error('Error en middleware de admin:', error);
+    console.error('Error en middleware de admin:', error.message);
     return res.status(500).json({ error: 'Error al verificar permisos' });
   }
 };

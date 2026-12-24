@@ -18,7 +18,7 @@ const getCategories = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al obtener categorías:', error);
+    console.error('Error al obtener categorías:', error.message);
     res.status(500).json({ error: 'Error al obtener categorías' });
   }
 };
@@ -44,7 +44,7 @@ const getCategoryById = async (req, res) => {
     res.json({ category: result.rows[0] });
 
   } catch (error) {
-    console.error('Error al obtener categoría:', error);
+    console.error('Error al obtener categoría:', error.message);
     res.status(500).json({ error: 'Error al obtener categoría' });
   }
 };
@@ -84,7 +84,7 @@ const getProducts = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al obtener productos:', error);
+    console.error('Error al obtener productos:', error.message);
     res.status(500).json({ error: 'Error al obtener productos' });
   }
 };
@@ -127,7 +127,7 @@ const getProductById = async (req, res) => {
     res.json({ product });
 
   } catch (error) {
-    console.error('Error al obtener producto:', error);
+    console.error('Error al obtener producto:', error.message);
     res.status(500).json({ error: 'Error al obtener producto' });
   }
 };
@@ -154,7 +154,7 @@ const getProductsByCategory = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al obtener productos por categoría:', error);
+    console.error('Error al obtener productos por categoría:', error.message);
     res.status(500).json({ error: 'Error al obtener productos' });
   }
 };
@@ -194,7 +194,7 @@ const searchProducts = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al buscar productos:', error);
+    console.error('Error al buscar productos:', error.message);
     res.status(500).json({ error: 'Error al buscar productos' });
   }
 };
@@ -223,7 +223,7 @@ const createCategory = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al crear categoría:', error);
+    console.error('Error al crear categoría:', error.message);
     res.status(500).json({ error: 'Error al crear categoría' });
   }
 };
@@ -258,7 +258,7 @@ const updateCategory = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al actualizar categoría:', error);
+    console.error('Error al actualizar categoría:', error.message);
     res.status(500).json({ error: 'Error al actualizar categoría' });
   }
 };
@@ -297,7 +297,7 @@ const deleteCategory = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al eliminar categoría:', error);
+    console.error('Error al eliminar categoría:', error.message);
     res.status(500).json({ error: 'Error al eliminar categoría' });
   }
 };
@@ -319,7 +319,7 @@ const getAllCategoriesAdmin = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al obtener categorías:', error);
+    console.error('Error al obtener categorías:', error.message);
     res.status(500).json({ error: 'Error al obtener categorías' });
   }
 };
@@ -366,7 +366,7 @@ const createProduct = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al crear producto:', error);
+    console.error('Error al crear producto:', error.message);
     res.status(500).json({ error: 'Error al crear producto' });
   }
 };
@@ -417,7 +417,7 @@ const updateProduct = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al actualizar producto:', error);
+    console.error('Error al actualizar producto:', error.message);
     res.status(500).json({ error: 'Error al actualizar producto' });
   }
 };
@@ -448,7 +448,7 @@ const deleteProduct = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al eliminar producto:', error);
+    console.error('Error al eliminar producto:', error.message);
     res.status(500).json({ error: 'Error al eliminar producto' });
   }
 };
@@ -478,7 +478,7 @@ const toggleProductAvailability = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al cambiar disponibilidad:', error);
+    console.error('Error al cambiar disponibilidad:', error.message);
     res.status(500).json({ error: 'Error al cambiar disponibilidad' });
   }
 };
@@ -523,7 +523,7 @@ const getAllProductsAdmin = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al obtener productos:', error);
+    console.error('Error al obtener productos:', error.message);
     res.status(500).json({ error: 'Error al obtener productos' });
   }
 };
@@ -549,7 +549,7 @@ const getProductExtrasAdmin = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al obtener extras:', error);
+    console.error('Error al obtener extras:', error.message);
     res.status(500).json({ error: 'Error al obtener extras' });
   }
 };
@@ -583,7 +583,7 @@ const createExtra = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al crear extra:', error);
+    console.error('Error al crear extra:', error.message);
     res.status(500).json({ error: 'Error al crear extra' });
   }
 };
@@ -622,7 +622,7 @@ const updateExtra = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al actualizar extra:', error);
+    console.error('Error al actualizar extra:', error.message);
     res.status(500).json({ error: 'Error al actualizar extra' });
   }
 };
@@ -649,7 +649,7 @@ const deleteExtra = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al eliminar extra:', error);
+    console.error('Error al eliminar extra:', error.message);
     res.status(500).json({ error: 'Error al eliminar extra' });
   }
 };

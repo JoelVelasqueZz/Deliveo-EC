@@ -39,7 +39,7 @@ const getUserStats = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al obtener estadísticas de usuarios:', error);
+    console.error('Error al obtener estadísticas de usuarios:', error.message);
     res.status(500).json({ error: 'Error al obtener estadísticas' });
   }
 };
@@ -107,7 +107,7 @@ const getAllUsers = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al obtener usuarios:', error);
+    console.error('Error al obtener usuarios:', error.message);
     res.status(500).json({ error: 'Error al obtener usuarios' });
   }
 };
@@ -154,7 +154,7 @@ const getUserById = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al obtener usuario:', error);
+    console.error('Error al obtener usuario:', error.message);
     res.status(500).json({ error: 'Error al obtener usuario' });
   }
 };
@@ -203,7 +203,7 @@ const changeUserRole = async (req, res) => {
     );
 
     // TODO: Registrar cambio en tabla de auditoría si existe
-    console.log(`Admin ${adminId} cambió el rol de usuario ${id} a ${role}. Notas: ${notes || 'N/A'}`);
+    console.log(`Admin ${adminId} cambió el rol de usuario ${id} a ${role}.`);
 
     res.json({
       success: true,
@@ -212,7 +212,7 @@ const changeUserRole = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al cambiar rol:', error);
+    console.error('Error al cambiar rol:', error.message);
     res.status(500).json({ error: 'Error al cambiar rol' });
   }
 };
@@ -261,7 +261,7 @@ const toggleUserStatus = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al cambiar estado:', error);
+    console.error('Error al cambiar estado:', error.message);
     res.status(500).json({ error: 'Error al cambiar estado' });
   }
 };
@@ -309,7 +309,7 @@ const deleteUser = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al eliminar usuario:', error);
+    console.error('Error al eliminar usuario:', error.message);
     res.status(500).json({ error: 'Error al eliminar usuario' });
   }
 };
@@ -341,7 +341,7 @@ const getUserOrderStats = async (req, res) => {
         stats: statsResponse.data.stats || {}
       });
     } catch (error) {
-      console.error('Error al obtener estadísticas de pedidos:', error);
+      console.error('Error al obtener estadísticas de pedidos:', error.message);
       res.json({
         success: true,
         stats: {
@@ -354,7 +354,7 @@ const getUserOrderStats = async (req, res) => {
     }
 
   } catch (error) {
-    console.error('Error al obtener estadísticas del usuario:', error);
+    console.error('Error al obtener estadísticas del usuario:', error.message);
     res.status(500).json({ error: 'Error al obtener estadísticas' });
   }
 };

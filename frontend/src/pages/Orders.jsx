@@ -21,13 +21,7 @@ function Orders() {
         setError(''); // Limpiar error previo
         const statusFilter = filter === 'all' ? null : filter;
 
-        console.log('📋 [Orders.jsx] Filtro activo:', filter);
-        console.log('📋 [Orders.jsx] Enviando a API:', statusFilter);
-
         const data = await orderService.getUserOrders(statusFilter);
-
-        console.log('📦 [Orders.jsx] Datos recibidos:', data);
-        console.log('✅ [Orders.jsx] Total órdenes:', data.orders?.length || 0);
 
         const newOrders = data.orders || [];
 
@@ -36,8 +30,7 @@ function Orders() {
 
         setOrders(newOrders);
       } catch (err) {
-        console.error('❌ [Orders.jsx] Error al cargar órdenes:', err);
-        console.error('Error details:', err.response?.data);
+        console.error('❌ [Orders.jsx] Error al cargar órdenes:', err?.message);
         setError('Error al cargar tus pedidos');
         setOrders([]);
       } finally {
@@ -60,12 +53,6 @@ function Orders() {
     if (!user) return;
 
     newOrders.forEach(newOrder => {
-      const previousOrder = previousOrdersRef.current[newOrder.id];
-
-      if (previousOrder && previousOrder.status !== newOrder.status) {
-        console.log(`📊 [Orders.jsx] Pedido ${newOrder.id} cambió de ${previousOrder.status} → ${newOrder.status}`);
-      }
-
       // Actualizar referencia con el estado actual
       previousOrdersRef.current[newOrder.id] = {
         status: newOrder.status
@@ -121,7 +108,7 @@ function Orders() {
       const data = await orderService.getUserOrders(statusFilter);
       setOrders(data.orders);
     } catch (err) {
-      console.error('Error al cancelar pedido:', err);
+      console.error('Error al cancelar pedido:', err?.message);
       setError(err.response?.data?.error || 'No se pudo cancelar el pedido');
     }
   };

@@ -17,16 +17,8 @@ function Checkout() {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  // Debug: Log del usuario al cargar el componente
   useEffect(() => {
-    console.log('🛒 Checkout - Componente cargado');
-    console.log('👤 Usuario en Checkout:', user);
-    if (user) {
-      console.log('📧 Email del usuario:', user.email);
-      console.log('👤 Nombre del usuario:', user.name);
-      console.log('🆔 ID del usuario:', user.id);
-      console.log('🎭 Role del usuario:', user.role);
-    } else {
+    if (!user) {
       console.warn('⚠️ No hay usuario en el contexto');
     }
   }, [user]);
@@ -55,7 +47,7 @@ function Checkout() {
           setUseNewAddress(true);
         }
       } catch (err) {
-        console.error('Error al cargar direcciones:', err);
+        console.error('Error al cargar direcciones:', err?.message);
         // Si hay error, permitir ingresar dirección manualmente
         setUseNewAddress(true);
       } finally {
@@ -70,17 +62,14 @@ function Checkout() {
   useEffect(() => {
     const loadCards = async () => {
       try {
-        console.log('💳 Cargando tarjetas guardadas...');
         const data = await cardService.getCards();
         setSavedCards(data.cards || []);
-        console.log('💳 Tarjetas cargadas:', data.cards?.length || 0);
 
         // Auto-seleccionar tarjeta predeterminada si hay tarjetas
         const defaultCard = data.cards?.find(card => card.is_default);
         if (defaultCard) {
           setSelectedCardId(defaultCard.id);
           setUseNewCard(false);
-          console.log('💳 Tarjeta predeterminada seleccionada:', defaultCard.id);
         } else if (data.cards && data.cards.length > 0) {
           // Si hay tarjetas pero ninguna es predeterminada, no seleccionar ninguna
           setUseNewCard(false);
@@ -89,7 +78,7 @@ function Checkout() {
           setUseNewCard(true);
         }
       } catch (error) {
-        console.error('Error cargando tarjetas:', error);
+        console.error('Error cargando tarjetas:', error?.message);
         // Si hay error, permitir ingresar tarjeta manualmente
         setUseNewCard(true);
       }
@@ -188,8 +177,6 @@ function Checkout() {
       setValidatingCoupon(true);
       setCouponError('');
 
-      console.log('🎟️ Validando cupón:', couponCode);
-
       // Calcular subtotal
       const subtotal = getCartTotal();
 
@@ -199,11 +186,10 @@ function Checkout() {
       if (response.valid) {
         setAppliedCoupon(response.coupon);
         setDiscountAmount(response.discountAmount);
-        console.log('✅ Cupón aplicado:', response);
       }
 
     } catch (error) {
-      console.error('❌ Error validando cupón:', error);
+      console.error('❌ Error validando cupón:', error?.message);
       setCouponError(error.response?.data?.error || 'Cupón no válido');
       setAppliedCoupon(null);
       setDiscountAmount(0);
@@ -221,9 +207,6 @@ function Checkout() {
   };
 
   const handleSubmit = async () => {
-    console.log('🎯 handleSubmit LLAMADO');
-    console.log('📋 formData:', formData);
-    console.log('🛒 cartItems:', cartItems);
 
     setError('');
 
@@ -239,8 +222,6 @@ function Checkout() {
       alert('❌ Por favor selecciona un método de pago');
       return;
     }
-
-    console.log('✅ Validación pasada, continuando...');
 
     // Si es tarjeta o transferencia, mostrar el formulario de pago
     if (formData.payment_method === 'card' || formData.payment_method === 'transfer') {
@@ -301,13 +282,9 @@ function Checkout() {
       if (appliedCoupon) {
         orderData.couponId = appliedCoupon.id;
         orderData.discountAmount = discountAmount;
-        console.log('🎟️ Cupón incluido en la orden:', appliedCoupon.code);
       }
 
-      console.log('Enviando orden:', orderData);
-
       const orderResponse = await orderService.createOrder(orderData);
-      console.log('✅ Orden creada:', orderResponse);
 
       const paymentData = {
         order_id: orderResponse.order.id,
@@ -317,9 +294,6 @@ function Checkout() {
       await paymentService.processPayment(paymentData);
 
       // Debug: Verificar datos del usuario
-      console.log('🔍 Usuario actual:', user);
-      console.log('🔍 Email del usuario:', user?.email);
-      console.log('🔍 Nombre del usuario:', user?.name);
 
       // Enviar email de confirmación (no bloqueante)
       sendOrderConfirmation({
@@ -331,13 +305,12 @@ function Checkout() {
         paymentMethod: formData.payment_method,
         deliveryAddress: `${formData.street}, ${formData.city}${formData.postal_code ? ', ' + formData.postal_code : ''}`,
         createdAt: new Date()
-      }).catch(err => console.error('Error al enviar email (no crítico):', err));
+      }).catch(err => console.error('Error al enviar email (no crítico):', err?.message));
 
       clearCart();
       navigate('/orders');
     } catch (err) {
-      console.error('Error al procesar pedido:', err);
-      console.error('Response:', err.response);
+      console.error('Error al procesar pedido:', err?.message);
       setError(err.response?.data?.error || 'Error al procesar el pedido');
     } finally {
       setLoading(false);
@@ -345,11 +318,6 @@ function Checkout() {
   };
 
   const handleCardPayment = async (paymentInfo) => {
-    console.log('🎯🎯🎯 handleCardPayment INICIADO 🎯🎯🎯');
-    console.log('💳 Datos de pago recibidos:', paymentInfo);
-    console.log('📦 Datos de orden pendiente:', pendingOrderData);
-    console.log('🛒 Items en carrito:', cartItems);
-    console.log('📊 Cantidad de items:', cartItems?.length || 0);
 
     setLoading(true);
 
@@ -365,9 +333,7 @@ function Checkout() {
       }
 
       // PASO 1: Crear la orden en la base de datos
-      console.log('📤 Enviando orden a la base de datos...');
       const orderResponse = await orderService.createOrder(pendingOrderData);
-      console.log('✅ Orden creada exitosamente:', orderResponse);
 
       // Verificar que la orden se creó correctamente
       if (!orderResponse.order || !orderResponse.order.id) {
@@ -375,7 +341,6 @@ function Checkout() {
       }
 
       // PASO 2: Procesar el pago
-      console.log('💳 Procesando pago para orden:', orderResponse.order.id);
       const paymentData = {
         order_id: orderResponse.order.id,
         payment_method: 'card',
@@ -385,12 +350,9 @@ function Checkout() {
       };
 
       await paymentService.processPayment(paymentData);
-      console.log('✅ Pago procesado exitosamente');
 
       // PASO 3: Enviar email de confirmación (no bloqueante)
       // Debug: Verificar datos del usuario
-      console.log('🔍 Usuario actual (tarjeta):', user);
-      console.log('🔍 Email del usuario (tarjeta):', user?.email);
 
       sendOrderConfirmation({
         orderId: orderResponse.order.id,
@@ -401,15 +363,9 @@ function Checkout() {
         paymentMethod: 'card',
         deliveryAddress: `${pendingOrderData.delivery_address.street}, ${pendingOrderData.delivery_address.city}${pendingOrderData.delivery_address.postal_code ? ', ' + pendingOrderData.delivery_address.postal_code : ''}`,
         createdAt: new Date()
-      }).catch(err => console.error('Error al enviar email (no crítico):', err));
+      }).catch(err => console.error('Error al enviar email (no crítico):', err?.message));
 
       // PASO 3.5: Guardar tarjeta si el usuario lo solicitó y usó una nueva tarjeta
-      console.log('🔍 [Checkout] Verificando si guardar tarjeta:', {
-        saveCardForFuture,
-        useNewCard,
-        hasCardholderName: !!paymentInfo.cardholderName,
-        paymentInfo
-      });
 
       if (saveCardForFuture && useNewCard && paymentInfo.cardholderName) {
         try {
@@ -422,36 +378,22 @@ function Checkout() {
             is_default: savedCards.length === 0 // Primera tarjeta como predeterminada
           };
 
-          console.log('💾 [Checkout] Guardando tarjeta para usos futuros...');
-          console.log('💾 [Checkout] Datos a guardar:', cardDataToSave);
-
           await cardService.saveCard(cardDataToSave);
 
-          console.log('✅ [Checkout] Tarjeta guardada exitosamente');
         } catch (cardError) {
-          console.error('⚠️ [Checkout] Error guardando tarjeta (no crítico):', cardError);
-          console.error('⚠️ [Checkout] Detalles del error:', cardError.response?.data || cardError.message);
+          console.error('⚠️ [Checkout] Error guardando tarjeta (no crítico):', cardError?.message);
           // No fallar el checkout si falla guardar la tarjeta
         }
-      } else {
-        console.log('ℹ️ [Checkout] No se guardará la tarjeta:', {
-          saveCardForFuture: saveCardForFuture ? 'SÍ marcado' : 'NO marcado',
-          useNewCard: useNewCard ? 'Usando nueva tarjeta' : 'Usando tarjeta guardada',
-          hasCardholderName: paymentInfo.cardholderName ? 'SÍ tiene nombre' : 'NO tiene nombre'
-        });
       }
 
       // PASO 4: SOLO AHORA limpiar el carrito (después de que todo fue exitoso)
-      console.log('🧹 Limpiando carrito...');
       clearCart();
 
       // PASO 5: Redirigir a órdenes
-      console.log('🎉 Redirigiendo a /orders');
       navigate('/orders');
 
     } catch (err) {
-      console.error('❌ Error al procesar pago con tarjeta:', err);
-      console.error('Detalles del error:', err.response || err);
+      console.error('❌ Error al procesar pago con tarjeta:', err?.message);
 
       const errorMessage = err.response?.data?.error || err.message || 'Error al procesar el pago';
       setError(errorMessage);
@@ -468,13 +410,11 @@ function Checkout() {
   const createTransferOrder = async () => {
     // Prevenir doble ejecución
     if (creatingOrder) {
-      console.log('⚠️ Ya se está creando una orden, ignorando...');
       return;
     }
 
     // Si ya hay confirmationUrl, no crear otra orden
     if (confirmationUrl) {
-      console.log('⚠️ Ya existe URL de confirmación, no crear orden duplicada');
       return;
     }
 
@@ -482,8 +422,6 @@ function Checkout() {
     setLoading(true);
 
     try {
-      console.log('🏦 createTransferOrder INICIADO');
-      console.log('📦 Datos de orden pendiente:', pendingOrderData);
 
       // Validar que tengamos datos de orden
       if (!pendingOrderData) {
@@ -494,9 +432,7 @@ function Checkout() {
         throw new Error('No hay items en la orden');
       }
 
-      console.log('📤 Creando orden en la base de datos...');
       const orderResponse = await orderService.createOrder(pendingOrderData);
-      console.log('✅ Orden creada:', orderResponse);
 
       // Verificar que la orden se creó correctamente
       if (!orderResponse.order || !orderResponse.order.id) {
@@ -508,13 +444,10 @@ function Checkout() {
 
       if (orderResponse.confirmationUrl) {
         setConfirmationUrl(orderResponse.confirmationUrl);
-        console.log('📱 URL de confirmación generada:', orderResponse.confirmationUrl);
       }
 
       // Enviar email de confirmación (no bloqueante)
       // Debug: Verificar datos del usuario
-      console.log('🔍 Usuario actual (transferencia):', user);
-      console.log('🔍 Email del usuario (transferencia):', user?.email);
 
       sendOrderConfirmation({
         orderId: orderResponse.order.id,
@@ -525,13 +458,10 @@ function Checkout() {
         paymentMethod: 'transfer',
         deliveryAddress: `${pendingOrderData.delivery_address.street}, ${pendingOrderData.delivery_address.city}${pendingOrderData.delivery_address.postal_code ? ', ' + pendingOrderData.delivery_address.postal_code : ''}`,
         createdAt: new Date()
-      }).catch(err => console.error('Error al enviar email (no crítico):', err));
-
-      console.log('✅ Orden de transferencia lista');
+      }).catch(err => console.error('Error al enviar email (no crítico):', err?.message));
 
     } catch (err) {
-      console.error('❌ Error al crear orden de transferencia:', err);
-      console.error('Detalles del error:', err.response || err);
+      console.error('❌ Error al crear orden de transferencia:', err?.message);
 
       const errorMessage = err.response?.data?.error || err.message || 'Error al crear la orden';
       setError(errorMessage);
@@ -547,7 +477,6 @@ function Checkout() {
   // Efecto para crear la orden automáticamente cuando se muestra el formulario de transferencia
   useEffect(() => {
     if (showPaymentForm && formData.payment_method === 'transfer' && pendingOrderData && !confirmationUrl && !creatingOrder) {
-      console.log('🔔 Se detectó formulario de transferencia, creando orden automáticamente...');
       createTransferOrder();
     }
   }, [showPaymentForm, formData.payment_method]);

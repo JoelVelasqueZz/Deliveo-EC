@@ -62,7 +62,7 @@ const getSalesReport = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al generar reporte de ventas:', error);
+    console.error('Error al generar reporte de ventas:', error.message);
     res.status(500).json({
       error: 'Error al generar reporte de ventas',
       details: error.message
@@ -138,7 +138,7 @@ const getTopProductsReport = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al generar reporte de productos:', error);
+    console.error('Error al generar reporte de productos:', error.message);
     res.status(500).json({
       error: 'Error al generar reporte de productos',
       details: error.message
@@ -213,7 +213,7 @@ const getCustomersReport = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al generar reporte de clientes:', error);
+    console.error('Error al generar reporte de clientes:', error.message);
     res.status(500).json({
       error: 'Error al generar reporte de clientes',
       details: error.message
@@ -289,7 +289,7 @@ const getFinancialReport = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al generar reporte financiero:', error);
+    console.error('Error al generar reporte financiero:', error.message);
     res.status(500).json({
       error: 'Error al generar reporte financiero',
       details: error.message
@@ -357,7 +357,7 @@ const getOrdersByStatusReport = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al generar reporte de pedidos por estado:', error);
+    console.error('Error al generar reporte de pedidos por estado:', error.message);
     res.status(500).json({
       error: 'Error al generar reporte de pedidos por estado',
       details: error.message
@@ -373,7 +373,7 @@ const getCategories = async (req, res) => {
     const result = await pool.query('SELECT id, name FROM categories ORDER BY name ASC');
     res.json({ success: true, categories: result.rows });
   } catch (error) {
-    console.error('Error al obtener categorías:', error);
+    console.error('Error al obtener categorías:', error.message);
     res.status(500).json({ error: 'Error al obtener categorías' });
   }
 };

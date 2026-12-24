@@ -5,8 +5,6 @@ const getUserFavorites = async (req, res) => {
   try {
     const user_id = req.user.userId || req.user.id;
 
-    console.log('❤️ [Favorites] Obteniendo favoritos para user_id:', user_id);
-
     const result = await pool.query(
       `SELECT
         f.id as favorite_id,
@@ -20,14 +18,12 @@ const getUserFavorites = async (req, res) => {
       [user_id]
     );
 
-    console.log('❤️ [Favorites] Favoritos encontrados:', result.rows.length);
-
     res.json({
       success: true,
       favorites: result.rows
     });
   } catch (error) {
-    console.error('❌ [Favorites] Error:', error);
+    console.error('❌ [Favorites] Error:', error.message);
     res.status(500).json({ error: 'Error al obtener favoritos' });
   }
 };
@@ -37,8 +33,6 @@ const addFavorite = async (req, res) => {
   try {
     const user_id = req.user.userId || req.user.id;
     const { product_id } = req.params;
-
-    console.log('❤️ [Favorites] Agregando favorito:', { user_id, product_id });
 
     // Verificar que el producto existe
     const productExists = await pool.query(
@@ -59,8 +53,6 @@ const addFavorite = async (req, res) => {
         [user_id, product_id]
       );
 
-      console.log('✅ [Favorites] Favorito agregado');
-
       res.status(201).json({
         success: true,
         favorite: result.rows[0]
@@ -68,7 +60,6 @@ const addFavorite = async (req, res) => {
     } catch (insertError) {
       // Si ya existe, no es error, simplemente informar
       if (insertError.code === '23505') { // unique_violation
-        console.log('ℹ️ [Favorites] Producto ya estaba en favoritos');
         return res.status(200).json({
           success: true,
           message: 'Producto ya estaba en favoritos'
@@ -77,7 +68,7 @@ const addFavorite = async (req, res) => {
       throw insertError;
     }
   } catch (error) {
-    console.error('❌ [Favorites] Error:', error);
+    console.error('❌ [Favorites] Error:', error.message);
     res.status(500).json({ error: 'Error al agregar favorito' });
   }
 };
@@ -88,8 +79,6 @@ const removeFavorite = async (req, res) => {
     const user_id = req.user.userId || req.user.id;
     const { product_id } = req.params;
 
-    console.log('❤️ [Favorites] Eliminando favorito:', { user_id, product_id });
-
     const result = await pool.query(
       'DELETE FROM favorites WHERE user_id = $1 AND product_id = $2 RETURNING *',
       [user_id, product_id]
@@ -99,11 +88,9 @@ const removeFavorite = async (req, res) => {
       return res.status(404).json({ error: 'Favorito no encontrado' });
     }
 
-    console.log('✅ [Favorites] Favorito eliminado');
-
     res.json({ success: true });
   } catch (error) {
-    console.error('❌ [Favorites] Error:', error);
+    console.error('❌ [Favorites] Error:', error.message);
     res.status(500).json({ error: 'Error al eliminar favorito' });
   }
 };
@@ -124,7 +111,7 @@ const isFavorite = async (req, res) => {
       isFavorite: result.rows.length > 0
     });
   } catch (error) {
-    console.error('❌ [Favorites] Error:', error);
+    console.error('❌ [Favorites] Error:', error.message);
     res.status(500).json({ error: 'Error al verificar favorito' });
   }
 };

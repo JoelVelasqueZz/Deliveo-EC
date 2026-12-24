@@ -10,7 +10,6 @@ const conSesion = (req) => ({ headers: { Authorization: req.headers.authorizatio
 // ============================================
 const getDashboardStats = async (req, res) => {
   try {
-    console.log('📊 Obteniendo estadísticas del dashboard...');
 
     // 1. Total de pedidos
     const totalOrdersResult = await pool.query(
@@ -74,15 +73,13 @@ const getDashboardStats = async (req, res) => {
       statusDistribution: statusDistributionResult.rows
     };
 
-    console.log('✅ Estadísticas obtenidas:', stats);
-
     res.json({
       success: true,
       stats
     });
 
   } catch (error) {
-    console.error('❌ Error al obtener estadísticas:', error);
+    console.error('❌ Error al obtener estadísticas:', error.message);
     res.status(500).json({
       error: 'Error al obtener estadísticas del dashboard'
     });
@@ -95,8 +92,6 @@ const getDashboardStats = async (req, res) => {
 const getAllOrders = async (req, res) => {
   try {
     const { status, search, dateFrom, dateTo, limit = 50, offset = 0 } = req.query;
-
-    console.log('📋 Obteniendo pedidos con filtros:', { status, search, dateFrom, dateTo });
 
     // Obtener información del usuario desde el auth service
     const authServiceUrl = process.env.AUTH_SERVICE_URL || 'http://localhost:3001';
@@ -209,8 +204,6 @@ const getAllOrders = async (req, res) => {
 
     const countResult = await pool.query(countQuery, countValues);
 
-    console.log(`✅ Encontrados ${ordersWithUserInfo.length} pedidos`);
-
     res.json({
       success: true,
       orders: ordersWithUserInfo,
@@ -222,7 +215,7 @@ const getAllOrders = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('❌ Error al obtener todos los pedidos:', error);
+    console.error('❌ Error al obtener todos los pedidos:', error.message);
     res.status(500).json({ error: 'Error al obtener pedidos' });
   }
 };
@@ -236,18 +229,10 @@ const updateOrderStatusAdmin = async (req, res) => {
     const { status, notes } = req.body;
     const adminId = req.user.userId;
 
-    console.log('════════════════════════════════════════');
-    console.log('🔍 [ADMIN] INICIO - Cambio de estado');
-    console.log('🔍 [ADMIN] Pedido ID:', id);
-    console.log('🔍 [ADMIN] Nuevo estado:', status);
-    console.log('🔍 [ADMIN] Admin ID:', adminId);
-    console.log('════════════════════════════════════════');
-
     // TODOS los estados válidos (incluir 'ready')
     const validStatuses = ['pending', 'confirmed', 'preparing', 'ready', 'delivering', 'delivered', 'cancelled'];
 
     if (!validStatuses.includes(status)) {
-      console.log(`❌ Estado inválido: ${status}`);
       return res.status(400).json({
         error: 'Estado inválido',
         validStatuses,
@@ -257,7 +242,6 @@ const updateOrderStatusAdmin = async (req, res) => {
 
     // VALIDACIÓN: Admin NO puede cambiar a estados de repartidor
     if (status === 'delivering' || status === 'delivered') {
-      console.log(`❌ Admin no puede cambiar a: ${status}`);
       return res.status(400).json({
         error: 'Solo los repartidores pueden marcar pedidos como "en camino" o "entregados"',
         hint: 'Marca el pedido como "Listo para Recoger" y el repartidor se encargará del resto'
@@ -308,10 +292,6 @@ const updateOrderStatusAdmin = async (req, res) => {
       return res.status(404).json({ error: 'Orden no encontrada' });
     }
 
-    console.log(`✅ [ADMIN] Pedido ${id} actualizado a estado: ${status}`);
-    if (timestampColumn) {
-      console.log(`⏰ [ADMIN] Timestamp guardado: ${timestampColumn} = NOW()`);
-    }
 
     // Obtener información completa del pedido con datos del cliente
     const orderInfoQuery = await pool.query(
@@ -330,13 +310,6 @@ const updateOrderStatusAdmin = async (req, res) => {
     );
 
     const { payment_token, ...orderData } = orderInfoQuery.rows[0];
-
-    console.log('════════════════════════════════════════');
-    console.log('🔍 [ADMIN] DEBUG NOTIFICACIONES - INICIO');
-    console.log('🔍 [ADMIN] orderData completo:', orderData);
-    console.log('🔍 [ADMIN] orderData.user_id:', orderData.user_id);
-    console.log('🔍 [ADMIN] status:', status);
-    console.log('════════════════════════════════════════');
 
     // Crear notificación según el estado
     const statusMessages = {
@@ -368,14 +341,7 @@ const updateOrderStatusAdmin = async (req, res) => {
 
     const config = statusMessages[status];
 
-    console.log('🔍 [ADMIN] config encontrado:', config);
-    console.log('🔍 [ADMIN] Condición (config && orderData.user_id):', !!(config && orderData.user_id));
-
     if (config && orderData.user_id) {
-      console.log('📧 [ADMIN] INTENTANDO crear notificación...');
-      console.log('📧 [ADMIN] user_id:', orderData.user_id);
-      console.log('📧 [ADMIN] Tipo:', status);
-      console.log('📧 [ADMIN] Título:', config.title);
 
       try {
         const notifResult = await notificationController.createNotification({
@@ -387,21 +353,10 @@ const updateOrderStatusAdmin = async (req, res) => {
           action_url: `/orders/${id}`
         });
 
-        console.log('✅✅✅ [ADMIN] NOTIFICACIÓN CREADA EXITOSAMENTE ✅✅✅');
-        console.log('✅ [ADMIN] Resultado:', notifResult);
       } catch (notifError) {
-        console.error('❌ [ADMIN] ERROR al crear notificación:', notifError);
-        console.error('❌ [ADMIN] Stack:', notifError.stack);
+        console.error('❌ [ADMIN] ERROR al crear notificación:', notifError.message);
       }
-    } else {
-      console.log('⚠️ [ADMIN] NO se creará notificación - Razones:');
-      console.log('   - config existe?', !!config);
-      console.log('   - orderData.user_id existe?', !!orderData.user_id);
     }
-
-    console.log('════════════════════════════════════════');
-    console.log('🔍 [ADMIN] DEBUG NOTIFICACIONES - FIN');
-    console.log('════════════════════════════════════════');
 
     // Registrar en el historial (si tienes la tabla)
     try {
@@ -420,8 +375,7 @@ const updateOrderStatusAdmin = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('❌ [ADMIN] Error al actualizar estado:', error);
-    console.error('❌ [ADMIN] Stack:', error.stack);
+    console.error('❌ [ADMIN] Error al actualizar estado:', error.message);
     res.status(500).json({ error: 'Error al actualizar estado' });
   }
 };

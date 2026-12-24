@@ -153,23 +153,14 @@ const CreditCardForm = ({ onPaymentSuccess, amount }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    console.log('💳 CreditCardForm - handleSubmit LLAMADO');
-    console.log('💳 Datos de tarjeta:', cardData);
-
     if (!validateForm()) {
-      console.log('❌ Validación de formulario falló');
       return;
     }
 
-    console.log('✅ Validación de formulario exitosa');
     setProcessing(true);
 
     try {
-      console.log('⏳ Simulando procesamiento de pago...');
       const result = await simulatePayment();
-
-      console.log('✅ Pago simulado exitoso:', result);
-      console.log('📞 Llamando a onPaymentSuccess del padre...');
 
       const [month, year] = cardData.expiry.split('/');
       const paymentInfo = {
@@ -183,23 +174,10 @@ const CreditCardForm = ({ onPaymentSuccess, amount }) => {
         cardNumber: cardData.number.replace(/\s/g, '') // Para getCardType si es necesario
       };
 
-      console.log('💳 [CreditCardForm] Datos que se enviarán:', {
-        cardholderName: cardData.name,
-        expiryDate: cardData.expiry,
-        expiryMonth: month,
-        expiryYear: '20' + year,
-        lastFour: cardData.number.slice(-4),
-        cardType: getCardType(cardData.number)
-      });
-
-      console.log('📦 Datos de pago a enviar:', paymentInfo);
-
       onPaymentSuccess(paymentInfo);
 
-      console.log('✅ onPaymentSuccess ejecutado');
-
     } catch (error) {
-      console.error('❌ Error en CreditCardForm:', error);
+      console.error('❌ Error en CreditCardForm:', error?.message);
       setErrors({ submit: error.message });
     } finally {
       setProcessing(false);

@@ -103,24 +103,12 @@ const getOrderUrl = (orderId) => {
  */
 export const sendOrderConfirmation = async (orderData) => {
   try {
-    console.log('📧 sendOrderConfirmation - Iniciando envío de email');
-    console.log('📋 Datos recibidos:', {
-      orderId: orderData.orderId,
-      customerName: orderData.customerName,
-      customerEmail: orderData.customerEmail,
-      itemsCount: orderData.items?.length,
-      total: orderData.total,
-      paymentMethod: orderData.paymentMethod
-    });
 
     // Validar datos requeridos
     if (!orderData.customerEmail) {
       console.error('❌ ERROR CRÍTICO: customerEmail es undefined o null');
-      console.error('📋 orderData completo:', JSON.stringify(orderData, null, 2));
       return false;
     }
-
-    console.log('✅ Email del cliente válido:', orderData.customerEmail);
 
     // Preparar parámetros del template
     const templateParams = {
@@ -135,20 +123,17 @@ export const sendOrderConfirmation = async (orderData) => {
       order_url: getOrderUrl(orderData.orderId)
     };
 
-    console.log('📨 Parámetros del email:', templateParams);
-
     // Enviar email
-    const response = await emailjs.send(
+    await emailjs.send(
       SERVICE_ID,
       TEMPLATE_ORDER_CONFIRMATION,
       templateParams
     );
 
-    console.log('✅ Email de confirmación enviado exitosamente:', response);
     return true;
 
   } catch (error) {
-    console.error('❌ Error al enviar email de confirmación:', error);
+    console.error('❌ Error al enviar email de confirmación:', error?.message);
     // No lanzar error, solo loguearlo - el email no debe bloquear la creación del pedido
     return false;
   }
@@ -167,7 +152,6 @@ export const sendOrderConfirmation = async (orderData) => {
  */
 export const sendStatusUpdate = async (updateData) => {
   try {
-    console.log('📧 Enviando email de actualización de estado...', updateData);
 
     // Validar datos requeridos
     if (!updateData.customerEmail) {
@@ -178,7 +162,6 @@ export const sendStatusUpdate = async (updateData) => {
     // Solo enviar emails para ciertos estados
     const validStatuses = ['confirmed', 'preparing', 'ready', 'delivering', 'delivered'];
     if (!validStatuses.includes(updateData.status)) {
-      console.log('ℹ️ No se envía email para el estado:', updateData.status);
       return false;
     }
 
@@ -209,20 +192,17 @@ export const sendStatusUpdate = async (updateData) => {
       }
     }
 
-    console.log('📨 Parámetros del email:', templateParams);
-
     // Enviar email
-    const response = await emailjs.send(
+    await emailjs.send(
       SERVICE_ID,
       TEMPLATE_STATUS_UPDATE,
       templateParams
     );
 
-    console.log('✅ Email de actualización enviado exitosamente:', response);
     return true;
 
   } catch (error) {
-    console.error('❌ Error al enviar email de actualización:', error);
+    console.error('❌ Error al enviar email de actualización:', error?.message);
     // No lanzar error, solo loguearlo
     return false;
   }
@@ -243,10 +223,3 @@ export const isEmailConfigured = () => {
 };
 
 // Log de inicialización
-console.log('📧 EmailJS Service inicializado:', {
-  configured: isEmailConfigured(),
-  serviceId: SERVICE_ID ? '✅' : '❌',
-  publicKey: PUBLIC_KEY ? '✅' : '❌',
-  templateConfirmation: TEMPLATE_ORDER_CONFIRMATION ? '✅' : '❌',
-  templateStatusUpdate: TEMPLATE_STATUS_UPDATE ? '✅' : '❌'
-});

@@ -36,7 +36,6 @@ export const authService = {
   // Logout
   logout: async () => {
     try {
-      console.log('👋 [Auth] Cerrando sesión...');
 
       // Intentar notificar al backend (opcional)
       const refreshToken = localStorage.getItem('refreshToken');
@@ -44,19 +43,17 @@ export const authService = {
         try {
           await api.post('/auth/logout', { refreshToken });
         } catch (error) {
-          console.error('Error al hacer logout en backend:', error);
+          console.error('Error al hacer logout en backend:', error?.message);
         }
       }
     } catch (error) {
-      console.error('Error al hacer logout:', error);
+      console.error('Error al hacer logout:', error?.message);
     } finally {
       // CRÍTICO: Limpiar TODOS los tokens
-      console.log('🧹 [Auth] Limpiando localStorage...');
       localStorage.removeItem('token');
       localStorage.removeItem('accessToken');
       localStorage.removeItem('refreshToken');
       localStorage.removeItem('user');
-      console.log('✅ [Auth] Sesión cerrada completamente');
     }
   },
 
@@ -69,16 +66,12 @@ export const authService = {
         throw new Error('No hay refresh token disponible');
       }
 
-      console.log('🔄 [Auth] Refrescando access token...');
-
       const response = await api.post('/auth/refresh-token', { refreshToken });
 
       if (response.data.accessToken) {
         // CRÍTICO: Guardar en AMBOS lugares para compatibilidad
         localStorage.setItem('accessToken', response.data.accessToken);
         localStorage.setItem('token', response.data.accessToken);
-
-        console.log('✅ [Auth] Access token refrescado y guardado');
 
         // Actualizar usuario por si cambió algo
         if (response.data.user) {
@@ -90,7 +83,7 @@ export const authService = {
 
       throw new Error('No se recibió nuevo access token');
     } catch (error) {
-      console.error('❌ [Auth] Error al refrescar token:', error);
+      console.error('❌ [Auth] Error al refrescar token:', error?.message);
       throw error;
     }
   },

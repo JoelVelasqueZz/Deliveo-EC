@@ -63,21 +63,17 @@ function AdminOrders() {
       if (filters.dateFrom) filterParams.dateFrom = filters.dateFrom;
       if (filters.dateTo) filterParams.dateTo = filters.dateTo;
 
-      console.log('📋 Cargando pedidos con filtros:', filterParams);
       const data = await adminService.getAllOrders(filterParams);
-      console.log('📦 Datos recibidos:', data);
 
       // Manejar la respuesta independientemente de si tiene success o no
       const ordersData = data.orders || data || [];
-      console.log('✅ Pedidos procesados:', ordersData.length);
 
       // Detectar cambios de estado automáticos y enviar emails
       detectStatusChanges(ordersData);
 
       setOrders(ordersData);
     } catch (err) {
-      console.error('❌ Error al cargar pedidos:', err);
-      console.error('Error details:', err.response?.data);
+      console.error('❌ Error al cargar pedidos:', err?.message);
       setError('Error al cargar los pedidos');
       setOrders([]); // Asegurar que orders esté vacío en caso de error
     } finally {
@@ -90,12 +86,6 @@ function AdminOrders() {
    */
   const detectStatusChanges = (newOrders) => {
     newOrders.forEach(newOrder => {
-      const previousOrder = previousOrdersRef.current[newOrder.id];
-
-      if (previousOrder && previousOrder.status !== newOrder.status) {
-        console.log(`📊 [AdminOrders.jsx] Pedido ${newOrder.id} cambió de ${previousOrder.status} → ${newOrder.status} (cambio automático)`);
-      }
-
       // Actualizar referencia con el estado actual
       previousOrdersRef.current[newOrder.id] = {
         status: newOrder.status
@@ -139,7 +129,7 @@ function AdminOrders() {
       setSelectedOrder(null);
       setStatusNotes('');
     } catch (err) {
-      console.error('Error al actualizar estado:', err);
+      console.error('Error al actualizar estado:', err?.message);
       setError('Error al actualizar el estado del pedido');
     } finally {
       setUpdating(false);
@@ -172,7 +162,7 @@ function AdminOrders() {
         minute: '2-digit'
       });
     } catch (error) {
-      console.error('Error al formatear fecha:', error);
+      console.error('Error al formatear fecha:', error?.message);
       return 'Error en fecha';
     }
   };

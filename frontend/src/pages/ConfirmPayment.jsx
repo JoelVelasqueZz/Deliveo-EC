@@ -16,7 +16,6 @@ function ConfirmPayment() {
 
   const confirmPayment = async () => {
     try {
-      console.log('💳 Confirmando pago...', { orderId, token });
 
       const response = await orderService.confirmPayment(orderId, token);
 
@@ -34,7 +33,7 @@ function ConfirmPayment() {
         }, 3000);
       }
     } catch (error) {
-      console.error('Error al confirmar pago:', error);
+      console.error('Error al confirmar pago:', error?.message);
       setStatus('error');
       setMessage(error.response?.data?.error || '❌ Error al confirmar el pago. Por favor contacta con soporte.');
     }

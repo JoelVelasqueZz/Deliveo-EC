@@ -34,7 +34,7 @@ const autoConfirmOrders = async () => {
       }
     }
   } catch (error) {
-    console.error('❌ Error en auto-confirmación:', error);
+    console.error('❌ Error en auto-confirmación:', error.message);
   }
 };
 
@@ -85,7 +85,7 @@ const autoMarkAsReady = async () => {
       console.log(`✅ Total: ${ordersToUpdate.rows.length} órdenes marcadas como 'ready'`);
     }
   } catch (error) {
-    console.error('❌ Error en auto-ready:', error);
+    console.error('❌ Error en auto-ready:', error.message);
   }
 };
 

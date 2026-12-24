@@ -5,8 +5,6 @@ const getUserAddresses = async (req, res) => {
   try {
     const user_id = req.user.userId || req.user.id;
 
-    console.log('🏠 [Addresses] Obteniendo direcciones para user_id:', user_id);
-
     const result = await pool.query(
       `SELECT * FROM addresses
        WHERE user_id = $1
@@ -14,14 +12,12 @@ const getUserAddresses = async (req, res) => {
       [user_id]
     );
 
-    console.log('🏠 [Addresses] Direcciones encontradas:', result.rows.length);
-
     res.json({
       success: true,
       addresses: result.rows
     });
   } catch (error) {
-    console.error('❌ [Addresses] Error:', error);
+    console.error('❌ [Addresses] Error:', error.message);
     res.status(500).json({ error: 'Error al obtener direcciones' });
   }
 };
@@ -31,9 +27,6 @@ const createAddress = async (req, res) => {
   try {
     const user_id = req.user.userId || req.user.id;
     const { street, city, postal_code, reference, is_default } = req.body;
-
-    console.log('🏠 [Addresses] Creando dirección para user_id:', user_id);
-    console.log('🏠 [Addresses] Datos:', { street, city, postal_code, reference, is_default });
 
     // Validaciones
     if (!street || !city) {
@@ -55,14 +48,12 @@ const createAddress = async (req, res) => {
       [user_id, street, city, postal_code, reference, is_default || false]
     );
 
-    console.log('✅ [Addresses] Dirección creada:', result.rows[0].id);
-
     res.status(201).json({
       success: true,
       address: result.rows[0]
     });
   } catch (error) {
-    console.error('❌ [Addresses] Error:', error);
+    console.error('❌ [Addresses] Error:', error.message);
     res.status(500).json({ error: 'Error al crear dirección' });
   }
 };
@@ -73,8 +64,6 @@ const updateAddress = async (req, res) => {
     const { id } = req.params;
     const user_id = req.user.userId || req.user.id;
     const { street, city, postal_code, reference } = req.body;
-
-    console.log('🏠 [Addresses] Actualizando dirección:', id);
 
     const result = await pool.query(
       `UPDATE addresses
@@ -88,14 +77,12 @@ const updateAddress = async (req, res) => {
       return res.status(404).json({ error: 'Dirección no encontrada' });
     }
 
-    console.log('✅ [Addresses] Dirección actualizada');
-
     res.json({
       success: true,
       address: result.rows[0]
     });
   } catch (error) {
-    console.error('❌ [Addresses] Error:', error);
+    console.error('❌ [Addresses] Error:', error.message);
     res.status(500).json({ error: 'Error al actualizar dirección' });
   }
 };
@@ -105,8 +92,6 @@ const setDefaultAddress = async (req, res) => {
   try {
     const { id } = req.params;
     const user_id = req.user.userId || req.user.id;
-
-    console.log('🏠 [Addresses] Marcando como predeterminada:', id);
 
     // Quitar predeterminada de todas
     await pool.query(
@@ -127,14 +112,12 @@ const setDefaultAddress = async (req, res) => {
       return res.status(404).json({ error: 'Dirección no encontrada' });
     }
 
-    console.log('✅ [Addresses] Dirección marcada como predeterminada');
-
     res.json({
       success: true,
       address: result.rows[0]
     });
   } catch (error) {
-    console.error('❌ [Addresses] Error:', error);
+    console.error('❌ [Addresses] Error:', error.message);
     res.status(500).json({ error: 'Error al establecer dirección predeterminada' });
   }
 };
@@ -145,8 +128,6 @@ const deleteAddress = async (req, res) => {
     const { id } = req.params;
     const user_id = req.user.userId || req.user.id;
 
-    console.log('🏠 [Addresses] Eliminando dirección:', id);
-
     const result = await pool.query(
       'DELETE FROM addresses WHERE id = $1 AND user_id = $2 RETURNING *',
       [id, user_id]
@@ -156,11 +137,9 @@ const deleteAddress = async (req, res) => {
       return res.status(404).json({ error: 'Dirección no encontrada' });
     }
 
-    console.log('✅ [Addresses] Dirección eliminada');
-
     res.json({ success: true });
   } catch (error) {
-    console.error('❌ [Addresses] Error:', error);
+    console.error('❌ [Addresses] Error:', error.message);
     res.status(500).json({ error: 'Error al eliminar dirección' });
   }
 };

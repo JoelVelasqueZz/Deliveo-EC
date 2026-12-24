@@ -155,7 +155,7 @@ const processPayment = async (req, res) => {
 
   } catch (error) {
     await client.query('ROLLBACK');
-    console.error('Error al procesar pago:', error);
+    console.error('Error al procesar pago:', error.message);
     res.status(500).json({ error: 'Error al procesar pago' });
   } finally {
     client.release();
@@ -198,7 +198,7 @@ const getPaymentByOrderId = async (req, res) => {
     res.json({ payment: paymentResult.rows[0] });
 
   } catch (error) {
-    console.error('Error al obtener pago:', error);
+    console.error('Error al obtener pago:', error.message);
     res.status(500).json({ error: 'Error al obtener pago' });
   }
 };
@@ -227,7 +227,7 @@ const getUserPayments = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al obtener pagos:', error);
+    console.error('Error al obtener pagos:', error.message);
     res.status(500).json({ error: 'Error al obtener pagos' });
   }
 };
@@ -275,7 +275,7 @@ const refundPayment = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al reembolsar pago:', error);
+    console.error('Error al reembolsar pago:', error.message);
     res.status(500).json({ error: 'Error al reembolsar pago' });
   }
 };
@@ -326,7 +326,7 @@ const paymentWebhook = async (req, res) => {
     res.json({ received: true });
 
   } catch (error) {
-    console.error('Error en webhook:', error);
+    console.error('Error en webhook:', error.message);
     res.status(500).json({ error: 'Error al procesar webhook' });
   }
 };

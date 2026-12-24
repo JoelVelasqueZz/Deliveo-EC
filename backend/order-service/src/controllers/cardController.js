@@ -5,8 +5,6 @@ const getUserCards = async (req, res) => {
   try {
     const user_id = req.user.userId || req.user.id;
 
-    console.log('💳 [Cards] Obteniendo tarjetas para user_id:', user_id);
-
     const result = await pool.query(
       `SELECT * FROM saved_cards
        WHERE user_id = $1
@@ -14,14 +12,12 @@ const getUserCards = async (req, res) => {
       [user_id]
     );
 
-    console.log('💳 [Cards] Tarjetas encontradas:', result.rows.length);
-
     res.json({
       success: true,
       cards: result.rows
     });
   } catch (error) {
-    console.error('❌ [Cards] Error:', error);
+    console.error('❌ [Cards] Error:', error.message);
     res.status(500).json({ error: 'Error al obtener tarjetas' });
   }
 };
@@ -31,9 +27,6 @@ const saveCard = async (req, res) => {
   try {
     const user_id = req.user.userId || req.user.id;
     const { card_type, last_four_digits, cardholder_name, expiry_month, expiry_year, is_default } = req.body;
-
-    console.log('💳 [Cards] Guardando tarjeta para user_id:', user_id);
-    console.log('💳 [Cards] Últimos 4 dígitos:', last_four_digits);
 
     // Validaciones
     if (!card_type || !last_four_digits || !cardholder_name || !expiry_month || !expiry_year) {
@@ -64,7 +57,6 @@ const saveCard = async (req, res) => {
     );
 
     if (existingCard.rows.length > 0) {
-      console.log('ℹ️ [Cards] Tarjeta ya existe');
       return res.status(200).json({
         success: true,
         message: 'Tarjeta ya guardada',
@@ -94,14 +86,12 @@ const saveCard = async (req, res) => {
       [user_id, card_type, last_four_digits, cardholder_name, month, year, is_default || isFirstCard]
     );
 
-    console.log('✅ [Cards] Tarjeta guardada:', result.rows[0].id);
-
     res.status(201).json({
       success: true,
       card: result.rows[0]
     });
   } catch (error) {
-    console.error('❌ [Cards] Error:', error);
+    console.error('❌ [Cards] Error:', error.message);
     res.status(500).json({ error: 'Error al guardar tarjeta' });
   }
 };
@@ -111,8 +101,6 @@ const setDefaultCard = async (req, res) => {
   try {
     const { id } = req.params;
     const user_id = req.user.userId || req.user.id;
-
-    console.log('💳 [Cards] Marcando como predeterminada:', id);
 
     // Quitar predeterminada de todas
     await pool.query(
@@ -133,14 +121,12 @@ const setDefaultCard = async (req, res) => {
       return res.status(404).json({ error: 'Tarjeta no encontrada' });
     }
 
-    console.log('✅ [Cards] Tarjeta marcada como predeterminada');
-
     res.json({
       success: true,
       card: result.rows[0]
     });
   } catch (error) {
-    console.error('❌ [Cards] Error:', error);
+    console.error('❌ [Cards] Error:', error.message);
     res.status(500).json({ error: 'Error al establecer tarjeta predeterminada' });
   }
 };
@@ -151,8 +137,6 @@ const deleteCard = async (req, res) => {
     const { id } = req.params;
     const user_id = req.user.userId || req.user.id;
 
-    console.log('💳 [Cards] Eliminando tarjeta:', id);
-
     const result = await pool.query(
       'DELETE FROM saved_cards WHERE id = $1 AND user_id = $2 RETURNING *',
       [id, user_id]
@@ -162,11 +146,9 @@ const deleteCard = async (req, res) => {
       return res.status(404).json({ error: 'Tarjeta no encontrada' });
     }
 
-    console.log('✅ [Cards] Tarjeta eliminada');
-
     res.json({ success: true });
   } catch (error) {
-    console.error('❌ [Cards] Error:', error);
+    console.error('❌ [Cards] Error:', error.message);
     res.status(500).json({ error: 'Error al eliminar tarjeta' });
   }
 };

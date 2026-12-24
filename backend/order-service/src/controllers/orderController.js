@@ -149,7 +149,6 @@ const createOrder = async (req, res) => {
     );
 
     const order = orderResult.rows[0];
-    console.log('Orden creada con ID:', order.id);
 
     // Insertar items de la orden
     for (const item of validatedItems) {
@@ -197,7 +196,6 @@ const createOrder = async (req, res) => {
 
     // Guardar dirección automáticamente si no existe
     try {
-      console.log('🏠 [Order] Verificando si guardar dirección...');
 
       // Verificar si ya existe una dirección idéntica
       const existingAddress = await pool.query(
@@ -211,7 +209,6 @@ const createOrder = async (req, res) => {
       );
 
       if (existingAddress.rows.length === 0) {
-        console.log('🏠 [Order] Guardando nueva dirección...');
 
         // Verificar si el usuario tiene direcciones
         const userAddressesCount = await pool.query(
@@ -227,13 +224,10 @@ const createOrder = async (req, res) => {
           [userId, delivery_address.street, delivery_address.city, delivery_address.postal_code, delivery_address.reference, isFirstAddress]
         );
 
-        console.log('✅ [Order] Dirección guardada automáticamente');
-      } else {
-        console.log('ℹ️  [Order] Dirección ya existe, no se guarda duplicado');
       }
     } catch (addressError) {
       // No fallar la orden si hay error al guardar la dirección
-      console.error('⚠️  [Order] Error al guardar dirección (no crítico):', addressError);
+      console.error('⚠️  [Order] Error al guardar dirección (no crítico):', addressError.message);
     }
 
     // Crear notificación de pedido creado
@@ -263,7 +257,6 @@ const createOrder = async (req, res) => {
       const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
       confirmationUrl = `${frontendUrl}/confirm-payment/${order.id}/${paymentToken}`;
 
-      console.log('📱 QR generado:', confirmationUrl);
     }
 
     res.status(201).json({
@@ -303,9 +296,6 @@ const getUserOrders = async (req, res) => {
     const userId = req.user.userId;
     const { status } = req.query;
 
-    console.log('📋 getUserOrders - Usuario:', userId);
-    console.log('📋 getUserOrders - Filtro status:', status);
-
     let query = `
       SELECT
         o.id, o.status, o.subtotal, o.delivery_fee, o.tax, o.total,
@@ -324,21 +314,13 @@ const getUserOrders = async (req, res) => {
     if (status) {
       query += ' AND o.status = $2';
       values.push(status);
-      console.log('   Aplicando filtro de estado:', status);
-    } else {
-      console.log('   Sin filtro de estado (todos)');
     }
 
     query += ' ORDER BY o.created_at DESC';
 
-    console.log('   Query SQL:', query);
-    console.log('   Valores:', values);
-
     const result = await pool.query(query, values);
 
-    console.log(`✅ Encontradas ${result.rows.length} órdenes`);
     if (result.rows.length > 0) {
-      console.log('   Estados únicos:', [...new Set(result.rows.map(r => r.status))]);
     }
 
     res.json({
@@ -347,7 +329,7 @@ const getUserOrders = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('❌ Error al obtener órdenes:', error);
+    console.error('❌ Error al obtener órdenes:', error.message);
     res.status(500).json({ error: 'Error al obtener órdenes' });
   }
 };
@@ -360,8 +342,6 @@ const getOrderById = async (req, res) => {
     const { id } = req.params;
     const userId = req.user.userId;
     const userRole = req.user.role;
-
-    console.log(`📦 getOrderById - Usuario: ${userId}, Role: ${userRole}, OrderID: ${id}`);
 
     // Si es admin, puede ver cualquier pedido
     // Si es customer, solo puede ver sus propios pedidos
@@ -419,12 +399,10 @@ const getOrderById = async (req, res) => {
 
     order.items = itemsResult.rows;
 
-    console.log(`✅ Orden ${id} obtenida exitosamente para ${userRole}`);
-
     res.json({ order });
 
   } catch (error) {
-    console.error('Error al obtener orden:', error);
+    console.error('Error al obtener orden:', error.message);
     res.status(500).json({ error: 'Error al obtener orden' });
   }
 };
@@ -464,7 +442,6 @@ const updateOrderStatus = async (req, res) => {
         );
 
         if (orderCheck.rows.length > 0 && !orderCheck.rows[0].delivery_person_id) {
-          console.log(`⚠️ Admin marcando pedido ${id} como entregado sin repartidor asignado`);
         }
       }
     }
@@ -562,10 +539,6 @@ const updateOrderStatus = async (req, res) => {
     // Crear notificación según el estado
     const orderData = orderInfoQuery.rows[0];
 
-    console.log('🔍 DEBUG - orderData completo:', orderData);
-    console.log('🔍 DEBUG - orderData.user_id:', orderData.user_id);
-    console.log('🔍 DEBUG - status:', status);
-
     const statusMessages = {
       confirmed: {
         title: '✅ Pedido Confirmado',
@@ -595,12 +568,7 @@ const updateOrderStatus = async (req, res) => {
 
     const config = statusMessages[status];
 
-    console.log('🔍 DEBUG - config encontrado:', config);
-    console.log('🔍 DEBUG - Condición (config && orderData.user_id):', !!(config && orderData.user_id));
-
     if (config && orderData.user_id) {
-      console.log(`📧 INTENTANDO crear notificación para user_id: ${orderData.user_id}`);
-      console.log(`📧 Tipo: ${status} - ${config.title}`);
 
       try {
         const notifResult = await notificationController.createNotification({
@@ -612,22 +580,12 @@ const updateOrderStatus = async (req, res) => {
           action_url: `/orders/${id}`
         });
 
-        console.log(`✅ Notificación creada EXITOSAMENTE:`, notifResult);
       } catch (notifError) {
-        console.error(`❌ ERROR al crear notificación:`, notifError);
-        console.error(`❌ Stack:`, notifError.stack);
+        console.error(`❌ ERROR al crear notificación:`, notifError.message);
       }
-    } else {
-      console.log('⚠️ NO se creará notificación - Razones:');
-      console.log('   - config existe?', !!config);
-      console.log('   - orderData.user_id existe?', !!orderData.user_id);
     }
 
     // Log para auditoría
-    console.log(`📝 Pedido ${id} cambió a estado "${status}" por ${userRole} (${userId})`);
-    if (timestampColumn) {
-      console.log(`⏰ Timestamp guardado: ${timestampColumn} = NOW()`);
-    }
 
     res.json({
       message: 'Estado actualizado exitosamente',
@@ -635,7 +593,7 @@ const updateOrderStatus = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('❌ Error al actualizar estado:', error);
+    console.error('❌ Error al actualizar estado:', error.message);
     res.status(500).json({ error: 'Error al actualizar estado' });
   }
 };
@@ -669,7 +627,7 @@ const cancelOrder = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al cancelar orden:', error);
+    console.error('Error al cancelar orden:', error.message);
     res.status(500).json({ error: 'Error al cancelar orden' });
   }
 };
@@ -681,8 +639,6 @@ const confirmDelivery = async (req, res) => {
   try {
     const { id } = req.params;
     const userId = req.user.userId;
-
-    console.log(`📦 Cliente ${userId} confirmando entrega de orden ${id}`);
 
     // Solo se puede confirmar entrega si está en estado 'delivering'
     const result = await pool.query(
@@ -710,15 +666,13 @@ const confirmDelivery = async (req, res) => {
       console.warn('⚠️ No se pudo registrar en historial:', e.message);
     }
 
-    console.log(`✅ Entrega confirmada para orden ${id}`);
-
     res.json({
       message: 'Entrega confirmada exitosamente',
       order: sinTokenDePago(result.rows[0])
     });
 
   } catch (error) {
-    console.error('Error al confirmar entrega:', error);
+    console.error('Error al confirmar entrega:', error.message);
     res.status(500).json({ error: 'Error al confirmar entrega' });
   }
 };
@@ -733,8 +687,6 @@ const getUserOrderStats = async (req, res) => {
     if (req.user.role !== 'admin' && req.user.userId !== userId) {
       return res.status(404).json({ error: 'Usuario no encontrado' });
     }
-
-    console.log('📊 getUserOrderStats - Usuario:', userId);
 
     // Obtener estadísticas generales
     const statsResult = await pool.query(
@@ -761,7 +713,7 @@ const getUserOrderStats = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al obtener estadísticas del usuario:', error);
+    console.error('Error al obtener estadísticas del usuario:', error.message);
     res.status(500).json({ error: 'Error al obtener estadísticas' });
   }
 };
@@ -779,8 +731,6 @@ const confirmPayment = async (req, res) => {
         error: 'Orden no encontrada o token inválido'
       });
     }
-
-    console.log(`💳 Confirmación de pago - Orden: ${orderId}`);
 
     // Verificar token
     const result = await pool.query(
@@ -829,8 +779,6 @@ const confirmPayment = async (req, res) => {
       [orderId]
     );
 
-    console.log(`✅ Pago confirmado para orden ${orderId}`);
-
     res.json({
       success: true,
       message: 'Pago confirmado exitosamente',
@@ -838,7 +786,7 @@ const confirmPayment = async (req, res) => {
       total: parseFloat(order.total)
     });
   } catch (error) {
-    console.error('Error al confirmar pago:', error);
+    console.error('Error al confirmar pago:', error.message);
     res.status(500).json({
       success: false,
       error: 'Error al confirmar pago'

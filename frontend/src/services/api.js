@@ -32,17 +32,9 @@ api.interceptors.request.use(
   (config) => {
     // CRÍTICO: Buscar token en ambos lugares (compatibilidad)
     const accessToken = localStorage.getItem('accessToken') || localStorage.getItem('token');
-    
-    console.log('🔐 [API] Token encontrado:', accessToken ? 'SÍ ✅' : 'NO ❌');
-    
+
     if (accessToken) {
       config.headers.Authorization = `Bearer ${accessToken}`;
-      console.log('🔐 [API] Authorization header agregado');
-    }
-
-    // Debug: Log params para detectar duplicaciones
-    if (config.params) {
-      console.log('[API] Request params:', config.params);
     }
 
     return config;
@@ -60,7 +52,6 @@ api.interceptors.response.use(
 
     // Si el error es 401 y no es la ruta de refresh-token
     if (error.response?.status === 401 && !originalRequest._retry) {
-      console.log('🔐 [API] Error 401 - Token inválido o expirado');
       
       // Si ya estamos intentando refrescar el token
       if (isRefreshing) {
@@ -83,7 +74,6 @@ api.interceptors.response.use(
 
       if (!refreshToken) {
         // No hay refresh token, redirigir a login
-        console.log('🔐 [API] No hay refresh token - Redirigiendo a login');
         localStorage.removeItem('accessToken');
         localStorage.removeItem('token');
         localStorage.removeItem('refreshToken');
@@ -93,7 +83,6 @@ api.interceptors.response.use(
       }
 
       try {
-        console.log('🔐 [API] Intentando refrescar token...');
         
         // Intentar refrescar el token
         const response = await axios.post(`${API_BASE_URL}/auth/refresh-token`, {
@@ -101,8 +90,6 @@ api.interceptors.response.use(
         });
 
         const { accessToken } = response.data;
-
-        console.log('✅ [API] Token refrescado exitosamente');
 
         // Guardar nuevo access token EN AMBOS LUGARES
         localStorage.setItem('accessToken', accessToken);
@@ -121,7 +108,7 @@ api.interceptors.response.use(
         return axios(originalRequest);
 
       } catch (refreshError) {
-        console.error('❌ [API] Error al refrescar token:', refreshError);
+        console.error('❌ [API] Error al refrescar token:', refreshError?.message);
         
         // El refresh token también expiró o es inválido
         processQueue(refreshError, null);

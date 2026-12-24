@@ -28,7 +28,7 @@ const getAvailableOrders = async (req, res) => {
 
     res.json({ success: true, orders: result.rows });
   } catch (error) {
-    console.error('Error al obtener pedidos disponibles:', error);
+    console.error('Error al obtener pedidos disponibles:', error.message);
     res.status(500).json({ error: 'Error al obtener pedidos disponibles' });
   }
 };
@@ -55,7 +55,7 @@ const acceptOrder = async (req, res) => {
     console.log(`✅ Pedido ${orderId} asignado al repartidor ${deliveryPersonId}`);
     res.json({ success: true, order: sinTokenDePago(result.rows[0]) });
   } catch (error) {
-    console.error('Error al aceptar pedido:', error);
+    console.error('Error al aceptar pedido:', error.message);
     res.status(500).json({ error: 'Error al aceptar pedido' });
   }
 };
@@ -81,7 +81,7 @@ const markAsDelivering = async (req, res) => {
     console.log(`🚚 Pedido ${orderId} en camino`);
     res.json({ success: true, order: sinTokenDePago(result.rows[0]) });
   } catch (error) {
-    console.error('Error al marcar como en camino:', error);
+    console.error('Error al marcar como en camino:', error.message);
     res.status(500).json({ error: 'Error al actualizar estado' });
   }
 };
@@ -107,7 +107,7 @@ const confirmDelivery = async (req, res) => {
     console.log(`🎉 Pedido ${orderId} entregado`);
     res.json({ success: true, order: sinTokenDePago(result.rows[0]) });
   } catch (error) {
-    console.error('Error al confirmar entrega:', error);
+    console.error('Error al confirmar entrega:', error.message);
     res.status(500).json({ error: 'Error al confirmar entrega' });
   }
 };
@@ -137,7 +137,7 @@ const getMyDeliveries = async (req, res) => {
 
     res.json({ success: true, deliveries: result.rows.map(sinTokenDePago) });
   } catch (error) {
-    console.error('Error al obtener mis entregas:', error);
+    console.error('Error al obtener mis entregas:', error.message);
     res.status(500).json({ error: 'Error al obtener entregas' });
   }
 };
@@ -191,7 +191,7 @@ const getDeliveryHistory = async (req, res) => {
       stats: statsResult.rows[0]
     });
   } catch (error) {
-    console.error('Error al obtener historial:', error);
+    console.error('Error al obtener historial:', error.message);
     res.status(500).json({ error: 'Error al obtener historial' });
   }
 };
