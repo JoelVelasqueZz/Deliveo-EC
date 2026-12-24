@@ -165,7 +165,7 @@ async function principal({ rehacer, soloVerificar }) {
     if (rehacer) await comprobarQueSePuedeVaciar(datos, destinos);
 
     const { rows: [{ ahora }] } = await destinos.menu.query('SELECT LOCALTIMESTAMP::text AS ahora');
-    const restaurante = restaurantes[0] || { id: crypto.randomUUID(), name: NOMBRE_RESTAURANTE, is_active: 'true', created_at: ahora, updated_at: ahora };
+    const restaurante = restaurantes[0] || { id: crypto.randomUUID(), name: NOMBRE_RESTAURANTE, created_at: ahora, updated_at: ahora };
     const nuevos = transformar(datos, restaurante);
 
     // Las cuatro copias se confirman al final, y solo si todas coinciden con el origen

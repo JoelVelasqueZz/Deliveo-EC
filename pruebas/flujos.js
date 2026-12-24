@@ -248,7 +248,7 @@ const flujos = [
     comprobar(order.subtotal === 23 && v.discountAmount === 4.6 && order.tax === 2.76 && order.total === 23.66, `importes: ${JSON.stringify(order)}`);
     ok(await pedir('POST', '/api/payments', { token: u.token, cuerpo: { order_id: order.id, payment_method: 'cash' } }), 201);
     const d = ok(await pedir('GET', `/api/orders/${order.id}`, { token: u.token })).order;
-    comprobar(d.items[0].extras[0].name === 'Queso' && Number(d.items[0].subtotal) === 23 && !('payment_token' in d), 'detalle incorrecto');
+    comprobar(d.items[0].extras[0].name === 'Queso' && Number(d.items[0].subtotal) === 23, 'detalle incorrecto');
     ok(await pedir('POST', '/api/orders', { token: u.token, cuerpo }), 400);
     const sin = ok(await pedir('POST', '/api/orders', { token: u.token, cuerpo: pedidoDe(p) }), 201).order;
     comprobar(sin.total === 14, `sin cupon: ${sin.total}`);
@@ -331,7 +331,7 @@ const flujos = [
     // Los cambios automaticos y la tarjeta aprobada tambien avisan, una sola vez
     const auto = ok(await pedir('POST', '/api/orders', { token: u.token, cuerpo: pedidoDe(p) }), 201).order; await e.pool.query("UPDATE orders SET created_at = NOW() - INTERVAL '1 day' WHERE id=$1", [auto.id]); await T.ejecutarTareas(e);
     const tarjeta = ok(await pedir('POST', '/api/orders', { token: u.token, cuerpo: pedidoDe(p, { payment_method: 'card' }) }), 201).order;
-    ok(await pedir('POST', '/api/payments', { token: u.token, cuerpo: { order_id: tarjeta.id, payment_method: 'card', last_four: '4242' } }), 201); ok(await pedir('POST', `/api/orders/${tarjeta.id}/card-notice`, { token: u.token }));
+    ok(await pedir('POST', '/api/payments', { token: u.token, cuerpo: { order_id: tarjeta.id, payment_method: 'card', last_four: '4242' } }), 201);
     for (const o of [auto, tarjeta]) { const n = Number((await e.pool.query("SELECT count(*) FROM notifications WHERE related_order_id=$1 AND type='status_changed'", [o.id])).rows[0].count); comprobar(n === 1, `${n} avisos de confirmacion`); }
     return [true, '6 avisos y 6 correos'];
   }],

@@ -43,8 +43,10 @@ const ponerVariables = (archivo, variables) => {
   fs.writeFileSync(archivo, lineas.join('\n'));
 };
 
-/** Conexión de un servicio. Antes del cambio final la nueva está en DATABASE_URL_NUEVA. */
+/** Conexión de un servicio. Antes del cambio final la nueva está en DATABASE_URL_NUEVA. Las pruebas la dan por entorno. */
 const urlDeParte = (parte) => {
+  const dada = process.env[`${parte.toUpperCase()}_DATABASE_URL`];
+  if (dada) return dada;
   const archivo = rutaEnv(REPARTO[parte].servicio);
   const url = leerVariable(archivo, 'DATABASE_URL_NUEVA') || leerVariable(archivo, 'DATABASE_URL');
   if (!url || new URL(url).pathname !== `/${nombreBase(parte)}`) {

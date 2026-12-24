@@ -1,7 +1,8 @@
 // Entorno aislado para las pruebas de seguridad.
-// Crea una base NUEVA a partir de database/schema.sql con usuarios inventados,
+// Crea cuatro bases NUEVAS (una por servicio, con los esquemas de database/) y usuarios inventados,
 // levanta los cinco servicios en otros puertos y lo borra todo al terminar.
-// Nunca usa la base SistemaComida ni las claves reales de Google o Resend.
+// Usa el usuario deliveo_pruebas de PostgreSQL, que no puede entrar a las bases reales,
+// y ninguna clave real de Google o Gmail.
 const fs = require('fs');
 const os = require('os');
 const net = require('net');
@@ -12,14 +13,16 @@ const { spawn, execFileSync } = require('child_process');
 
 const RAIZ = path.resolve(__dirname, '..');
 const modulo = (nombre) => require(path.join(RAIZ, 'backend/auth-service/node_modules', nombre));
-const { Client, Pool } = modulo('pg');
+const BASES = require('../database/comun');
+const { Client, Pool, PARTES, REPARTO } = BASES;
 const bcrypt = modulo('bcrypt');
 const jwt = modulo('jsonwebtoken');
 const speakeasy = modulo('speakeasy');
 
 // Cada lote usa su propia base y sus propios puertos, para poder correr varios a la vez.
 const LOTE = Number(process.env.PRUEBAS_LOTE || 0);
-const BD = `deliveo_pruebas_seguridad_${LOTE}`;
+const BD = `deliveo_pruebas_lote${LOTE}`;
+const baseDe = (parte) => `${BD}_${parte}`;
 const P0 = 4100 + LOTE * 100;
 const PUERTOS = { 'api-gateway': P0, 'auth-service': P0 + 1, 'menu-service': P0 + 2, 'order-service': P0 + 3, 'payment-service': P0 + 4 };
 const PUERTO_GOOGLE = P0 + 90;
@@ -33,36 +36,43 @@ const SECRETO_PUBLICADO = (() => {
 const CLAVE = 'Clave-De-Prueba-1';
 
 function urlBase() {
-  const env = fs.readFileSync(path.join(RAIZ, 'backend/auth-service/.env'), 'utf8');
-  const url = new URL(env.match(/^DATABASE_URL=(.*)$/m)[1].trim());
-  if (!['localhost', '127.0.0.1'].includes(url.hostname)) throw new Error('Las pruebas solo se ejecutan contra un PostgreSQL local');
-  return url;
+  const url = BASES.leerVariable(path.join(__dirname, '.env'), 'PRUEBAS_DATABASE_URL');
+  if (!url) throw new Error('Falta pruebas/.env. Lo crea: node database/crear-bases.js');
+  if (!['localhost', '127.0.0.1'].includes(new URL(url).hostname)) throw new Error('Las pruebas solo se ejecutan contra un PostgreSQL local');
+  return new URL(url);
 }
 const urlDe = (bd) => { const u = urlBase(); u.pathname = '/' + bd; return u.toString(); };
+const parteDe = (servicio) => PARTES.find((p) => REPARTO[p].servicio === servicio);
 
-async function crearBase() {
-  const admin = new Client({ connectionString: urlDe('postgres') });
-  await admin.connect();
-  await admin.query(`DROP DATABASE IF EXISTS ${BD} WITH (FORCE)`);
-  await admin.query(`CREATE DATABASE ${BD}`);
-  await admin.end();
-  const c = new Client({ connectionString: urlDe(BD) });
-  await c.connect();
-  const esquema = fs.readFileSync(path.join(RAIZ, 'database/schema.sql'), 'utf8').split('\n').filter((l) => !l.startsWith('\\')).join('\n');
-  await c.query(esquema);
-  await c.end();
-  const pool = new Pool({ connectionString: urlDe(BD) });
-  pool.on('error', () => {}); // al borrar la base se cortan las conexiones
-  return pool;
+const comoAdmin = async (hacer) => {
+  const admin = await BASES.conectar(urlBase().toString());
+  try { await hacer(admin); } finally { await admin.end(); }
+};
+const borrarBases = (nombres = PARTES.map(baseDe)) => comoAdmin(async (admin) => {
+  for (const n of nombres) await admin.query(`DROP DATABASE IF EXISTS ${n} WITH (FORCE)`);
+});
+
+async function crearBases() {
+  await borrarBases();
+  await comoAdmin(async (admin) => { for (const p of PARTES) await admin.query(`CREATE DATABASE ${baseDe(p)} TEMPLATE template0`); });
+  const bases = {};
+  for (const parte of PARTES) {
+    const c = await BASES.conectar(urlDe(baseDe(parte)));
+    await BASES.aplicarEsquema(c, parte);
+    await c.end();
+    bases[parte] = new Pool({ connectionString: urlDe(baseDe(parte)), max: 2 });
+    bases[parte].on('error', () => {}); // al borrar la base se cortan las conexiones
+  }
+  return bases;
 }
 
-async function borrarBase(pool) {
-  await pool.end();
-  const admin = new Client({ connectionString: urlDe('postgres') });
-  await admin.connect();
-  await admin.query(`DROP DATABASE IF EXISTS ${BD} WITH (FORCE)`);
-  await admin.end();
-}
+/** Las pruebas miran tablas de todos los servicios: cada consulta va a la base de la suya. */
+const dirigir = (bases) => ({
+  query(sql, valores) {
+    const tabla = sql.match(/\b(?:FROM|INTO|UPDATE)\s+(\w+)/i)[1];
+    return bases[PARTES.find((p) => REPARTO[p].tablas.includes(tabla))].query(sql, valores);
+  },
+});
 
 const abierto = (puerto, host = '127.0.0.1') => new Promise((ok) => {
   const s = net.connect({ port: puerto, host, timeout: 1500 });
@@ -88,44 +98,59 @@ function levantarGoogle() {
   return new Promise((ok) => srv.listen(PUERTO_GOOGLE, '127.0.0.1', () => ok(srv)));
 }
 
+/** Lo que cada servicio tiene en su .env: solo la conexión a su base. */
+const envDe = (env, servicio) => ({
+  SystemRoot: process.env.SystemRoot, PATH: process.env.PATH, TEMP: os.tmpdir(), NODE_PATH: path.join(RAIZ, 'backend', servicio, 'node_modules'),
+  ...env, ...(parteDe(servicio) && { DATABASE_URL: urlDe(baseDe(parteDe(servicio))) }),
+});
+
 function lanzar(backend, servicio, env, registro, puerto = PUERTOS[servicio]) {
   const extra = servicio === 'auth-service' ? ['-r', path.join(__dirname, 'google-falso.js')] : [];
   const p = spawn(process.execPath, [...extra, path.join(backend, servicio, 'src/index.js')], {
-    cwd: __dirname, // aqui no hay .env: ninguna clave real llega a los servicios
-    env: { SystemRoot: process.env.SystemRoot, PATH: process.env.PATH, TEMP: os.tmpdir(), NODE_PATH: path.join(RAIZ, 'backend', servicio, 'node_modules'), ...env, PORT: String(puerto) },
+    cwd: __dirname, // este .env solo tiene la conexión de pruebas: ninguna clave real llega a los servicios
+    env: { ...envDe(env, servicio), PORT: String(puerto) },
   });
   p.stdout.on('data', (d) => registro.push(d.toString()));
   p.stderr.on('data', (d) => registro.push(d.toString()));
   return p;
 }
 
+const esperarPuerto = async (puerto, abrir = true) => {
+  for (let i = 0; i < 100; i++) { if (await abierto(puerto) === abrir) return true; await pausa(abrir ? 150 : 30); }
+  return false;
+};
+
 async function levantar({ backend, secreto }) {
   for (const p of [...Object.values(PUERTOS), PUERTO_GOOGLE]) if (await abierto(p)) throw new Error(`El puerto ${p} esta ocupado`);
-  const pool = await crearBase();
+  const bases = await crearBases();
+  const pool = dirigir(bases);
+  const restaurante = (await bases.menu.query("INSERT INTO restaurants (name) VALUES ('Restaurante de prueba') RETURNING id")).rows[0].id;
   const correos = fs.mkdtempSync(path.join(os.tmpdir(), 'deliveo-correos-'));
   const url = (s) => `http://127.0.0.1:${PUERTOS[s]}`;
   const env = {
-    NODE_ENV: 'development', JWT_SECRET: secreto, JWT_EXPIRES_IN: '7d', DATABASE_URL: urlDe(BD), PRUEBAS_BD: BD,
+    NODE_ENV: 'development', JWT_SECRET: secreto, JWT_EXPIRES_IN: '7d', INTERNAL_API_SECRET: crypto.randomBytes(48).toString('hex'),
     AUTH_SERVICE_URL: url('auth-service'), MENU_SERVICE_URL: url('menu-service'), ORDER_SERVICE_URL: url('order-service'), PAYMENT_SERVICE_URL: url('payment-service'),
     FRONTEND_URL: FRONTEND, GOOGLE_CLIENT_ID: 'prueba', GOOGLE_CLIENT_SECRET: 'prueba', GOOGLE_CALLBACK_URL: `${GW}/api/auth/google/callback`,
     PRUEBAS_GOOGLE: `http://127.0.0.1:${PUERTO_GOOGLE}`, MAIL_MODE: 'archivo', MAIL_DIR: correos, RECEIPTS_DIR: path.join(correos, 'comprobantes'),
   };
   const registro = [];
   const srvGoogle = await levantarGoogle();
-  const procesos = Object.keys(PUERTOS).map((s) => lanzar(backend, s, env, registro));
+  const procesos = {};
+  /** Para probar qué pasa si un servicio se cae y vuelve. */
+  const encender = async (s) => { procesos[s] = lanzar(backend, s, env, registro); return esperarPuerto(PUERTOS[s]); };
+  const apagar = async (s) => { procesos[s].kill(); return esperarPuerto(PUERTOS[s], false); };
   const cerrar = async () => {
-    procesos.forEach((p) => p.kill());
+    Object.values(procesos).forEach((p) => p.kill());
     srvGoogle.close();
     await pausa(300);
-    await borrarBase(pool);
+    await Promise.all(Object.values(bases).map((b) => b.end()));
+    await borrarBases();
     fs.rmSync(correos, { recursive: true, force: true });
   };
-  for (const [s, p] of Object.entries(PUERTOS)) {
-    let listo = false;
-    for (let i = 0; i < 100 && !listo; i++) { listo = await abierto(p); if (!listo) await pausa(150); }
-    if (!listo) { console.error(registro.join('').slice(-3000)); await cerrar(); throw new Error(`${s} no arranco`); }
-  }
-  return { pool, correos, registro, env, cerrar, url, backend };
+  const listos = await Promise.all(Object.keys(PUERTOS).map(async (s) => [s, await encender(s)]));
+  const caido = listos.find(([, listo]) => !listo);
+  if (caido) { console.error(registro.join('').slice(-3000)); await cerrar(); throw new Error(`${caido[0]} no arranco`); }
+  return { pool, bases, restaurante, correos, registro, env, cerrar, encender, apagar, url, backend };
 }
 
 // Peticion HTTP sencilla. No sigue redirecciones.
@@ -144,33 +169,33 @@ let contador = 0;
 let hashClave;
 async function crearUsuario(e, campos = {}) {
   hashClave = hashClave || await bcrypt.hash(CLAVE, 10);
-  const u = { email: `persona${++contador}@prueba.invalid`, name: `Persona ${contador}`, phone: '0000000000', role: 'customer', is_active: true, two_factor_enabled: false, two_factor_method: null, totp_secret: null, google_id: null, ...campos };
+  const u = { email: `persona${++contador}@prueba.invalid`, name: `Persona ${contador}`, phone: '0000000000', role: 'customer', is_active: true, two_factor_enabled: false, two_factor_method: null, totp_secret: null, google_id: null, has_password: campos.google_id ? null : true, ...campos };
   const r = await e.pool.query(
-    `INSERT INTO users (email,password_hash,name,phone,role,is_active,two_factor_enabled,two_factor_method,totp_secret,google_id)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
-    [u.email, hashClave, u.name, u.phone, u.role, u.is_active, u.two_factor_enabled, u.two_factor_method, u.totp_secret, u.google_id]);
+    `INSERT INTO users (email,password_hash,name,phone,role,is_active,two_factor_enabled,two_factor_method,totp_secret,google_id,has_password)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+    [u.email, hashClave, u.name, u.phone, u.role, u.is_active, u.two_factor_enabled, u.two_factor_method, u.totp_secret, u.google_id, u.has_password]);
   const usuario = r.rows[0];
   // Token valido firmado con el secreto del entorno: equivale a haber iniciado sesion.
   usuario.token = jwt.sign({ userId: usuario.id, email: usuario.email, role: usuario.role }, e.env.JWT_SECRET, { expiresIn: '15m' });
   return usuario;
 }
 
-async function crearProducto(e, precio = 10) {
-  const c = await e.pool.query(`INSERT INTO categories (name) VALUES ('Categoria') RETURNING id`);
-  const r = await e.pool.query(`INSERT INTO products (category_id,name,price) VALUES ($1,'Producto',$2) RETURNING *`, [c.rows[0].id, precio]);
+async function crearProducto(e, precio = 10, restaurante = e.restaurante) {
+  const c = await e.pool.query(`INSERT INTO categories (name,restaurant_id) VALUES ('Categoria',$1) RETURNING id`, [restaurante]);
+  const r = await e.pool.query(`INSERT INTO products (category_id,name,price,restaurant_id) VALUES ($1,'Producto',$2,$3) RETURNING *`, [c.rows[0].id, precio, restaurante]);
   return r.rows[0];
 }
 async function crearPedido(e, usuario, campos = {}) {
-  const o = { status: 'pending', total: 20, payment_method: 'cash', payment_token: null, delivery_person_id: null, ...campos };
+  const o = { status: 'pending', total: 20, payment_method: 'cash', payment_status: 'pending', delivery_person_id: null, ...campos };
   const r = await e.pool.query(
-    `INSERT INTO orders (user_id,status,subtotal,total,payment_method,payment_token,delivery_person_id,street,city) VALUES ($1,$2,20,$3,$4,$5,$6,'Calle Secreta 123','Ciudad') RETURNING *`,
-    [usuario.id, o.status, o.total, o.payment_method, o.payment_token, o.delivery_person_id]);
+    `INSERT INTO orders (user_id,status,subtotal,total,payment_method,payment_status,delivery_person_id,restaurant_id,street,city) VALUES ($1,$2,20,$3,$4,$5,$6,$7,'Calle Secreta 123','Ciudad') RETURNING *`,
+    [usuario.id, o.status, o.total, o.payment_method, o.payment_status, o.delivery_person_id, e.restaurante]);
   return r.rows[0];
 }
 async function crearPago(e, pedido, campos = {}) {
   const r = await e.pool.query(
-    `INSERT INTO payments (order_id,amount,status,payment_method,transaction_id) VALUES ($1,$2,$3,'card',$4) RETURNING *`,
-    [pedido.id, pedido.total, campos.status || 'completed', campos.transaction_id || `TXN-${crypto.randomUUID()}`]);
+    `INSERT INTO payments (order_id,amount,status,payment_method,transaction_id,user_id,restaurant_id) VALUES ($1,$2,$3,'card',$4,$5,$6) RETURNING *`,
+    [pedido.id, pedido.total, campos.status || 'completed', campos.transaction_id || `TXN-${crypto.randomUUID()}`, pedido.user_id, pedido.restaurant_id]);
   return r.rows[0];
 }
 async function crearCupon(e, campos = {}) {
@@ -201,7 +226,7 @@ const pedidoDe = (producto, extra = {}) => ({ items: [{ product_id: producto.id,
 function ejecutarTareas(e) {
   return new Promise((ok, mal) => {
     const p = spawn(process.execPath, ['-e', `const s=require(${JSON.stringify(path.join(e.backend, 'order-service/src/schedulers/orderStatusScheduler.js'))});(async()=>{await s.autoConfirmOrders();await s.autoMarkAsReady();setTimeout(()=>process.exit(0),300)})()`], {
-      cwd: __dirname, env: { SystemRoot: process.env.SystemRoot, PATH: process.env.PATH, NODE_PATH: path.join(RAIZ, 'backend/order-service/node_modules'), ...e.env },
+      cwd: __dirname, env: envDe(e.env, 'order-service'),
     });
     p.stdout.on('data', (d) => e.registro.push(d.toString())); p.stderr.on('data', (d) => e.registro.push(d.toString()));
     p.on('exit', (c) => (c === 0 ? ok() : mal(new Error(`las tareas automaticas terminaron con ${c}`))));
@@ -222,4 +247,4 @@ async function correosDe(e, para) {
   return fs.readdirSync(e.correos).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(e.correos, f), 'utf8'))).filter((m) => m.para === para);
 }
 
-module.exports = { correosDe, RAIZ, GW, BD, modulo, urlBase, PUERTOS, FRONTEND, CLAVE, SECRETO_PUBLICADO, google, jwt, speakeasy, bcrypt, lanzar, levantar, abierto, pausa, pedir, crearUsuario, crearProducto, crearPedido, crearPago, crearCupon, pedidoDe, direccion, leerCorreo, ARCHIVOS, subirComprobante, ejecutarTareas };
+module.exports = { BASES, correosDe, RAIZ, GW, BD, modulo, urlDe, comoAdmin, borrarBases, envDe, PUERTOS, FRONTEND, CLAVE, SECRETO_PUBLICADO, google, jwt, speakeasy, bcrypt, lanzar, levantar, abierto, pausa, pedir, crearUsuario, crearProducto, crearPedido, crearPago, crearCupon, pedidoDe, direccion, leerCorreo, ARCHIVOS, subirComprobante, ejecutarTareas };

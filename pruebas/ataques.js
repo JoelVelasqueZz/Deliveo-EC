@@ -1,7 +1,8 @@
 // Cada ataque devuelve [logrado, detalle]. "logrado" es true si el atacante consigue lo que busca.
-// Los mismos ataques se ejecutan contra el codigo antiguo y el nuevo.
 const http = require('http');
+const fs = require('fs');
 const os = require('os');
+const path = require('path');
 const T = require('./entorno');
 const { pedir, crearUsuario, crearProducto, crearPedido, crearPago, crearCupon, pedidoDe, PUERTOS, CLAVE } = T;
 
@@ -349,12 +350,6 @@ const ataques = [
     }
     return [dobles > 0, `${dobles} de 25 pedidos aceptados por los dos`];
   }],
-  ['8k', 'Un repartidor obtiene el antiguo codigo que confirmaba el pago del cliente', async (e) => {
-    const v = await crearUsuario(e); const d = await crearUsuario(e, { role: 'delivery' });
-    await crearPedido(e, v, { status: 'ready', payment_method: 'transfer', payment_token: 'secreto-del-pago', delivery_person_id: d.id });
-    const r = await pedir('GET', '/api/delivery/my-deliveries', { token: d.token });
-    return [r.texto.includes('secreto-del-pago'), `HTTP ${r.estado}`];
-  }],
   ['8l', 'Guardar los datos completos de una tarjeta en la base', async (e) => {
     const x = await crearUsuario(e); const o = await crearPedido(e, x, { payment_method: 'card' });
     await pedir('POST', '/api/payments', { token: x.token, cuerpo: { order_id: o.id, payment_method: 'card', last_four: '4242', payment_data: { number: '4242424242424242', cvv: '123' } } });
@@ -364,9 +359,9 @@ const ataques = [
 
   ['8m', 'Un cliente marca como pagada su propia transferencia', async (e) => {
     const x = await crearUsuario(e); const d = await crearUsuario(e, { role: 'delivery' }); const p = await crearProducto(e);
-    const falso = { ...pedidoDe(p), payment_method: 'transfer', payment_status: 'completed', status: 'confirmed', payment_confirmed_at: '2026-01-01', payment_token: 'yo' };
+    const falso = { ...pedidoDe(p), payment_method: 'transfer', payment_status: 'completed', status: 'confirmed', payment_confirmed_at: '2026-01-01' };
     const o = (await pedir('POST', '/api/orders', { token: x.token, cuerpo: falso })).datos.order;
-    await e.pool.query("UPDATE orders SET payment_token='conocido', created_at = NOW() - INTERVAL '1 day' WHERE id=$1", [o.id]);
+    await e.pool.query("UPDATE orders SET created_at = NOW() - INTERVAL '1 day' WHERE id=$1", [o.id]);
     const b = `/api/orders/${o.id}`; const adm = `/api/admin/orders/${o.id}`; const via = [];
     const probar = async (nombre, metodo, ruta, op) => {
       const r = await pedir(metodo, ruta, op); const f = await fila(e, 'orders', o.id);
@@ -377,7 +372,7 @@ const ataques = [
       await probar(`${con}: antiguo enlace`, 'POST', '/api/orders/confirm-payment', { token: x.token, cuerpo: { orderId: o.id, token: 'conocido' } });
       for (const m of ['card', 'cash', 'online', 'transfer', ['transfer'], null]) await probar(`${con}: pagar como ${m}`, 'POST', '/api/payments', { token: x.token, cuerpo: { order_id: o.id, payment_method: m, last_four: '4242', status: 'completed', payment_status: 'completed' } });
       await probar(`${con}: aviso de pago`, 'POST', '/api/payments/webhook', { cuerpo: { transaction_id: `TRANSFER-${o.id}`, order_id: o.id, status: 'completed' } });
-      await probar(`${con}: aviso de tarjeta`, 'POST', `${b}/card-notice`, { token: x.token, cuerpo: { payment_status: 'completed' } });
+      for (const r of ['/interno/eventos', directo('order-service', '/interno/eventos')]) await probar(`${con}: aviso interno de cobro`, 'POST', r, { token: x.token, cuerpo: { order_id: o.id, tipo: 'cobro_aprobado' } });
       await probar(`${con}: confirmar entrega`, 'PATCH', `${b}/confirm-delivery`, { token: x.token, cuerpo: {} });
       for (const u of [x, d]) {
         for (const status of ['confirmed', 'preparing', 'ready', 'delivering', 'delivered']) for (const r of [`${b}/status`, `${adm}/status`]) await probar(`${con}: ${u.role} pone ${status}`, 'PATCH', r, { token: u.token, cuerpo: { status, payment_status: 'completed' } });
@@ -474,6 +469,42 @@ const ataques = [
     const v = await crearUsuario(e); let ultimo;
     for (let i = 0; i < 25; i++) ultimo = await pedir('POST', '/api/auth/login', { cuerpo: { email: v.email, password: 'mala' + i } });
     return [ultimo.estado === 401, `intento 25: HTTP ${ultimo.estado}`];
+  }],
+
+  // ---------- 10. Una base y un usuario por servicio ----------
+  ['10a', 'Usar las rutas internas entre servicios', async (e) => {
+    const a = await crearUsuario(e, { role: 'admin' }); const v = await crearUsuario(e); const o = await crearPedido(e, v, { payment_method: 'card' }); const logrados = []; let n = 0;
+    const rutas = { 'auth-service': [['GET', `/usuarios/${v.id}`], ['GET', '/clientes'], ['GET', '/administradores'], ['POST', '/usuarios/lote', { ids: [v.id] }]], 'menu-service': [['GET', '/categorias'], ['DELETE', `/usuarios/${v.id}`]],
+      'order-service': [['GET', `/pedidos/${o.id}`], ['POST', '/eventos', { order_id: o.id, tipo: 'cobro_aprobado' }], ['DELETE', `/usuarios/${v.id}`]], 'payment-service': [['POST', '/eventos', { order_id: o.id, tipo: 'reembolso', datos: { estado: 'refunded' } }], ['DELETE', `/usuarios/${v.id}`]] };
+    const claves = [undefined, '', 'x', e.env.JWT_SECRET, a.token];
+    for (const [s, lista] of Object.entries(rutas)) for (const [m, r, cuerpo] of lista) {
+      for (const clave of claves) { n++; const x = await pedir(m, directo(s, `/interno${r}`), { token: a.token, cuerpo, cabeceras: clave === undefined ? {} : { 'x-clave-interna': clave } }); if (x.estado !== 401) logrados.push(`${s} ${m} ${r}: ${x.estado}`); }
+      // Ni con la clave correcta: el gateway no publica estas rutas
+      for (const ruta of [`/interno${r}`, `/api/interno${r}`, `/api/menu/../../interno${r}`, `/api/menu/%2e%2e/%2e%2e/interno${r}`]) { n++; const x = await pedir(m, ruta, { token: a.token, cuerpo, cabeceras: { 'x-clave-interna': e.env.INTERNAL_API_SECRET } }); if (x.estado < 400) logrados.push(`gateway ${m} ${ruta}: ${x.estado}`); }
+    }
+    if ((await fila(e, 'orders', o.id)).status !== 'pending') logrados.push('el pedido cambio');
+    return [logrados.length > 0, logrados.length ? logrados.join('; ') : `${n} intentos`];
+  }],
+  ['10b', 'El usuario de una base entra a otra (bases reales, sin leer ni cambiar datos)', async () => {
+    const { BASES } = T; const entra = []; let bases; let n = 0;
+    await T.comoAdmin(async (x) => { bases = (await x.query('SELECT datname FROM pg_database WHERE datallowconn')).rows.map((r) => r.datname); });
+    const urls = [...BASES.PARTES.map((p) => [BASES.nombreBase(p), BASES.urlDeParte(p)]), ['deliveo_pruebas', T.urlDe('deliveo_pruebas')]];
+    // De una en una: PostgreSQL admite pocas conexiones a la vez y las demas pruebas tambien las usan
+    for (const [propia, url] of urls) for (const b of bases.filter((x) => x !== propia && !x.startsWith('deliveo_pruebas_'))) {
+      const u = new URL(url); u.pathname = `/${encodeURIComponent(b)}`; n++;
+      const error = await BASES.conectar(u.toString()).then((c) => c.end(), (x) => x);
+      if (!error) entra.push(`${propia} en ${b}`); else if (!['28000', '42501'].includes(error.code)) throw error;
+    }
+    return [entra.length > 0, entra.length ? entra.join('; ') : `5 usuarios, ${n} conexiones rechazadas`];
+  }],
+  ['10c', 'Un servicio consulta en su codigo una tabla que es de otro', async (e) => {
+    const { REPARTO, PARTES } = T.BASES; const mal = []; let n = 0;
+    const archivos = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((x) => (x.isDirectory() ? archivos(path.join(d, x.name)) : [path.join(d, x.name)]));
+    for (const p of PARTES) {
+      const { servicio, tablas } = REPARTO[p]; const ajenas = PARTES.flatMap((q) => REPARTO[q].tablas).filter((t) => !tablas.includes(t));
+      for (const a of archivos(path.join(e.backend, servicio, 'src'))) for (const [, tabla] of fs.readFileSync(a, 'utf8').matchAll(/\b(?:FROM|JOIN|INTO|UPDATE)\s+(?:public\.)?"?(\w+)/g)) { n++; if (ajenas.includes(tabla)) mal.push(`${servicio}/${path.basename(a)}: ${tabla}`); }
+    }
+    return [mal.length > 0 || n < 80, mal.length ? mal.join('; ') : `${n} consultas revisadas`];
   }],
 ];
 
