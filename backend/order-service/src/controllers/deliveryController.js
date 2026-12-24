@@ -1,5 +1,8 @@
 const pool = require('../config/database');
 
+// El token que confirma el pago es del cliente: el repartidor no debe verlo
+const sinTokenDePago = ({ payment_token, ...order }) => order;
+
 // Ver pedidos disponibles (estado "ready" sin asignar)
 const getAvailableOrders = async (req, res) => {
   try {
@@ -36,27 +39,21 @@ const acceptOrder = async (req, res) => {
     const { orderId } = req.params;
     const deliveryPersonId = req.user.userId;
 
-    // Verificar que el pedido está disponible
-    const orderCheck = await pool.query(
-      'SELECT id FROM orders WHERE id = $1 AND status = $2 AND delivery_person_id IS NULL',
-      [orderId, 'ready']
-    );
-
-    if (orderCheck.rows.length === 0) {
-      return res.status(400).json({ error: 'Pedido no disponible o ya fue asignado' });
-    }
-
-    // Asignar repartidor al pedido
+    // Comprobar y asignar en una sola operación: si dos repartidores aceptan a la vez, gana uno
     const result = await pool.query(
       `UPDATE orders
        SET delivery_person_id = $1, accepted_at = NOW()
-       WHERE id = $2
+       WHERE id = $2 AND status = 'ready' AND delivery_person_id IS NULL
        RETURNING *`,
       [deliveryPersonId, orderId]
     );
 
+    if (result.rows.length === 0) {
+      return res.status(400).json({ error: 'Pedido no disponible o ya fue asignado' });
+    }
+
     console.log(`✅ Pedido ${orderId} asignado al repartidor ${deliveryPersonId}`);
-    res.json({ success: true, order: result.rows[0] });
+    res.json({ success: true, order: sinTokenDePago(result.rows[0]) });
   } catch (error) {
     console.error('Error al aceptar pedido:', error);
     res.status(500).json({ error: 'Error al aceptar pedido' });
@@ -82,7 +79,7 @@ const markAsDelivering = async (req, res) => {
     }
 
     console.log(`🚚 Pedido ${orderId} en camino`);
-    res.json({ success: true, order: result.rows[0] });
+    res.json({ success: true, order: sinTokenDePago(result.rows[0]) });
   } catch (error) {
     console.error('Error al marcar como en camino:', error);
     res.status(500).json({ error: 'Error al actualizar estado' });
@@ -108,7 +105,7 @@ const confirmDelivery = async (req, res) => {
     }
 
     console.log(`🎉 Pedido ${orderId} entregado`);
-    res.json({ success: true, order: result.rows[0] });
+    res.json({ success: true, order: sinTokenDePago(result.rows[0]) });
   } catch (error) {
     console.error('Error al confirmar entrega:', error);
     res.status(500).json({ error: 'Error al confirmar entrega' });
@@ -138,7 +135,7 @@ const getMyDeliveries = async (req, res) => {
         o.accepted_at DESC
     `, [deliveryPersonId]);
 
-    res.json({ success: true, deliveries: result.rows });
+    res.json({ success: true, deliveries: result.rows.map(sinTokenDePago) });
   } catch (error) {
     console.error('Error al obtener mis entregas:', error);
     res.status(500).json({ error: 'Error al obtener entregas' });

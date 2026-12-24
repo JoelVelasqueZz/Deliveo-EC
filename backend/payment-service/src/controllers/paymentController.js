@@ -1,5 +1,5 @@
 const pool = require('../config/database');
-const axios = require('axios');
+const crypto = require('crypto');
 
 // ============================================
 // PROCESAR PAGO
@@ -9,7 +9,8 @@ const processPayment = async (req, res) => {
   
   try {
     const userId = req.user.userId;
-    const { order_id, payment_method, payment_data } = req.body;
+    // payment_data no se guarda: podría traer el número completo de una tarjeta
+    const { order_id, payment_method } = req.body;
 
     // Validaciones
     if (!order_id || !payment_method) {
@@ -18,11 +19,16 @@ const processPayment = async (req, res) => {
       });
     }
 
+    if (!['cash', 'card', 'online', 'transfer'].includes(payment_method)) {
+      return res.status(400).json({ error: 'Método de pago inválido' });
+    }
+
     await client.query('BEGIN');
 
-    // 1. Verificar que la orden existe y pertenece al usuario
+    // 1. Verificar que la orden existe y pertenece al usuario.
+    // Queda bloqueada hasta el COMMIT para que dos pagos a la vez no se cobren dos veces.
     const orderResult = await client.query(
-      'SELECT * FROM orders WHERE id = $1 AND user_id = $2',
+      'SELECT * FROM orders WHERE id = $1 AND user_id = $2 FOR UPDATE',
       [order_id, userId]
     );
 
@@ -32,6 +38,11 @@ const processPayment = async (req, res) => {
     }
 
     const order = orderResult.rows[0];
+
+    if (['cancelled', 'delivered'].includes(order.status)) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Este pedido ya no se puede pagar' });
+    }
 
     // 2. Verificar que la orden no haya sido pagada ya
     const existingPayment = await client.query(
@@ -85,7 +96,7 @@ const processPayment = async (req, res) => {
         paymentStatus,
         payment_method,
         transactionId,
-        JSON.stringify(payment_data || {}),
+        '{}',
         errorMessage
       ]
     );
@@ -97,7 +108,7 @@ const processPayment = async (req, res) => {
       await client.query(
         `UPDATE orders 
          SET status = 'confirmed', updated_at = CURRENT_TIMESTAMP
-         WHERE id = $1`,
+         WHERE id = $1 AND status = 'pending'`,
         [order_id]
       );
     }
@@ -272,30 +283,43 @@ const refundPayment = async (req, res) => {
 // ============================================
 // WEBHOOK PARA PASARELAS DE PAGO (Ejemplo)
 // ============================================
-const paymentWebhook = async (req, res) => {
-  try {
-    // En producción, aquí verificarías la firma del webhook
-    const { transaction_id, status, order_id } = req.body;
+const secretoCorrecto = (recibido) => {
+  const esperado = process.env.PAYMENT_WEBHOOK_SECRET;
+  if (!esperado || typeof recibido !== 'string') return false;
+  const huella = (texto) => crypto.createHash('sha256').update(texto).digest();
+  return crypto.timingSafeEqual(huella(recibido), huella(esperado));
+};
 
-    if (!transaction_id || !status) {
+// Sin PAYMENT_WEBHOOK_SECRET el webhook está desactivado. Al integrar una pasarela real
+// hay que cambiar esto por la firma que ella use.
+const paymentWebhook = async (req, res) => {
+  if (!secretoCorrecto(req.headers['x-webhook-secret'])) {
+    return res.status(401).json({ error: 'No autorizado' });
+  }
+
+  try {
+    const { transaction_id, status } = req.body;
+
+    if (typeof transaction_id !== 'string' || !['completed', 'failed'].includes(status)) {
       return res.status(400).json({ error: 'Datos inválidos' });
     }
 
     // Actualizar estado del pago
-    await pool.query(
+    const { rows } = await pool.query(
       `UPDATE payments 
        SET status = $1, updated_at = CURRENT_TIMESTAMP
-       WHERE transaction_id = $2`,
+       WHERE transaction_id = $2 AND status = 'pending'
+       RETURNING order_id`,
       [status, transaction_id]
     );
 
-    // Si el pago fue completado, actualizar orden
-    if (status === 'completed' && order_id) {
+    // El pedido que se confirma es el de ese pago, no uno que venga en la petición
+    if (status === 'completed' && rows.length > 0) {
       await pool.query(
         `UPDATE orders 
          SET status = 'confirmed', updated_at = CURRENT_TIMESTAMP
-         WHERE id = $1`,
-        [order_id]
+         WHERE id = $1 AND status = 'pending'`,
+        [rows[0].order_id]
       );
     }
 
