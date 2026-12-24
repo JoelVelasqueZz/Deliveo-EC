@@ -27,3 +27,7 @@ Thumbs.db
 # Build files
 dist/
 build/
+
+# Correos guardados en desarrollo y comprobantes de los clientes
+/backend/*/correos-locales/
+/backend/order-service/comprobantes/

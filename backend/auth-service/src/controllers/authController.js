@@ -155,29 +155,30 @@ const updateProfile = async (req, res) => {
     const userId = req.user.userId;
     const { name, phone } = req.body;
 
-    if (!name && !phone) {
-      return res.status(400).json({ 
-        error: 'Debes proporcionar al menos un campo para actualizar' 
-      });
+    // El nombre no puede quedar vacío; el teléfono sí
+    const nombreValido = name === undefined || (typeof name === 'string' && name.trim() && name.length <= 100);
+    const telefonoValido = phone == null || (typeof phone === 'string' && phone.length <= 20);
+    if (!nombreValido || !telefonoValido || (name === undefined && phone === undefined)) {
+      return res.status(400).json({ error: 'Revisa el nombre y el teléfono' });
     }
 
     let query = 'UPDATE users SET updated_at = CURRENT_TIMESTAMP';
     const values = [];
     let paramCount = 1;
 
-    if (name) {
+    if (name !== undefined) {
       query += `, name = $${paramCount}`;
-      values.push(name);
+      values.push(name.trim());
       paramCount++;
     }
 
-    if (phone) {
+    if (phone !== undefined) {
       query += `, phone = $${paramCount}`;
-      values.push(phone);
+      values.push(phone || null);
       paramCount++;
     }
 
-    query += ` WHERE id = $${paramCount} RETURNING id, email, name, phone, role`;
+    query += ` WHERE id = $${paramCount} RETURNING id, email, name, phone, role, created_at`;
     values.push(userId);
 
     const result = await pool.query(query, values);
@@ -235,7 +236,7 @@ const refreshAccessToken = async (req, res) => {
 
     // Buscar refresh token en BD
     const result = await pool.query(
-      `SELECT rt.*, u.id, u.email, u.role, u.name, u.phone
+      `SELECT rt.expires_at, u.id, u.email, u.role, u.name, u.phone, u.created_at
        FROM refresh_tokens rt
        JOIN users u ON rt.user_id = u.id
        WHERE rt.token = $1 AND rt.is_revoked = false AND u.is_active = true`,
@@ -259,7 +260,8 @@ const refreshAccessToken = async (req, res) => {
       email: tokenData.email,
       role: tokenData.role,
       name: tokenData.name,
-      phone: tokenData.phone
+      phone: tokenData.phone,
+      created_at: tokenData.created_at
     };
 
     const newAccessToken = generateAccessToken(user);

@@ -1,17 +1,27 @@
 const fs = require('fs');
 const path = require('path');
+const nodemailer = require('nodemailer');
 
-// MAIL_MODE=archivo guarda el correo en una carpeta en vez de enviarlo (desarrollo y pruebas).
-const MODO = process.env.MAIL_MODE || 'resend';
+// MAIL_MODE=gmail envía de verdad. MAIL_MODE=archivo guarda el correo en una carpeta (desarrollo y pruebas).
+// order-service tiene una copia de esta parte: son servicios separados.
+const MODO = process.env.MAIL_MODE || 'gmail';
 const CARPETA = process.env.MAIL_DIR || path.join(__dirname, '../../correos-locales');
+const { GMAIL_USER } = process.env;
+const CLAVE = (process.env.GMAIL_APP_PASSWORD || '').replace(/\s/g, ''); // Google la muestra con espacios
+// Dominios reservados para pruebas: nunca se les envía nada, sea cual sea el modo.
+const DE_PRUEBA = /[@.](test|invalid|example|localhost|example\.(com|net|org))$/i;
 
-if (MODO === 'archivo' && process.env.NODE_ENV === 'production') {
-  console.error('MAIL_MODE=archivo no se puede usar en producción.');
+if (!['gmail', 'archivo'].includes(MODO) || (MODO === 'archivo' && process.env.NODE_ENV === 'production')) {
+  console.error('MAIL_MODE debe ser gmail (producción) o archivo (solo desarrollo).');
   process.exit(1);
 }
-if (MODO !== 'archivo' && !(process.env.RESEND_API_KEY && process.env.MAIL_FROM)) {
-  console.warn('Correo sin configurar: faltan RESEND_API_KEY o MAIL_FROM. No funcionarán la recuperación de contraseña ni los dos pasos por correo.');
+if (MODO === 'gmail' && !(GMAIL_USER && CLAVE)) {
+  console.warn('Correo sin configurar: faltan GMAIL_USER o GMAIL_APP_PASSWORD. No se enviará ningún correo.');
 }
+
+const gmail = MODO === 'gmail' && GMAIL_USER && CLAVE
+  ? nodemailer.createTransport({ service: 'gmail', auth: { user: GMAIL_USER, pass: CLAVE }, connectionTimeout: 10000, socketTimeout: 15000 })
+  : null;
 
 const escapar = (texto) => String(texto).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -22,17 +32,9 @@ const enviar = async ({ para, asunto, texto, html }) => {
     fs.writeFileSync(path.join(CARPETA, nombre), JSON.stringify({ para, asunto, texto }, null, 2));
     return;
   }
-
-  const respuesta = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: process.env.MAIL_FROM, to: [para], subject: asunto, text: texto, html }),
-    signal: AbortSignal.timeout(10000)
-  });
-  if (!respuesta.ok) {
-    const detalle = await respuesta.json().catch(() => ({}));
-    throw new Error(`Resend respondió ${respuesta.status} (${detalle.name || 'sin detalle'})`);
-  }
+  if (DE_PRUEBA.test(para)) return;
+  if (!gmail) throw new Error('faltan GMAIL_USER o GMAIL_APP_PASSWORD');
+  await gmail.sendMail({ from: { name: 'Deliveo EC', address: GMAIL_USER }, to: para, subject: asunto, text: texto, html });
 };
 
 const enviarCodigo = (para, nombre, codigo) => enviar({

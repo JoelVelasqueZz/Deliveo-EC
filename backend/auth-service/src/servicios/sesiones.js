@@ -13,7 +13,8 @@ const datosPublicos = (user) => ({
   email: user.email,
   name: user.name,
   phone: user.phone,
-  role: user.role
+  role: user.role,
+  created_at: user.created_at
 });
 
 // Único lugar donde se abre una sesión. Solo se llama cuando ya se superaron todos los pasos.
