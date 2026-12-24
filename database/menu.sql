@@ -1,4 +1,4 @@
--- Base deliveo_menu (menu-service): restaurantes, su menú y los favoritos.
+-- Base deliveo_menu (ms2-menu): restaurantes, su menú y los favoritos.
 
 CREATE FUNCTION update_updated_at_column() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -62,7 +62,7 @@ CREATE INDEX idx_product_extras_product_id ON product_extras (product_id);
 
 CREATE TABLE favorites (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id uuid, -- cuenta de auth-service
+  user_id uuid, -- cuenta de ms1-autenticacion
   product_id uuid REFERENCES products(id) ON DELETE CASCADE,
   created_at timestamp DEFAULT CURRENT_TIMESTAMP,
   UNIQUE (user_id, product_id)

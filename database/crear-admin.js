@@ -2,7 +2,7 @@
 // Pide nombre, correo y contraseña, y crea una cuenta de administrador.
 const path = require('path');
 const C = require('./comun');
-const bcrypt = require(path.join(C.RAIZ, 'backend/auth-service/node_modules/bcrypt'));
+const bcrypt = require(path.join(C.RAIZ, 'backend/ms1-autenticacion/node_modules/bcrypt'));
 
 async function principal() {
   const cliente = await C.conectar(C.urlDeParte('autenticacion'));

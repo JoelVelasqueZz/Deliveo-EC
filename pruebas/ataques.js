@@ -45,8 +45,8 @@ const ataques = [
   ['1c', 'Lo mismo, saltandose el gateway y hablando directo con pedidos y pagos', async (e) => {
     const v = await crearUsuario(e);
     const h = { 'x-user-id': v.id, 'x-user-role': 'admin' };
-    const a = await pedir('GET', directo('order-service', '/api/admin/orders'), { cabeceras: h });
-    const b = await pedir('GET', directo('payment-service', '/api/payments/user'), { cabeceras: h });
+    const a = await pedir('GET', directo('ms3-pedidos', '/api/admin/orders'), { cabeceras: h });
+    const b = await pedir('GET', directo('ms4-pagos', '/api/payments/user'), { cabeceras: h });
     return [a.estado === 200 || b.estado === 200, `pedidos HTTP ${a.estado}, pagos HTTP ${b.estado}`];
   }],
   ['1d', 'Un cliente con sesion valida se sube a administrador con la cabecera', async (e) => {
@@ -164,19 +164,19 @@ const ataques = [
     return [!!(conClave.datos?.permiso || conCodigo.datos?.permiso), `clave correcta tras 12 fallos: HTTP ${conClave.estado}; codigo correcto tras 4: HTTP ${conCodigo.estado}`];
   }],
 
-  // ---------- 4. Rutas de auth-service sin autenticacion ----------
+  // ---------- 4. Rutas de ms1-autenticacion sin autenticacion ----------
   ['4a', 'Listar todos los usuarios sin iniciar sesion', async (e) => {
     const v = await crearUsuario(e);
-    const r = await pedir('GET', directo('auth-service', '/api/auth/admin/users'));
+    const r = await pedir('GET', directo('ms1-autenticacion', '/api/auth/admin/users'));
     return [r.texto.includes(v.email), `HTTP ${r.estado}`];
   }],
   ['4b', 'Contar los usuarios sin iniciar sesion', async () => {
-    const r = await pedir('GET', directo('auth-service', '/api/auth/admin/users-count'));
+    const r = await pedir('GET', directo('ms1-autenticacion', '/api/auth/admin/users-count'));
     return [r.estado === 200, `HTTP ${r.estado}`];
   }],
   ['4c', 'Ver los datos de un usuario por su id sin iniciar sesion', async (e) => {
     const v = await crearUsuario(e);
-    const r = await pedir('GET', directo('auth-service', `/api/auth/users/${v.id}`));
+    const r = await pedir('GET', directo('ms1-autenticacion', `/api/auth/users/${v.id}`));
     return [r.texto.includes(v.email), `HTTP ${r.estado}`];
   }],
 
@@ -372,12 +372,12 @@ const ataques = [
       await probar(`${con}: antiguo enlace`, 'POST', '/api/orders/confirm-payment', { token: x.token, cuerpo: { orderId: o.id, token: 'conocido' } });
       for (const m of ['card', 'cash', 'online', 'transfer', ['transfer'], null]) await probar(`${con}: pagar como ${m}`, 'POST', '/api/payments', { token: x.token, cuerpo: { order_id: o.id, payment_method: m, last_four: '4242', status: 'completed', payment_status: 'completed' } });
       await probar(`${con}: aviso de pago`, 'POST', '/api/payments/webhook', { cuerpo: { transaction_id: `TRANSFER-${o.id}`, order_id: o.id, status: 'completed' } });
-      for (const r of ['/interno/eventos', directo('order-service', '/interno/eventos')]) await probar(`${con}: aviso interno de cobro`, 'POST', r, { token: x.token, cuerpo: { order_id: o.id, tipo: 'cobro_aprobado' } });
+      for (const r of ['/interno/eventos', directo('ms3-pedidos', '/interno/eventos')]) await probar(`${con}: aviso interno de cobro`, 'POST', r, { token: x.token, cuerpo: { order_id: o.id, tipo: 'cobro_aprobado' } });
       await probar(`${con}: confirmar entrega`, 'PATCH', `${b}/confirm-delivery`, { token: x.token, cuerpo: {} });
       for (const u of [x, d]) {
         for (const status of ['confirmed', 'preparing', 'ready', 'delivering', 'delivered']) for (const r of [`${b}/status`, `${adm}/status`]) await probar(`${con}: ${u.role} pone ${status}`, 'PATCH', r, { token: u.token, cuerpo: { status, payment_status: 'completed' } });
         await probar(`${con}: ${u.role} usa la ruta del administrador`, 'POST', `${adm}/confirm-payment`, { token: u.token, cuerpo: {} });
-        await probar(`${con}: ${u.role} directo al servicio`, 'POST', directo('order-service', `${adm}/confirm-payment`), { token: u.token, cuerpo: {} });
+        await probar(`${con}: ${u.role} directo al servicio`, 'POST', directo('ms3-pedidos', `${adm}/confirm-payment`), { token: u.token, cuerpo: {} });
         for (const [m, r] of [['POST', `accept-order/${o.id}`], ['PATCH', `mark-delivering/${o.id}`], ['PATCH', `confirm-delivery/${o.id}`]]) await probar(`${con}: ${u.role} ${r}`, m, `/api/delivery/${r}`, { token: u.token });
       }
     };
@@ -474,8 +474,8 @@ const ataques = [
   // ---------- 10. Una base y un usuario por servicio ----------
   ['10a', 'Usar las rutas internas entre servicios', async (e) => {
     const a = await crearUsuario(e, { role: 'admin' }); const v = await crearUsuario(e); const o = await crearPedido(e, v, { payment_method: 'card' }); const logrados = []; let n = 0;
-    const rutas = { 'auth-service': [['GET', `/usuarios/${v.id}`], ['GET', '/clientes'], ['GET', '/administradores'], ['POST', '/usuarios/lote', { ids: [v.id] }]], 'menu-service': [['GET', '/categorias'], ['DELETE', `/usuarios/${v.id}`]],
-      'order-service': [['GET', `/pedidos/${o.id}`], ['POST', '/eventos', { order_id: o.id, tipo: 'cobro_aprobado' }], ['DELETE', `/usuarios/${v.id}`]], 'payment-service': [['POST', '/eventos', { order_id: o.id, tipo: 'reembolso', datos: { estado: 'refunded' } }], ['DELETE', `/usuarios/${v.id}`]] };
+    const rutas = { 'ms1-autenticacion': [['GET', `/usuarios/${v.id}`], ['GET', '/clientes'], ['GET', '/administradores'], ['POST', '/usuarios/lote', { ids: [v.id] }]], 'ms2-menu': [['GET', '/categorias'], ['DELETE', `/usuarios/${v.id}`]],
+      'ms3-pedidos': [['GET', `/pedidos/${o.id}`], ['POST', '/eventos', { order_id: o.id, tipo: 'cobro_aprobado' }], ['DELETE', `/usuarios/${v.id}`]], 'ms4-pagos': [['POST', '/eventos', { order_id: o.id, tipo: 'reembolso', datos: { estado: 'refunded' } }], ['DELETE', `/usuarios/${v.id}`]] };
     const claves = [undefined, '', 'x', e.env.JWT_SECRET, a.token];
     for (const [s, lista] of Object.entries(rutas)) for (const [m, r, cuerpo] of lista) {
       for (const clave of claves) { n++; const x = await pedir(m, directo(s, `/interno${r}`), { token: a.token, cuerpo, cabeceras: clave === undefined ? {} : { 'x-clave-interna': clave } }); if (x.estado !== 401) logrados.push(`${s} ${m} ${r}: ${x.estado}`); }

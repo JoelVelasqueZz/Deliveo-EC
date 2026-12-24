@@ -4,10 +4,10 @@ Cada servicio con datos tiene su base y un usuario de PostgreSQL con el mismo no
 
 | Base y usuario | Servicio | Tablas |
 | --- | --- | --- |
-| `deliveo_autenticacion` | `auth-service` | `users`, `refresh_tokens`, `password_reset_tokens`, `two_factor_codes` |
-| `deliveo_menu` | `menu-service` | `restaurants`, `categories`, `products`, `product_extras`, `favorites` |
-| `deliveo_pedidos` | `order-service` | `orders`, `order_items`, `order_item_extras`, `order_status_history`, `addresses`, `coupons`, `coupon_usage`, `notifications`, `pending_events` |
-| `deliveo_pagos` | `payment-service` | `payments`, `saved_cards`, `pending_events` |
+| `deliveo_autenticacion` | `ms1-autenticacion` | `users`, `refresh_tokens`, `password_reset_tokens`, `two_factor_codes` |
+| `deliveo_menu` | `ms2-menu` | `restaurants`, `categories`, `products`, `product_extras`, `favorites` |
+| `deliveo_pedidos` | `ms3-pedidos` | `orders`, `order_items`, `order_item_extras`, `order_status_history`, `addresses`, `coupons`, `coupon_usage`, `notifications`, `pending_events` |
+| `deliveo_pagos` | `ms4-pagos` | `payments`, `saved_cards`, `pending_events` |
 
 El usuario `deliveo_pruebas` solo sirve para las pruebas: crea y borra bases `deliveo_pruebas_*`.
 

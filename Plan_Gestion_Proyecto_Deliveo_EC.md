@@ -373,13 +373,13 @@ La complejidad ciclomática mide el número de caminos independientes en el cód
 
 | Módulo | Función más compleja | Complejidad Estimada | Estado |
 |--------|---------------------|---------------------|--------|
-| auth-service / authController | `login()` | 8 | Aceptable |
-| auth-service / twoFactorController | `verifyCode()` | 7 | Aceptable |
-| order-service / orderController | `createOrder()` | 9 | Aceptable |
-| payment-service / paymentController | `processPayment()` | 10 | Límite |
-| order-service / couponController | `applyCoupon()` | 7 | Aceptable |
-| order-service / reportController | `generateReport()` | 9 | Aceptable |
-| menu-service / menuController | `getMenuItems()` | 5 | Bueno |
+| ms1-autenticacion / authController | `login()` | 8 | Aceptable |
+| ms1-autenticacion / twoFactorController | `verifyCode()` | 7 | Aceptable |
+| ms3-pedidos / orderController | `createOrder()` | 9 | Aceptable |
+| ms4-pagos / paymentController | `processPayment()` | 10 | Límite |
+| ms3-pedidos / couponController | `applyCoupon()` | 7 | Aceptable |
+| ms3-pedidos / reportController | `generateReport()` | 9 | Aceptable |
+| ms2-menu / menuController | `getMenuItems()` | 5 | Bueno |
 | frontend / Checkout.jsx | Flujo de checkout | 11 | Refactorización sugerida |
 
 #### 3.1.2 Cobertura de Código

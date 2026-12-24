@@ -1,5 +1,5 @@
--- Base deliveo_pagos (payment-service): cobros y tarjetas guardadas.
--- order_id y restaurant_id son de order-service y menu-service; user_id, de auth-service.
+-- Base deliveo_pagos (ms4-pagos): cobros y tarjetas guardadas.
+-- order_id y restaurant_id son de ms3-pedidos y ms2-menu; user_id, de ms1-autenticacion.
 
 CREATE FUNCTION update_updated_at_column() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -44,8 +44,8 @@ CREATE TABLE saved_cards (
 COMMENT ON TABLE saved_cards IS 'Tarjetas guardadas (simuladas): solo los cuatro últimos números, nunca el CVV';
 CREATE INDEX idx_saved_cards_user_id ON saved_cards (user_id);
 
--- Avisos a order-service. Se guardan en la misma transacción que el cobro
--- y se reintentan hasta que order-service los recibe.
+-- Avisos a ms3-pedidos. Se guardan en la misma transacción que el cobro
+-- y se reintentan hasta que ms3-pedidos los recibe.
 CREATE TABLE pending_events (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   order_id uuid NOT NULL,

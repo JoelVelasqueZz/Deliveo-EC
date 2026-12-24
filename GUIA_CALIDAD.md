@@ -19,7 +19,7 @@
 
 Lo que se definio antes de construir:
 
-- **Arquitectura de microservicios** (api-gateway, auth-service, menu-service, order-service, payment-service) → separacion de responsabilidades planificada
+- **Arquitectura de microservicios** (ms0-api-gateway, ms1-autenticacion, ms2-menu, ms3-pedidos, ms4-pagos) → separacion de responsabilidades planificada
 - **Roles de usuario** definidos: `admin`, `customer`, `delivery` → control de acceso planificado desde el inicio
 - **Variables de entorno** por servicio → separacion de configuracion y codigo planificada
 

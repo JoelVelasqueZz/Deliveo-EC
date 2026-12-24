@@ -1,5 +1,5 @@
--- Base deliveo_autenticacion (auth-service): cuentas y sesiones.
--- Los demás servicios guardan el id de un usuario, pero sus datos se piden por la API de auth-service.
+-- Base deliveo_autenticacion (ms1-autenticacion): cuentas y sesiones.
+-- Los demás servicios guardan el id de un usuario, pero sus datos se piden por la API de ms1-autenticacion.
 
 CREATE FUNCTION update_updated_at_column() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN

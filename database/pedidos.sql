@@ -1,6 +1,6 @@
--- Base deliveo_pedidos (order-service): pedidos, direcciones, cupones y avisos.
--- user_id, delivery_person_id y changed_by son cuentas de auth-service.
--- restaurant_id, product_id, extra_id y category_id son de menu-service.
+-- Base deliveo_pedidos (ms3-pedidos): pedidos, direcciones, cupones y avisos.
+-- user_id, delivery_person_id y changed_by son cuentas de ms1-autenticacion.
+-- restaurant_id, product_id, extra_id y category_id son de ms2-menu.
 
 CREATE FUNCTION update_updated_at_column() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -103,7 +103,7 @@ CREATE TABLE orders (
   UNIQUE (user_id, request_id)
 );
 COMMENT ON COLUMN orders.request_id IS 'Lo genera el checkout: repetir la petición devuelve el mismo pedido en vez de crear otro';
-COMMENT ON COLUMN orders.payment_status IS 'Copia del resultado del cobro para no consultar a payment-service. El detalle está en deliveo_pagos.payments';
+COMMENT ON COLUMN orders.payment_status IS 'Copia del resultado del cobro para no consultar a ms4-pagos. El detalle está en deliveo_pagos.payments';
 CREATE INDEX idx_orders_coupon_id ON orders (coupon_id);
 CREATE INDEX idx_orders_created_at ON orders (created_at DESC);
 CREATE INDEX idx_orders_delivery_person ON orders (delivery_person_id);
@@ -184,8 +184,8 @@ CREATE VIEW order_statistics AS
   GROUP BY date(created_at)
   ORDER BY date(created_at) DESC;
 
--- Avisos a payment-service. Se guardan en la misma transacción que el cambio del pedido
--- y se reintentan hasta que payment-service los recibe.
+-- Avisos a ms4-pagos. Se guardan en la misma transacción que el cambio del pedido
+-- y se reintentan hasta que ms4-pagos los recibe.
 CREATE TABLE pending_events (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   order_id uuid NOT NULL,

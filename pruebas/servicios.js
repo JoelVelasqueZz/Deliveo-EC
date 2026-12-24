@@ -40,7 +40,7 @@ const servicios = [
   }],
   ['S2', 'Menu apagado: no se crea nada y el resto sigue', async (e) => {
     const u = await crearUsuario(e); const p = await crearProducto(e);
-    await sin(e, 'menu-service', async () => {
+    await sin(e, 'ms2-menu', async () => {
       const r = await pedir('POST', '/api/orders', { token: u.token, cuerpo: pedidoDe(p) });
       comprobar(r.estado === 503 && /disponible/.test(r.datos.error), `crear: ${r.estado} ${r.texto}`);
       comprobar(ok(await pedir('GET', '/api/orders', { token: u.token })).total === 0, 'quedo un pedido a medias');
@@ -50,7 +50,7 @@ const servicios = [
   }],
   ['S3', 'Autenticacion apagada: el menu publico sigue y nada con sesion pasa sin comprobarse', async (e) => {
     const a = await crearUsuario(e, { role: 'admin' }); const p = await crearProducto(e);
-    await sin(e, 'auth-service', async () => {
+    await sin(e, 'ms1-autenticacion', async () => {
       comprobar(ok(await pedir('GET', '/api/menu/products')).products.some((x) => x.id === p.id), 'el menu no responde');
       for (const [m, r, c] of [['GET', '/api/orders'], ['GET', '/api/admin/orders'], ['GET', '/api/favorites'], ['GET', '/api/cards'], ['DELETE', `/api/menu/admin/products/${p.id}`], ['POST', '/api/orders', pedidoDe(p)]]) {
         const x = await pedir(m, r, { token: a.token, cuerpo: c }); comprobar(x.estado === 503, `${m} ${r}: ${x.estado}`);
@@ -66,7 +66,7 @@ const servicios = [
     const pagado = await nuevo('card'); ok(await pagar(pagado), 201);
     const transferencia = await nuevo('transfer'); ok(await T.subirComprobante(transferencia, u), 201);
     let espera; let efectivo;
-    await sin(e, 'payment-service', async () => {
+    await sin(e, 'ms4-pagos', async () => {
       espera = await nuevo('card'); ok(await pagar(espera), 503); comprobar((await fila(e, 'orders', espera.id)).status === 'pending', 'el pedido sin pagar avanzo');
       ok(await pedir('PATCH', `/api/orders/${pagado.id}/cancel`, { token: u.token, cuerpo: {} })); comprobar((await fila(e, 'orders', pagado.id)).payment_status === 'refunded', 'el pedido no se cancelo');
       efectivo = await nuevo('cash'); await e.pool.query("UPDATE orders SET status='delivering' WHERE id=$1", [efectivo.id]);
@@ -82,8 +82,8 @@ const servicios = [
   }],
   ['S5', 'Pedidos se cae justo despues del cobro: se confirma solo al volver; si estaba cancelado, se devuelve', async (e) => {
     const u = await crearUsuario(e); const vivo = await crearPedido(e, u, { payment_method: 'card' }); const cancelado = await crearPedido(e, u, { payment_method: 'card', status: 'cancelled' });
-    await sin(e, 'order-service', async () => {
-      // Lo que payment-service guarda al cobrar, antes de avisar
+    await sin(e, 'ms3-pedidos', async () => {
+      // Lo que ms4-pagos guarda al cobrar, antes de avisar
       for (const o of [vivo, cancelado]) { const pago = await crearPago(e, o); await e.bases.pagos.query("INSERT INTO pending_events (order_id,type,payload) VALUES ($1,'cobro_aprobado',$2)", [o.id, { payment_id: pago.id }]); }
       await T.pausa(5500); // al menos un reintento con el servicio apagado
       const { rows } = await e.bases.pagos.query('SELECT attempts, last_error FROM pending_events WHERE order_id=$1', [vivo.id]); comprobar(rows[0].attempts > 0 && rows[0].last_error, 'no lo intento');
@@ -98,15 +98,15 @@ const servicios = [
     const o = await crearPedido(e, u, { payment_method: 'card' }); const t = await crearPedido(e, u, { payment_method: 'transfer' }); const f = await crearPedido(e, u);
     const datos = { user_id: u.id, restaurant_id: e.restaurante, total: '20.00' };
     for (let i = 0; i < 3; i++) {
-      ok(await interno(e, 'order-service', '/eventos', { order_id: o.id, tipo: 'cobro_aprobado' }));
-      ok(await interno(e, 'payment-service', '/eventos', { order_id: t.id, tipo: 'transferencia_confirmada', datos: { ...datos, confirmado_por: a.id } }));
-      ok(await interno(e, 'payment-service', '/eventos', { order_id: f.id, tipo: 'efectivo_cobrado', datos }));
+      ok(await interno(e, 'ms3-pedidos', '/eventos', { order_id: o.id, tipo: 'cobro_aprobado' }));
+      ok(await interno(e, 'ms4-pagos', '/eventos', { order_id: t.id, tipo: 'transferencia_confirmada', datos: { ...datos, confirmado_por: a.id } }));
+      ok(await interno(e, 'ms4-pagos', '/eventos', { order_id: f.id, tipo: 'efectivo_cobrado', datos }));
     }
     comprobar((await fila(e, 'orders', o.id)).status === 'confirmed' && await contar(e, 'notifications', 'related_order_id', o.id) === 1, 'el cobro repetido aviso dos veces');
     comprobar((await pagosDe(e, t.id)).length === 1 && (await pagosDe(e, f.id)).length === 1, 'se duplico un pago');
-    for (let i = 0; i < 2; i++) { ok(await interno(e, 'order-service', '/eventos', { order_id: o.id, tipo: 'pago_reembolsado', datos: { por: a.id } })); ok(await interno(e, 'payment-service', '/eventos', { order_id: t.id, tipo: 'reembolso', datos: { estado: 'refund_pending' } })); }
+    for (let i = 0; i < 2; i++) { ok(await interno(e, 'ms3-pedidos', '/eventos', { order_id: o.id, tipo: 'pago_reembolsado', datos: { por: a.id } })); ok(await interno(e, 'ms4-pagos', '/eventos', { order_id: t.id, tipo: 'reembolso', datos: { estado: 'refund_pending' } })); }
     comprobar((await fila(e, 'orders', o.id)).status === 'cancelled' && (await pagosDe(e, t.id))[0].status === 'refund_pending', 'reembolsos');
-    for (const s of ['order-service', 'payment-service']) for (const tipo of ['inventado', 'constructor', undefined]) ok(await interno(e, s, '/eventos', { order_id: o.id, tipo }), 400);
+    for (const s of ['ms3-pedidos', 'ms4-pagos']) for (const tipo of ['inventado', 'constructor', undefined]) ok(await interno(e, s, '/eventos', { order_id: o.id, tipo }), 400);
     return [true, 'cobro, transferencia, efectivo y reembolsos'];
   }],
   ['S7', 'Reembolso del administrador: cancela el pedido, devuelve el cupon y avisa', async (e) => {
@@ -133,7 +133,7 @@ const servicios = [
     comprobar(await quedan(uno.u.id) === 0 && !(await fila(e, 'users', uno.u.id)) && await fila(e, 'orders', uno.o.id), 'quedaron datos o se borro el pedido');
 
     const dos = await conDatos();
-    await sin(e, 'payment-service', async () => { const r = await borrar(dos.u.id); comprobar(r.estado === 503 && /desactivada/.test(r.datos.error), `${r.estado} ${r.texto}`); });
+    await sin(e, 'ms4-pagos', async () => { const r = await borrar(dos.u.id); comprobar(r.estado === 503 && /desactivada/.test(r.datos.error), `${r.estado} ${r.texto}`); });
     comprobar((await fila(e, 'users', dos.u.id)).is_active === false, 'la cuenta a medias sigue activa'); ok(await pedir('GET', '/api/orders', { token: dos.u.token }), 401);
     ok(await borrar(dos.u.id)); comprobar(await quedan(dos.u.id) === 0, 'el segundo intento no termino');
 

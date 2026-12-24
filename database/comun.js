@@ -6,7 +6,7 @@ const readline = require('readline');
 const { Writable } = require('stream');
 
 const RAIZ = path.resolve(__dirname, '..');
-const { Client, Pool } = require(path.join(RAIZ, 'backend/auth-service/node_modules/pg'));
+const { Client, Pool } = require(path.join(RAIZ, 'backend/ms1-autenticacion/node_modules/pg'));
 
 // Con otro prefijo se crea una instalación aparte, por ejemplo para probar los pasos del README.
 const PREFIJO = process.env.DELIVEO_PREFIJO || 'deliveo_';
@@ -14,17 +14,17 @@ if (!/^deliveo_[a-z0-9_]*$/.test(PREFIJO)) throw new Error('DELIVEO_PREFIJO debe
 
 // Cada servicio con datos tiene su base y un usuario con el mismo nombre.
 const REPARTO = {
-  autenticacion: { servicio: 'auth-service', tablas: ['users', 'refresh_tokens', 'password_reset_tokens', 'two_factor_codes'] },
-  menu: { servicio: 'menu-service', tablas: ['restaurants', 'categories', 'products', 'product_extras', 'favorites'] },
+  autenticacion: { servicio: 'ms1-autenticacion', tablas: ['users', 'refresh_tokens', 'password_reset_tokens', 'two_factor_codes'] },
+  menu: { servicio: 'ms2-menu', tablas: ['restaurants', 'categories', 'products', 'product_extras', 'favorites'] },
   pedidos: {
-    servicio: 'order-service',
+    servicio: 'ms3-pedidos',
     tablas: ['addresses', 'coupons', 'orders', 'order_items', 'order_item_extras', 'order_status_history', 'coupon_usage', 'notifications', 'pending_events'],
   },
-  pagos: { servicio: 'payment-service', tablas: ['payments', 'saved_cards', 'pending_events'] },
+  pagos: { servicio: 'ms4-pagos', tablas: ['payments', 'saved_cards', 'pending_events'] },
 };
 const PARTES = Object.keys(REPARTO);
 const nombreBase = (parte) => PREFIJO + parte;
-const SERVICIOS = ['api-gateway', ...PARTES.map((p) => REPARTO[p].servicio)];
+const SERVICIOS = ['ms0-api-gateway', ...PARTES.map((p) => REPARTO[p].servicio)];
 
 const rutaEnv = (servicio) => path.join(RAIZ, 'backend', servicio, '.env');
 const leerVariable = (archivo, clave) => {

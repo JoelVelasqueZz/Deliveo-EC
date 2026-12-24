@@ -14,7 +14,7 @@ const ok = (r, estado = 200) => { comprobar(r.estado === estado, `se esperaba HT
 // Lee las rutas del propio codigo, para que una ruta nueva sin proteger haga fallar la prueba.
 function todasLasRutas(backend) {
   const rutas = [];
-  for (const servicio of Object.keys(PUERTOS).filter((s) => s !== 'api-gateway')) {
+  for (const servicio of Object.keys(PUERTOS).filter((s) => s !== 'ms0-api-gateway')) {
     const src = path.join(backend, servicio, 'src');
     const index = fs.readFileSync(path.join(src, 'index.js'), 'utf8');
     for (const [, prefijo, variable] of index.matchAll(/app\.use\('(\/api[^']*)', (\w+)\)/g)) {
@@ -423,7 +423,7 @@ const flujos = [
       (async () => { for (const para of ['a@prueba.test', 'a@prueba.invalid', 'a@example.com', 'a@sub.example', 'real@dominio-real.ec']) await ${llamada}; console.log(JSON.stringify(visto)); })();`], {
       encoding: 'utf8', env: { SystemRoot: process.env.SystemRoot, NODE_PATH: path.join(e.backend, servicio, 'node_modules'), MAIL_MODE: 'gmail', GMAIL_USER: 'deliveo@prueba.test', GMAIL_APP_PASSWORD: 'abcd efgh ijkl mnop' },
     }));
-    for (const [servicio, llamada] of [['auth-service', "c.enviarCodigo(para, 'N', '123456')"], ['order-service', "c.enviar({ para, asunto: 'A', texto: 'T', html: 'H' })"]]) {
+    for (const [servicio, llamada] of [['ms1-autenticacion', "c.enviarCodigo(para, 'N', '123456')"], ['ms3-pedidos', "c.enviar({ para, asunto: 'A', texto: 'T', html: 'H' })"]]) {
       const v = probar(servicio, llamada);
       comprobar(v.enviados.length === 1 && v.enviados[0].to === 'real@dominio-real.ec', `${servicio} envia a direcciones de prueba`);
       comprobar(v.transporte.service === 'gmail' && v.transporte.auth.pass === 'abcdefghijklmnop' && v.enviados[0].from.address === 'deliveo@prueba.test', `${servicio}: configuracion incorrecta`);

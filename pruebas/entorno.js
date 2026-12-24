@@ -12,7 +12,7 @@ const crypto = require('crypto');
 const { spawn, execFileSync } = require('child_process');
 
 const RAIZ = path.resolve(__dirname, '..');
-const modulo = (nombre) => require(path.join(RAIZ, 'backend/auth-service/node_modules', nombre));
+const modulo = (nombre) => require(path.join(RAIZ, 'backend/ms1-autenticacion/node_modules', nombre));
 const BASES = require('../database/comun');
 const { Client, Pool, PARTES, REPARTO } = BASES;
 const bcrypt = modulo('bcrypt');
@@ -24,10 +24,10 @@ const LOTE = Number(process.env.PRUEBAS_LOTE || 0);
 const BD = `deliveo_pruebas_lote${LOTE}`;
 const baseDe = (parte) => `${BD}_${parte}`;
 const P0 = 4100 + LOTE * 100;
-const PUERTOS = { 'api-gateway': P0, 'auth-service': P0 + 1, 'menu-service': P0 + 2, 'order-service': P0 + 3, 'payment-service': P0 + 4 };
+const PUERTOS = { 'ms0-api-gateway': P0, 'ms1-autenticacion': P0 + 1, 'ms2-menu': P0 + 2, 'ms3-pedidos': P0 + 3, 'ms4-pagos': P0 + 4 };
 const PUERTO_GOOGLE = P0 + 90;
 const FRONTEND = 'http://localhost:4173';
-const GW = `http://127.0.0.1:${PUERTOS['api-gateway']}`;
+const GW = `http://127.0.0.1:${PUERTOS['ms0-api-gateway']}`;
 // El secreto que estuvo escrito en el codigo. Se lee del historial para no volver a publicarlo.
 const SECRETO_PUBLICADO = (() => {
   const viejo = execFileSync('git', ['show', '6b98176:backend/api-gateway/src/index.js'], { cwd: RAIZ, encoding: 'utf8' });
@@ -113,7 +113,7 @@ const envDe = (env, servicio) => ({
 });
 
 function lanzar(backend, servicio, env, registro, puerto = PUERTOS[servicio]) {
-  const extra = servicio === 'auth-service' ? ['-r', path.join(__dirname, 'google-falso.js')] : [];
+  const extra = servicio === 'ms1-autenticacion' ? ['-r', path.join(__dirname, 'google-falso.js')] : [];
   const p = spawn(process.execPath, [...extra, path.join(backend, servicio, 'src/index.js')], {
     cwd: __dirname, // este .env solo tiene la conexión de pruebas: ninguna clave real llega a los servicios
     env: { ...envDe(env, servicio), PORT: String(puerto) },
@@ -137,7 +137,7 @@ async function levantar({ backend, secreto }) {
   const url = (s) => `http://127.0.0.1:${PUERTOS[s]}`;
   const env = {
     NODE_ENV: 'development', JWT_SECRET: secreto, JWT_EXPIRES_IN: '7d', INTERNAL_API_SECRET: crypto.randomBytes(48).toString('hex'),
-    AUTH_SERVICE_URL: url('auth-service'), MENU_SERVICE_URL: url('menu-service'), ORDER_SERVICE_URL: url('order-service'), PAYMENT_SERVICE_URL: url('payment-service'),
+    AUTH_SERVICE_URL: url('ms1-autenticacion'), MENU_SERVICE_URL: url('ms2-menu'), ORDER_SERVICE_URL: url('ms3-pedidos'), PAYMENT_SERVICE_URL: url('ms4-pagos'),
     FRONTEND_URL: FRONTEND, GOOGLE_CLIENT_ID: 'prueba', GOOGLE_CLIENT_SECRET: 'prueba', GOOGLE_CALLBACK_URL: `${GW}/api/auth/google/callback`,
     PRUEBAS_GOOGLE: `http://127.0.0.1:${PUERTO_GOOGLE}`, MAIL_MODE: 'archivo', MAIL_DIR: correos, RECEIPTS_DIR: path.join(correos, 'comprobantes'),
   };
@@ -230,11 +230,11 @@ const subirComprobante = (pedido, usuario, archivo = ARCHIVOS.png) => pedir('PUT
 const direccion = { street: 'Calle Falsa 1', city: 'Ciudad' };
 const pedidoDe = (producto, extra = {}) => ({ items: [{ product_id: producto.id, quantity: 1 }], payment_method: 'cash', delivery_address: direccion, ...extra });
 
-// Ejecuta ahora las tareas automaticas del order-service, que en marcha corren cada minuto.
+// Ejecuta ahora las tareas automaticas de ms3-pedidos, que en marcha corren cada minuto.
 function ejecutarTareas(e) {
   return new Promise((ok, mal) => {
-    const p = spawn(process.execPath, ['-e', `const s=require(${JSON.stringify(path.join(e.backend, 'order-service/src/schedulers/orderStatusScheduler.js'))});(async()=>{await s.autoConfirmOrders();await s.autoMarkAsReady();setTimeout(()=>process.exit(0),300)})()`], {
-      cwd: __dirname, env: envDe(e.env, 'order-service'),
+    const p = spawn(process.execPath, ['-e', `const s=require(${JSON.stringify(path.join(e.backend, 'ms3-pedidos/src/schedulers/orderStatusScheduler.js'))});(async()=>{await s.autoConfirmOrders();await s.autoMarkAsReady();setTimeout(()=>process.exit(0),300)})()`], {
+      cwd: __dirname, env: envDe(e.env, 'ms3-pedidos'),
     });
     p.stdout.on('data', (d) => e.registro.push(d.toString())); p.stderr.on('data', (d) => e.registro.push(d.toString()));
     p.on('exit', (c) => (c === 0 ? ok() : mal(new Error(`las tareas automaticas terminaron con ${c}`))));
