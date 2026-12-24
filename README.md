@@ -28,8 +28,7 @@ Los comandos son para PowerShell y se ejecutan desde la carpeta del proyecto. Si
 ```powershell
 git clone https://github.com/JoelVelasqueZz/Sistema-Comida-Online.git
 cd Sistema-Comida-Online
-foreach ($c in 'api-gateway','auth-service','menu-service','order-service','payment-service') { npm install --prefix backend/$c }
-npm install --prefix frontend
+foreach ($c in 'backend/api-gateway','backend/auth-service','backend/menu-service','backend/order-service','backend/payment-service','frontend') { Push-Location $c; npm install; Pop-Location }
 ```
 
 ### 2. Crear las bases y los `.env`
@@ -65,8 +64,8 @@ Pide nombre, correo y contraseña. No hay ninguna cuenta por defecto.
 Abre una ventana por servicio y otra para la web:
 
 ```powershell
-foreach ($c in 'api-gateway','auth-service','menu-service','order-service','payment-service') { Start-Process cmd -ArgumentList "/k npm start --prefix backend/$c" }
-Start-Process cmd -ArgumentList '/k npm run dev --prefix frontend'
+foreach ($c in 'api-gateway','auth-service','menu-service','order-service','payment-service') { Start-Process cmd -ArgumentList '/k npm start' -WorkingDirectory backend/$c }
+Start-Process cmd -ArgumentList '/k npm run dev' -WorkingDirectory frontend
 ```
 
 La web queda en <http://localhost:5173>. Los clientes se registran ahí. Para tener un repartidor, registra una cuenta y cámbiale el rol desde el panel de administrador, en Usuarios.
