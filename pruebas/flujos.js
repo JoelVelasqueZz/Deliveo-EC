@@ -103,6 +103,22 @@ const permisos = [
     const s = (await e.pool.query('SELECT status FROM orders WHERE id=$1', [o.id])).rows[0].status;
     return [s === 'ready' && rs.every((r) => r.estado >= 400), rs.map((r) => r.estado).join(', ')];
   }],
+  ['P6', 'Al desactivar o cambiar de rol a alguien, sus sesiones se cierran', async (e) => {
+    const a = await crearUsuario(e, { role: 'admin' }); const rs = [];
+    for (const [ruta, cuerpo] of [['status', { is_active: false }], ['role', { role: 'admin' }]]) {
+      const u = await crearUsuario(e);
+      const { refreshToken } = ok(await pedir('POST', '/api/auth/login', { cuerpo: { email: u.email, password: CLAVE } }));
+      ok(await pedir('PATCH', `/api/users/${u.id}/${ruta}`, { token: a.token, cuerpo }));
+      if (ruta === 'status') await e.pool.query('UPDATE users SET is_active=true WHERE id=$1', [u.id]);
+      rs.push((await pedir('POST', '/api/auth/refresh-token', { cuerpo: { refreshToken } })).estado);
+    }
+    return [rs.every((x) => x === 401), rs.join(', ')];
+  }],
+  ['P7', 'Los reportes no devuelven errores internos de la base', async (e) => {
+    const a = await crearUsuario(e, { role: 'admin' });
+    const r = await pedir('GET', '/api/reports/sales?startDate=zzz&endDate=zzz', { token: a.token });
+    return [r.estado >= 400 && !r.datos.details && !/sintaxis|syntax|timestamp/i.test(r.texto), `HTTP ${r.estado} ${r.texto}`];
+  }],
 ];
 
 const flujos = [

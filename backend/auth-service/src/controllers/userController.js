@@ -1,6 +1,12 @@
 const pool = require('../config/database');
 const axios = require('axios');
 
+// Obliga a iniciar sesión de nuevo cuando cambian los permisos de una cuenta
+const cerrarSesiones = (userId) => pool.query(
+  'UPDATE refresh_tokens SET is_revoked = true WHERE user_id = $1 AND is_revoked = false',
+  [userId]
+);
+
 // ============================================
 // OBTENER ESTADÍSTICAS GENERALES DE USUARIOS
 // ============================================
@@ -183,6 +189,9 @@ const changeUserRole = async (req, res) => {
 
     // Si está cambiando de admin a otro rol, verificar que no sea el último admin
     const userResult = await pool.query('SELECT role FROM users WHERE id = $1', [id]);
+    if (userResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Usuario no encontrado' });
+    }
     if (userResult.rows[0].role === 'admin' && role !== 'admin') {
       const adminCountResult = await pool.query(
         "SELECT COUNT(*) as count FROM users WHERE role = 'admin' AND is_active = true"
@@ -201,6 +210,8 @@ const changeUserRole = async (req, res) => {
       'UPDATE users SET role = $1 WHERE id = $2 RETURNING id, name, email, role',
       [role, id]
     );
+
+    if (userResult.rows[0].role !== role) await cerrarSesiones(id);
 
     // TODO: Registrar cambio en tabla de auditoría si existe
     console.log(`Admin ${adminId} cambió el rol de usuario ${id} a ${role}.`);
@@ -226,6 +237,10 @@ const toggleUserStatus = async (req, res) => {
     const { is_active } = req.body;
     const adminId = req.user.userId;
 
+    if (typeof is_active !== 'boolean') {
+      return res.status(400).json({ error: 'Estado inválido' });
+    }
+
     // Prevenir que un admin se desactive a sí mismo
     if (id === adminId && is_active === false) {
       return res.status(403).json({
@@ -235,6 +250,9 @@ const toggleUserStatus = async (req, res) => {
 
     // Si está desactivando un admin, verificar que no sea el último
     const userResult = await pool.query('SELECT role, is_active FROM users WHERE id = $1', [id]);
+    if (userResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Usuario no encontrado' });
+    }
     if (userResult.rows[0].role === 'admin' && is_active === false) {
       const adminCountResult = await pool.query(
         "SELECT COUNT(*) as count FROM users WHERE role = 'admin' AND is_active = true"
@@ -253,6 +271,7 @@ const toggleUserStatus = async (req, res) => {
       'UPDATE users SET is_active = $1 WHERE id = $2 RETURNING id, name, email, is_active',
       [is_active, id]
     );
+    if (!is_active) await cerrarSesiones(id);
 
     res.json({
       success: true,

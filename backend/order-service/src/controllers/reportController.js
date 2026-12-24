@@ -64,8 +64,7 @@ const getSalesReport = async (req, res) => {
   } catch (error) {
     console.error('Error al generar reporte de ventas:', error.message);
     res.status(500).json({
-      error: 'Error al generar reporte de ventas',
-      details: error.message
+      error: 'Error al generar reporte de ventas'
     });
   }
 };
@@ -140,8 +139,7 @@ const getTopProductsReport = async (req, res) => {
   } catch (error) {
     console.error('Error al generar reporte de productos:', error.message);
     res.status(500).json({
-      error: 'Error al generar reporte de productos',
-      details: error.message
+      error: 'Error al generar reporte de productos'
     });
   }
 };
@@ -215,8 +213,7 @@ const getCustomersReport = async (req, res) => {
   } catch (error) {
     console.error('Error al generar reporte de clientes:', error.message);
     res.status(500).json({
-      error: 'Error al generar reporte de clientes',
-      details: error.message
+      error: 'Error al generar reporte de clientes'
     });
   }
 };
@@ -291,8 +288,7 @@ const getFinancialReport = async (req, res) => {
   } catch (error) {
     console.error('Error al generar reporte financiero:', error.message);
     res.status(500).json({
-      error: 'Error al generar reporte financiero',
-      details: error.message
+      error: 'Error al generar reporte financiero'
     });
   }
 };
@@ -359,8 +355,7 @@ const getOrdersByStatusReport = async (req, res) => {
   } catch (error) {
     console.error('Error al generar reporte de pedidos por estado:', error.message);
     res.status(500).json({
-      error: 'Error al generar reporte de pedidos por estado',
-      details: error.message
+      error: 'Error al generar reporte de pedidos por estado'
     });
   }
 };
