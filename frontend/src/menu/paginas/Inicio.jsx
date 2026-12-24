@@ -12,7 +12,7 @@ function Inicio() {
         <div className="container container-7xl">
           <div className="hero-content">
             <h1 className="hero-title text-gradient">
-              Bienvenido a Food Delivery
+              Bienvenido a Deliveo EC
             </h1>
             <p className="hero-subtitle">
               Ordena tu comida favorita y recíbela en tu puerta en minutos
@@ -25,7 +25,7 @@ function Inicio() {
                 </p>
                 <Link to="/menu">
                   <button className="btn btn-primary btn-lg hover-lift">
-                    Ver Menú Completo 🍕
+                    Ver restaurantes 🍽️
                   </button>
                 </Link>
               </div>
@@ -93,12 +93,12 @@ function Inicio() {
               ¿Listo para ordenar?
             </h2>
             <p className="text-center text-lg text-muted mb-6">
-              Descubre nuestro menú completo y encuentra tus platos favoritos
+              Descubre los restaurantes y encuentra tus platos favoritos
             </p>
             <div className="flex justify-center">
               <Link to="/menu">
                 <button className="btn btn-secondary btn-xl hover-lift">
-                  Explorar Menú 🍽️
+                  Ver restaurantes 🍽️
                 </button>
               </Link>
             </div>

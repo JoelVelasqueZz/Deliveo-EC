@@ -5,7 +5,7 @@ import { useAuth } from '../../compartido/contexto/ContextoAutenticacion';
 import './Carrito.css';
 
 function Carrito() {
-  const { cartItems, updateQuantity, removeFromCart, getCartTotal, clearCart } = useCart();
+  const { cartItems, restaurant, updateQuantity, removeFromCart, getCartTotal, clearCart } = useCart();
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
@@ -28,11 +28,11 @@ function Carrito() {
           <div className="empty-icon">🛒</div>
           <h2 className="heading-2">Tu carrito está vacío</h2>
           <p className="text-lg text-muted mb-6">
-            Agrega productos deliciosos desde el menú
+            Elige un restaurante y agrega lo que se te antoje
           </p>
           <Link to="/menu">
             <button className="btn btn-primary btn-lg hover-lift">
-              🍕 Explorar Menú
+              🍽️ Ver restaurantes
             </button>
           </Link>
         </div>
@@ -46,7 +46,9 @@ function Carrito() {
         {/* Header */}
         <div className="cart-header animate-fade-in-up">
           <h1 className="heading-1">🛒 Carrito de Compras</h1>
-          <p className="text-muted">{cartItems.length} producto{cartItems.length !== 1 ? 's' : ''} en tu carrito</p>
+          <p className="text-muted">
+            {cartItems.length} producto{cartItems.length !== 1 ? 's' : ''} de <Link to={`/restaurants/${restaurant.id}`}><strong>{restaurant.name}</strong></Link>
+          </p>
         </div>
 
         <div className="cart-layout">
@@ -60,7 +62,7 @@ function Carrito() {
               >
                 <div className="cart-item-image">
                   <img
-                    src={item.image_url || '/logo.svg'}
+                    src={item.image_url || '/imagenes/productos/sin-imagen.svg'}
                     alt={item.name}
                   />
                 </div>
@@ -164,7 +166,7 @@ function Carrito() {
                 Vaciar Carrito
               </button>
 
-              <Link to="/menu" className="continue-shopping">
+              <Link to={`/restaurants/${restaurant.id}`} className="continue-shopping">
                 ← Continuar comprando
               </Link>
             </div>

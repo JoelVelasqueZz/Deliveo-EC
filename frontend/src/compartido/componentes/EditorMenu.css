@@ -408,3 +408,19 @@
     height: 50px;
   }
 }
+
+.stock-select {
+  padding: 0.4rem 0.5rem;
+  font-weight: 600;
+  background: white;
+  border: 2px solid var(--success);
+  border-radius: 8px;
+}
+
+.stock-today {
+  border-color: var(--warning);
+}
+
+.stock-indefinite {
+  border-color: var(--error);
+}

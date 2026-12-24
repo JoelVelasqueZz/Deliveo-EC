@@ -9,7 +9,7 @@ const Favoritos = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [addedId, setAddedId] = useState(null);
-  const { addToCart } = useCart();
+  const { addToCart, canOrder } = useCart();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -39,13 +39,16 @@ const Favoritos = () => {
     }
   };
 
-  const handleAddToCart = (product) => {
-    addToCart({
+  const handleAddToCart = async (product) => {
+    const agregado = await addToCart({
       id: product.id,
       name: product.name,
       price: parseFloat(product.price), 
-      image_url: product.image_url
+      image_url: product.image_url,
+      restaurant_id: product.restaurant_id,
+      restaurant_name: product.restaurant_name
     }, 1);
+    if (!agregado) return;
     setAddedId(product.id);
     setTimeout(() => setAddedId(null), 2000);
   };
@@ -76,7 +79,7 @@ const Favoritos = () => {
           <h2>No tienes favoritos aún</h2>
           <p>Explora nuestro menú y marca tus productos favoritos</p>
           <button onClick={() => navigate('/menu')} className="btn-browse">
-            Ver Menú
+            Ver restaurantes
           </button>
         </div>
       ) : (
@@ -91,17 +94,18 @@ const Favoritos = () => {
                 ❌
               </button>
 
-              <img src={product.image_url || '/logo.svg'} alt={product.name} />
+              <img src={product.image_url || '/imagenes/productos/sin-imagen.svg'} alt={product.name} />
 
               <div className="favorite-info">
                 <h3>{product.name}</h3>
+                <p className="favorite-restaurant">🏪 {product.restaurant_name}</p>
                 <p className="favorite-description">{product.description}</p>
                 <div className="favorite-footer">
                   <span className="favorite-price">${parseFloat(product.price).toFixed(2)}</span>
                   <button
                     className="btn-add-to-cart"
                     onClick={() => handleAddToCart(product)}
-                    disabled={!product.is_available}
+                    disabled={!product.is_available || !canOrder}
                     style={product.is_available ? undefined : { opacity: 0.5, cursor: 'not-allowed' }}
                   >
                     {!product.is_available ? 'No disponible' : addedId === product.id ? '✓ Agregado' : '🛒 Agregar'}

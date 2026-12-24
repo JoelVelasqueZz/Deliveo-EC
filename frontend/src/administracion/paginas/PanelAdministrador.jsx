@@ -131,6 +131,15 @@ function PanelAdministrador() {
               <div className="action-arrow">→</div>
             </Link>
 
+            <Link to="/admin/restaurants" className="action-card">
+              <div className="action-icon">🏪</div>
+              <div className="action-content">
+                <h3 className="action-title">Restaurantes</h3>
+                <p className="action-description">Crear, suspender, comisión y cuentas</p>
+              </div>
+              <div className="action-arrow">→</div>
+            </Link>
+
             <Link to="/admin/menu" className="action-card">
               <div className="action-icon">🍔</div>
               <div className="action-content">

@@ -92,7 +92,7 @@ function BarraNavegacion() {
               className={`navbar-link hover-underline ${isActive('/menu')}`}
               onClick={closeMobileMenu}
             >
-              📋 Menú
+              🍽️ Restaurantes
             </Link>
 
             {user ? (
@@ -179,7 +179,8 @@ function BarraNavegacion() {
                           {user.role && (
                             <span className={`dropdown-user-role role-${user.role}`}>
                               {user.role === 'admin' ? '👑 Administrador' :
-                               user.role === 'delivery' ? '🚚 Repartidor' : '👤 Cliente'}
+                               user.role === 'delivery' ? '🚚 Repartidor' :
+                               user.role === 'restaurant' ? '🏪 Restaurante' : '👤 Cliente'}
                             </span>
                           )}
                         </div>

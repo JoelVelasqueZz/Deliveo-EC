@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { menuService } from '../api/menu';
+import { dinero } from '../../compartido/utilidades/formato';
 import { useCart, MAX_POR_PRODUCTO } from '../../compartido/contexto/ContextoCarrito';
 import './DetalleProducto.css';
 
 function DetalleProducto() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { addToCart } = useCart();
+  const { addToCart, canOrder } = useCart();
 
   const [product, setProduct] = useState(null);
   const [selectedExtras, setSelectedExtras] = useState([]);
@@ -51,12 +52,11 @@ function DetalleProducto() {
     return (basePrice + extrasPrice) * quantity;
   };
 
-  const handleAddToCart = () => {
-    addToCart(product, quantity, selectedExtras);
+  const alRestaurante = `/restaurants/${product?.restaurant_id}`;
+  const handleAddToCart = async () => {
+    if (!await addToCart(product, quantity, selectedExtras)) return;
     setAddedToCart(true);
-    setTimeout(() => {
-      navigate('/menu');
-    }, 1500);
+    setTimeout(() => navigate(alRestaurante), 1500);
   };
 
   if (loading) {
@@ -78,7 +78,7 @@ function DetalleProducto() {
             onClick={() => navigate('/menu')}
             className="btn btn-primary btn-lg hover-lift mt-6"
           >
-            Volver al Menú
+            Ver restaurantes
           </button>
         </div>
       </div>
@@ -95,7 +95,7 @@ function DetalleProducto() {
             onClick={() => navigate('/menu')}
             className="btn btn-primary btn-lg hover-lift mt-6"
           >
-            Volver al Menú
+            Ver restaurantes
           </button>
         </div>
       </div>
@@ -107,10 +107,10 @@ function DetalleProducto() {
       <div className="container container-5xl">
         {/* Back Button */}
         <button
-          onClick={() => navigate('/menu')}
+          onClick={() => navigate(alRestaurante)}
           className="back-button btn btn-outline-secondary hover-lift animate-fade-in-up"
         >
-          ← Volver al Menú
+          ← {product.restaurant_name}
         </button>
 
         {/* Success Alert */}
@@ -127,7 +127,7 @@ function DetalleProducto() {
           <div className="product-image-section">
             <div className="image-wrapper card card-elevated">
               <img
-                src={product.image_url || '/logo.svg'}
+                src={product.image_url || '/imagenes/productos/sin-imagen.svg'}
                 alt={product.name}
                 className="product-image"
               />
@@ -208,14 +208,15 @@ function DetalleProducto() {
               <div className="total-section">
                 <span className="total-label">Total:</span>
                 <span className="total-value text-gradient">
-                  ${calculateTotal().toFixed(2)}
+                  {dinero(calculateTotal())}
                 </span>
               </div>
 
               {/* Add to Cart Button */}
-              <button
+              {product.sold_out && <p className="alert alert-warning">⏳ Agotado por hoy</p>}
+              {canOrder && <button
                 onClick={handleAddToCart}
-                disabled={addedToCart}
+                disabled={addedToCart || product.sold_out}
                 className="btn btn-success btn-xl btn-block hover-lift"
               >
                 {addedToCart ? (
@@ -227,7 +228,7 @@ function DetalleProducto() {
                     <span>🛒</span> Agregar al carrito
                   </>
                 )}
-              </button>
+              </button>}
             </div>
           </div>
         </div>

@@ -1,7 +1,7 @@
 // Uso:  node pruebas/navegador.js    -> levanta la app entera para probarla a mano en http://localhost:4173
 //       curl -X POST http://127.0.0.1:5095/fin    -> la cierra y borra las bases temporales
-// Usa bases temporales con una copia del catálogo (categorías, productos, extras y cupones).
-// No copia usuarios, pedidos ni ningún otro dato personal, y no envía correos: los deja en una carpeta.
+// Usa bases temporales con los restaurantes de base-de-datos/ejemplo.json y una cuenta por rol y por restaurante.
+// No lee las bases reales ni envía correos: los deja en una carpeta.
 process.env.PRUEBAS_LOTE = '9';
 const fs = require('fs');
 const http = require('http');
@@ -9,6 +9,8 @@ const path = require('path');
 const crypto = require('crypto');
 const { pathToFileURL } = require('url');
 const T = require('./entorno');
+const ejemplo = require('../base-de-datos/ejemplo.json');
+const { ponerRestaurante, ponerCupones } = require('../base-de-datos/ejemplo');
 
 const CONTROL = 5095;
 const REGISTRO = path.join(__dirname, 'navegador.log');
@@ -17,20 +19,17 @@ const CUENTAS = [
   ['repartidor@prueba.test', 'Rafa Reparto', 'delivery'], ['repartidor2@prueba.test', 'Rita Reparto', 'delivery'],
 ];
 
-async function copiarCatalogo(e) {
-  for (const [parte, tablas] of [['menu', ['categories', 'products', 'product_extras']], ['pedidos', ['coupons']]]) {
-    const real = await T.BASES.conectar(T.BASES.urlDeParte(parte), { soloLectura: true });
-    for (const tabla of tablas) {
-      const { rows } = await real.query(`SELECT * FROM ${tabla}`);
-      for (const fila of rows) {
-        if ('restaurant_id' in fila) fila.restaurant_id = e.restaurante;
-        if (tabla === 'coupons') fila.current_uses = 0;
-        const columnas = Object.keys(fila);
-        await e.pool.query(`INSERT INTO ${tabla} (${columnas.join(',')}) VALUES (${columnas.map((_, i) => `$${i + 1}`).join(',')})`, Object.values(fila));
-      }
-    }
-    await real.end();
+/** Los cinco restaurantes de ejemplo.json, cada uno con su cuenta: la-esquina-naranja@prueba.test... */
+async function ponerEjemplo(e) {
+  await e.bases.menu.query('DELETE FROM restaurants');
+  for (const r of ejemplo.restaurantes) {
+    const id = await ponerRestaurante(e.bases.menu, r);
+    await ponerCupones(e.bases.pedidos, r.cupones, id);
+    const email = `${r.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ /g, '-')}@prueba.test`;
+    await T.crearUsuario(e, { email, name: r.name, role: 'restaurant', restaurant_id: id });
+    CUENTAS.push([email, r.name, 'restaurant']);
   }
+  await ponerCupones(e.bases.pedidos, ejemplo.cupones);
 }
 
 (async () => {
@@ -41,8 +40,8 @@ async function copiarCatalogo(e) {
     // Los servicios escriben en e.registro; aquí se vuelca a un archivo para poder leerlo.
     fs.writeFileSync(REGISTRO, e.registro.join(''));
     e.registro.push = (...lineas) => { fs.appendFileSync(REGISTRO, lineas.join('')); return lineas.length; };
-    await copiarCatalogo(e);
     for (const [email, name, role] of CUENTAS) await T.crearUsuario(e, { email, name, role, phone: '0990000000' });
+    await ponerEjemplo(e);
 
     process.env.VITE_API_URL = `${T.GW}/api`;
     const raiz = path.join(T.RAIZ, 'frontend');

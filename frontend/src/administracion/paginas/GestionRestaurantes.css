@@ -1,0 +1,89 @@
+.restaurants-management {
+  min-height: 100vh;
+  padding: 2rem 0;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.restaurants-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.restaurants-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  gap: 1.5rem;
+}
+
+.restaurants-loading {
+  color: white;
+  text-align: center;
+}
+
+.restaurant-admin-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.5rem;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.restaurant-admin-card header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.restaurant-admin-card h2 {
+  font-size: 1.25rem;
+}
+
+.restaurant-admin-card header p,
+.restaurant-account {
+  font-size: 0.875rem;
+  color: var(--gray-600);
+  overflow-wrap: anywhere;
+}
+
+.restaurant-admin-card dl {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+  padding: 0.75rem;
+  background: var(--gray-50);
+  border-radius: 8px;
+}
+
+.restaurant-admin-card dt {
+  font-size: 0.75rem;
+  color: var(--gray-600);
+}
+
+.restaurant-admin-card dd {
+  font-weight: 700;
+}
+
+.restaurant-admin-card footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: auto;
+}
+
+.link-button {
+  padding: 0;
+  font-size: inherit;
+  color: var(--primary-dark);
+  text-decoration: underline;
+  background: none;
+  border: none;
+}
+
+.form-hint {
+  font-size: 0.875rem;
+  color: var(--gray-600);
+}

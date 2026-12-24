@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './compartido/contexto/ContextoAutenticacion';
 import { CartProvider } from './compartido/contexto/ContextoCarrito';
 import BarraNavegacion from './compartido/componentes/BarraNavegacion';
+import PieDePagina from './compartido/componentes/PieDePagina';
 
 // Importar páginas
 import Inicio from './menu/paginas/Inicio';
@@ -10,7 +11,8 @@ import IniciarSesion from './cuenta/paginas/IniciarSesion';
 import Registro from './cuenta/paginas/Registro';
 import OlvideContrasena from './cuenta/paginas/OlvideContrasena';
 import RestablecerContrasena from './cuenta/paginas/RestablecerContrasena';
-import Menu from './menu/paginas/Menu';
+import Restaurantes from './menu/paginas/Restaurantes';
+import PaginaRestaurante from './menu/paginas/PaginaRestaurante';
 import DetalleProducto from './menu/paginas/DetalleProducto';
 import Carrito from './pago/paginas/Carrito';
 import FinalizarCompra from './pago/paginas/FinalizarCompra';
@@ -22,6 +24,7 @@ import Promociones from './menu/paginas/Promociones';
 import PanelAdministrador from './administracion/paginas/PanelAdministrador';
 import GestionPedidos from './administracion/paginas/GestionPedidos';
 import GestionMenu from './administracion/paginas/GestionMenu';
+import GestionRestaurantes from './administracion/paginas/GestionRestaurantes';
 import GestionUsuarios from './administracion/paginas/GestionUsuarios';
 import Reportes from './administracion/paginas/Reportes';
 import PedidosDisponibles from './repartidor/paginas/PedidosDisponibles';
@@ -74,6 +77,13 @@ function PublicRoute({ children }) {
   return children;
 }
 
+// Cada página nueva se ve desde arriba
+function IrArriba() {
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  return null;
+}
+
 function AppRoutes() {
   const { user } = useAuth();
   const [showWelcomeModal, setShowWelcomeModal] = useState(false);
@@ -98,6 +108,7 @@ function AppRoutes() {
 
   return (
     <>
+      <IrArriba />
       <BarraNavegacion />
       <ModalCuponBienvenida
         isOpen={showWelcomeModal}
@@ -106,7 +117,8 @@ function AppRoutes() {
       <Routes>
         {/* Rutas públicas */}
         <Route path="/" element={<Inicio />} />
-        <Route path="/menu" element={<Menu />} />
+        <Route path="/menu" element={<Restaurantes />} />
+        <Route path="/restaurants/:id" element={<PaginaRestaurante />} />
         <Route path="/product/:id" element={<DetalleProducto />} />
 
         {/* Rutas de autenticación (solo para no autenticados) */}
@@ -245,6 +257,14 @@ function AppRoutes() {
           }
         />
         <Route
+          path="/admin/restaurants"
+          element={
+            <RutaAdministrador>
+              <GestionRestaurantes />
+            </RutaAdministrador>
+          }
+        />
+        <Route
           path="/admin/users"
           element={
             <RutaAdministrador>
@@ -282,6 +302,7 @@ function AppRoutes() {
         {/* Ruta 404 */}
         <Route path="*" element={<NotFound />} />
       </Routes>
+      <PieDePagina />
     </>
   );
 }

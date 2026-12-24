@@ -97,6 +97,13 @@
   border: var(--border-1) solid var(--success);
 }
 
+/* Un aviso que no es un error */
+.alert-warning {
+  background: var(--warning-bg);
+  color: #7a5700;
+  border: var(--border-1) solid var(--warning);
+}
+
 /* Auth Form */
 .auth-form {
   margin-bottom: var(--space-6);

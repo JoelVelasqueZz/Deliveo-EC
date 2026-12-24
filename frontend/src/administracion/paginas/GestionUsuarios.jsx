@@ -190,6 +190,7 @@ const GestionUsuarios = () => {
     const badges = {
       admin: { label: 'Admin', color: 'badge-error' },
       delivery: { label: 'Repartidor', color: 'badge-info' },
+      restaurant: { label: 'Restaurante', color: 'badge-success' },
       customer: { label: 'Cliente', color: 'badge-primary' }
     };
     const badge = badges[role] || { label: role, color: 'badge-secondary' };
@@ -290,6 +291,7 @@ const GestionUsuarios = () => {
                 <option value="all">Todos</option>
                 <option value="customer">Clientes</option>
                 <option value="delivery">Repartidores</option>
+                <option value="restaurant">Restaurantes</option>
                 <option value="admin">Administradores</option>
               </select>
             </div>

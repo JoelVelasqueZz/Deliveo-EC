@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { useAuth } from './ContextoAutenticacion';
+import ModalConfirmacion from '../componentes/ModalConfirmacion';
 
 const ContextoCarrito = createContext();
 
@@ -13,13 +14,14 @@ export const useCart = () => {
   return context;
 };
 
-const VACIO = { owner: null, items: [] };
+const VACIO = { owner: null, items: [] }; // todos los productos son del mismo restaurante
 
 const leerCarrito = () => {
   try {
     const guardado = JSON.parse(localStorage.getItem('cart'));
-    const items = Array.isArray(guardado) ? guardado : guardado?.items; // antes se guardaba solo la lista
-    return Array.isArray(items) ? { owner: guardado.owner || null, items } : VACIO;
+    const items = guardado?.items;
+    // Un carrito guardado antes de que hubiera varios restaurantes no dice de cuál es: se empieza de cero
+    return Array.isArray(items) && items.every((item) => item.restaurant_id) ? { owner: guardado.owner || null, items } : VACIO;
   } catch {
     return VACIO;
   }
@@ -32,6 +34,7 @@ export const CartProvider = ({ children }) => {
   const { user } = useAuth();
   const userId = user?.id || null;
   const [cart, setCart] = useState(leerCarrito);
+  const [porVaciar, setPorVaciar] = useState(null); // lo que se quiso agregar siendo de otro restaurante
   const previousUser = useRef(userId);
 
   // El carrito es de quien lo llenó: se vacía al cerrar sesión o si entra otra persona
@@ -52,8 +55,28 @@ export const CartProvider = ({ children }) => {
   const cartItems = cart.items;
   const setCartItems = (cambiar) => setCart((prev) => ({ ...prev, items: cambiar(prev.items) }));
 
-  // Agregar producto al carrito
+  const restaurant = cartItems[0] ? { id: cartItems[0].restaurant_id, name: cartItems[0].restaurant_name } : null;
+
+  /** Agrega un producto. Si el carrito es de otro restaurante, pregunta antes de vaciarlo. Devuelve si se agregó. */
   const addToCart = (product, quantity = 1, extras = []) => {
+    if (restaurant && restaurant.id !== product.restaurant_id) {
+      return new Promise((responder) => setPorVaciar({ product, quantity, extras, responder }));
+    }
+    agregar(product, quantity, extras);
+    return Promise.resolve(true);
+  };
+
+  const responderVaciar = (vaciar) => {
+    const { product, quantity, extras, responder } = porVaciar;
+    if (vaciar) {
+      clearCart();
+      agregar(product, quantity, extras);
+    }
+    setPorVaciar(null);
+    responder(vaciar);
+  };
+
+  const agregar = (product, quantity, extras) => {
     const cartItemId = crypto.randomUUID();
     setCartItems((prevItems) => {
       const esElMismo = (item) => item.id === product.id && claveExtras(item.extras) === claveExtras(extras);
@@ -83,6 +106,9 @@ export const CartProvider = ({ children }) => {
   // Limpiar carrito
   const clearCart = () => setCartItems(() => []);
 
+  /** Pone estos productos en lugar de lo que haya. Lo usa "Pedir de nuevo". */
+  const replaceCart = (items) => setCartItems(() => items.map((item) => ({ ...item, cartItemId: crypto.randomUUID() })));
+
   // Calcular totales
   const getCartTotal = () => {
     return cartItems.reduce((total, item) => {
@@ -101,7 +127,10 @@ export const CartProvider = ({ children }) => {
 
   const value = {
     cartItems,
+    restaurant,
+    canOrder: !user || ['customer', 'admin'].includes(user.role),
     addToCart,
+    replaceCart,
     updateQuantity,
     removeFromCart,
     clearCart,
@@ -109,5 +138,15 @@ export const CartProvider = ({ children }) => {
     getItemCount
   };
 
-  return <ContextoCarrito.Provider value={value}>{children}</ContextoCarrito.Provider>;
+  return (
+    <ContextoCarrito.Provider value={value}>
+      {children}
+      {porVaciar && (
+        <ModalConfirmacion titulo="¿Vaciar tu carrito?" confirmar="Vaciar y agregar" cancelar="No, dejarlo igual"
+          onConfirmar={() => responderVaciar(true)} onCancelar={() => responderVaciar(false)}>
+          <p>Tienes productos de <strong>{restaurant?.name}</strong>. Cada pedido es de un solo restaurante: para agregar <strong>{porVaciar.product.name}</strong> hay que vaciar el carrito.</p>
+        </ModalConfirmacion>
+      )}
+    </ContextoCarrito.Provider>
+  );
 };
