@@ -1,22 +1,24 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import deliveryService from '../../services/deliveryService';
+import { paymentToCollect } from '../../utils/orderPayment';
 import './AvailableOrders.css';
 
 const AvailableOrders = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [accepting, setAccepting] = useState(null);
+  const [error, setError] = useState('');
   const navigate = useNavigate();
 
   const fetchOrders = async () => {
     try {
-      setLoading(true);
       const data = await deliveryService.getAvailableOrders();
       setOrders(data.orders || []);
+      setError('');
     } catch (error) {
-      console.error('Error al cargar pedidos:', error);
-      alert('Error al cargar pedidos disponibles');
+      console.error('Error al cargar pedidos:', error?.message);
+      setError('Error al cargar pedidos disponibles');
     } finally {
       setLoading(false);
     }
@@ -41,6 +43,7 @@ const AvailableOrders = () => {
     } catch (error) {
       console.error('Error al aceptar pedido:', error);
       alert('Error al aceptar pedido: ' + (error.response?.data?.error || error.message));
+      fetchOrders(); // otro repartidor pudo tomarlo antes
     } finally {
       setAccepting(null);
     }
@@ -63,6 +66,8 @@ const AvailableOrders = () => {
           🔄 Actualizar
         </button>
       </header>
+
+      {error && <div className="alert alert-error" role="alert">⚠️ {error}</div>}
 
       {orders.length === 0 ? (
         <div className="no-orders">
@@ -114,6 +119,14 @@ const AvailableOrders = () => {
                     </div>
                   </div>
                 )}
+
+                <div className="info-row">
+                  <span className="icon">💵</span>
+                  <div className="info-content">
+                    <span className="label">Cobro</span>
+                    <span className="value">{paymentToCollect(order)}</span>
+                  </div>
+                </div>
 
                 <div className="info-row waiting-time">
                   <span className="icon">⏱️</span>

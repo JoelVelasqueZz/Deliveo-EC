@@ -17,6 +17,7 @@ const getAvailableOrders = async (req, res) => {
         o.postal_code,
         o.reference,
         o.ready_at,
+        o.payment_method,
         u.name as customer_name,
         u.phone as customer_phone,
         EXTRACT(EPOCH FROM (NOW() - COALESCE(o.ready_at, o.created_at))) / 60 AS minutes_waiting
@@ -132,7 +133,7 @@ const getDeliveryHistory = async (req, res) => {
     const params = [deliveryPersonId];
 
     if (startDate && endDate) {
-      query += ` AND o.delivered_at BETWEEN $2 AND $3`;
+      query += ` AND o.delivered_at >= $2::date AND o.delivered_at < $3::date + 1`;
       params.push(startDate, endDate);
     }
 

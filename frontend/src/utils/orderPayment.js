@@ -17,3 +17,8 @@ export const paymentStatusText = (order) => {
   if (order.status === 'pending') return '⏳ Pendiente de pago';
   return null; // pedidos antiguos: no consta
 };
+
+// Lo que el repartidor debe cobrar en la puerta
+export const paymentToCollect = (order) => (order.payment_method === 'cash'
+  ? `Cobrar $${parseFloat(order.total).toFixed(2)} en efectivo`
+  : `Ya pagado (${paymentMethod(order).text.toLowerCase()})`);

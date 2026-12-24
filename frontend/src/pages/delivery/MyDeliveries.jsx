@@ -1,18 +1,23 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import deliveryService from '../../services/deliveryService';
+import { paymentToCollect } from '../../utils/orderPayment';
 import './MyDeliveries.css';
 
 const MyDeliveries = () => {
   const [deliveries, setDeliveries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(null);
+  const [error, setError] = useState('');
 
   const fetchDeliveries = async () => {
     try {
       const data = await deliveryService.getMyDeliveries();
       setDeliveries(data.deliveries || []);
+      setError('');
     } catch (error) {
-      console.error('Error al cargar entregas:', error);
+      console.error('Error al cargar entregas:', error?.message);
+      setError('No se pudieron actualizar tus entregas');
     } finally {
       setLoading(false);
     }
@@ -77,17 +82,20 @@ const MyDeliveries = () => {
     );
   }
 
-  const activeDelivery = deliveries.find(d => d.status === 'delivering');
+  const activeDeliveries = deliveries.filter(d => d.status === 'delivering');
   const acceptedOrders = deliveries.filter(d => d.status === 'ready');
 
   return (
     <div className="my-deliveries-page">
       <h1>🚚 Mis Entregas</h1>
 
-      {activeDelivery && (
+      {error && <div className="alert alert-error" role="alert">⚠️ {error}</div>}
+
+      {activeDeliveries.length > 0 && (
         <div className="active-delivery-section">
-          <h2>⭐ Entrega Activa</h2>
-          <div className="delivery-card active">
+          <h2>⭐ {activeDeliveries.length === 1 ? 'Entrega Activa' : `Entregas Activas (${activeDeliveries.length})`}</h2>
+          {activeDeliveries.map(activeDelivery => (
+          <div key={activeDelivery.id} className="delivery-card active">
             <div className="card-header">
               <div>
                 <h3>Pedido #{activeDelivery.id.slice(0, 8).toUpperCase()}</h3>
@@ -127,6 +135,14 @@ const MyDeliveries = () => {
                 </div>
               </div>
 
+              <div className="info-row">
+                <span className="icon">💵</span>
+                <div>
+                  <span className="label">Cobro</span>
+                  <span className="value">{paymentToCollect(activeDelivery)}</span>
+                </div>
+              </div>
+
               {activeDelivery.reference && (
                 <div className="info-row reference">
                   <span className="icon">📝</span>
@@ -154,6 +170,7 @@ const MyDeliveries = () => {
               </button>
             </div>
           </div>
+          ))}
         </div>
       )}
 
@@ -186,6 +203,14 @@ const MyDeliveries = () => {
                     <span className="value">{order.street}, {order.city}</span>
                   </div>
                 </div>
+
+                <div className="info-row">
+                  <span className="icon">💵</span>
+                  <div>
+                    <span className="label">Cobro</span>
+                    <span className="value">{paymentToCollect(order)}</span>
+                  </div>
+                </div>
               </div>
 
               <button
@@ -205,9 +230,9 @@ const MyDeliveries = () => {
           <div className="no-deliveries-icon">📭</div>
           <h2>No tienes entregas activas</h2>
           <p>Acepta pedidos desde la página de disponibles</p>
-          <a href="/delivery/available-orders" className="link-btn">
+          <Link to="/delivery/available-orders" className="link-btn">
             Ver Pedidos Disponibles →
-          </a>
+          </Link>
         </div>
       )}
     </div>
