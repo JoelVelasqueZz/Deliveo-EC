@@ -583,7 +583,7 @@ function GestionMenu() {
                       value={categoryForm.image_url}
                       onChange={(e) => setCategoryForm({ ...categoryForm, image_url: e.target.value })}
                       className="form-input"
-                      placeholder="/assets/category.png o https://..."
+                      placeholder="/imagenes/categorias/pizzas.png o https://..."
                     />
                     {categoryForm.image_url && (
                       <div className="image-preview">
@@ -707,7 +707,7 @@ function GestionMenu() {
                       value={productForm.image_url}
                       onChange={(e) => setProductForm({ ...productForm, image_url: e.target.value })}
                       className="form-input"
-                      placeholder="/assets/burger.png o https://..."
+                      placeholder="/imagenes/productos/hamburguesa-clasica.png o https://..."
                     />
                     {productForm.image_url && (
                       <div className="image-preview">

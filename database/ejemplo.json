@@ -4,13 +4,13 @@
     {
       "name": "Hamburguesas",
       "description": "Deliciosas hamburguesas artesanales con ingredientes frescos y de la mejor calidad",
-      "image_url": "/assets/burguer.png",
+      "image_url": "/imagenes/categorias/hamburguesas.png",
       "productos": [
         {
           "name": "Burger BBQ",
           "description": "Carne de res 200g, queso ahumado, aros de cebolla, tocino, salsa BBQ",
           "price": 8.75,
-          "image_url": "/assets/productos/burger_bbq.png",
+          "image_url": "/imagenes/productos/hamburguesa-bbq.png",
           "preparation_time": 16,
           "calories": 820,
           "extras": []
@@ -19,7 +19,7 @@
           "name": "Burger Clásica",
           "description": "Carne de res 200g, lechuga, tomate, cebolla, queso cheddar, salsa especial",
           "price": 3.5,
-          "image_url": "/assets/productos/burger_clasica.png",
+          "image_url": "/imagenes/productos/hamburguesa-clasica.png",
           "preparation_time": 10,
           "calories": 650,
           "extras": [
@@ -32,7 +32,7 @@
           "name": "Burger Doble",
           "description": "Doble carne de res 200g cada una, doble queso, tocino, cebolla caramelizada",
           "price": 7,
-          "image_url": "/assets/productos/burger_doble.png",
+          "image_url": "/imagenes/productos/hamburguesa-doble.png",
           "preparation_time": 15,
           "calories": 980,
           "extras": []
@@ -41,7 +41,7 @@
           "name": "Burger Vegetariana",
           "description": "Hamburguesa de lentejas y quinoa, aguacate, lechuga, tomate, mayonesa vegana",
           "price": 9.25,
-          "image_url": "/assets/productos/buger_vegetariana.png",
+          "image_url": "/imagenes/productos/hamburguesa-vegetariana.png",
           "preparation_time": 14,
           "calories": 450,
           "extras": []
@@ -51,13 +51,13 @@
     {
       "name": "Pollo Frito",
       "description": "Pollo crujiente por fuera, jugoso por dentro. Receta secreta de especias",
-      "image_url": "/assets/pollo.png",
+      "image_url": "/imagenes/categorias/pollo-frito.png",
       "productos": [
         {
           "name": "Alitas Picantes (12 unidades)",
           "description": "Alitas de pollo crujientes con salsa picante, apio y aderezo ranch",
           "price": 10.99,
-          "image_url": "/assets/productos/alitas_picantes.png",
+          "image_url": "/imagenes/productos/alitas-picantes.png",
           "preparation_time": 18,
           "calories": 850,
           "extras": [
@@ -71,7 +71,7 @@
           "name": "Bucket Individual",
           "description": "4 piezas de pollo, papas medianas, pan, bebida",
           "price": 9.99,
-          "image_url": "/assets/productos/bucket_individual.png",
+          "image_url": "/imagenes/productos/bucket-individual.png",
           "preparation_time": 15,
           "calories": 950,
           "extras": [
@@ -85,7 +85,7 @@
           "name": "Combo Familiar",
           "description": "8 piezas de pollo, papas grandes, ensalada de col, 4 bebidas",
           "price": 24.99,
-          "image_url": "/assets/productos/pollo_combo_familiar.png",
+          "image_url": "/imagenes/productos/combo-familiar.png",
           "preparation_time": 25,
           "calories": 2400,
           "extras": [
@@ -97,7 +97,7 @@
           "name": "Nuggets",
           "description": "Nuggets de pechuga de pollo empanizados, con salsa a elección",
           "price": 6.99,
-          "image_url": "/assets/productos/nuggets.png",
+          "image_url": "/imagenes/productos/nuggets.png",
           "preparation_time": 11,
           "calories": 480,
           "extras": [
@@ -111,13 +111,13 @@
     {
       "name": "Pizzas",
       "description": "Pizzas artesanales con masa fresca y los mejores ingredientes italianos",
-      "image_url": "/assets/pizza.png",
+      "image_url": "/imagenes/categorias/pizzas.png",
       "productos": [
         {
           "name": "Pizza Cuatro Quesos",
           "description": "Mozzarella, parmesano, gorgonzola, provolone, sin salsa de tomate",
           "price": 15.99,
-          "image_url": "/assets/productos/pizza_quesos.png",
+          "image_url": "/imagenes/productos/pizza-cuatro-quesos.png",
           "preparation_time": 22,
           "calories": 1050,
           "extras": [
@@ -131,7 +131,7 @@
           "name": "Pizza Hawaiana",
           "description": "Salsa de tomate, mozzarella, jamón, piña, orégano",
           "price": 14.99,
-          "image_url": "/assets/productos/hawaiana.png",
+          "image_url": "/imagenes/productos/pizza-hawaiana.png",
           "preparation_time": 20,
           "calories": 850,
           "extras": [
@@ -145,7 +145,7 @@
           "name": "Pizza Margarita",
           "description": "Salsa de tomate, mozzarella fresca, albahaca, aceite de oliva",
           "price": 11.99,
-          "image_url": "/assets/productos/pizza_margarita.png",
+          "image_url": "/imagenes/productos/pizza-margarita.png",
           "preparation_time": 20,
           "calories": 780,
           "extras": [
@@ -160,7 +160,7 @@
           "name": "Pizza Pepperoni",
           "description": "Salsa de tomate, mozzarella, pepperoni premium, orégano",
           "price": 13.99,
-          "image_url": "/assets/productos/pizza_pepperoni.png",
+          "image_url": "/imagenes/productos/pizza-pepperoni.png",
           "preparation_time": 20,
           "calories": 920,
           "extras": [
@@ -175,13 +175,13 @@
     {
       "name": "Bebidas",
       "description": "Bebidas frías, calientes y refrescantes para acompañar tu comida",
-      "image_url": "/assets/bebidas.png",
+      "image_url": "/imagenes/categorias/bebidas.webp",
       "productos": [
         {
           "name": "Agua 600ml",
           "description": "Agua mineral natural sin gas",
           "price": 0.5,
-          "image_url": "/assets/productos/mineral.png",
+          "image_url": "/imagenes/productos/agua-mineral.png",
           "preparation_time": 2,
           "extras": [
             { "name": "Mineral", "price": 0 }
@@ -191,7 +191,7 @@
           "name": "Coca Cola 500ml",
           "description": "Bebida gaseosa refrescante",
           "price": 1,
-          "image_url": "/assets/productos/cocacola.png",
+          "image_url": "/imagenes/productos/coca-cola.png",
           "preparation_time": 15,
           "calories": 210,
           "extras": [
@@ -203,7 +203,7 @@
           "name": "Jugo Natural de Naranja",
           "description": "Jugo de naranja recién exprimido, sin azúcar añadida",
           "price": 2.5,
-          "image_url": "/assets/productos/naranja.png",
+          "image_url": "/imagenes/productos/jugo-naranja.png",
           "preparation_time": 3,
           "calories": 120,
           "extras": [
@@ -216,7 +216,7 @@
           "name": "Limonada Frozen",
           "description": "Limonada helada con hielo frappe, menta y limón",
           "price": 2.5,
-          "image_url": "/assets/productos/limonada.png",
+          "image_url": "/imagenes/productos/limonada.png",
           "preparation_time": 5,
           "calories": 180,
           "extras": [
@@ -230,13 +230,13 @@
     {
       "name": "Postres",
       "description": "Endulza tu día con nuestros deliciosos postres caseros",
-      "image_url": "/assets/postres.png",
+      "image_url": "/imagenes/categorias/postres.webp",
       "productos": [
         {
           "name": "Helado de Vainilla",
           "description": "Copa de helado artesanal de vainilla con topping de chocolate",
           "price": 2.5,
-          "image_url": "/assets/productos/vainilla.png",
+          "image_url": "/imagenes/productos/helado-vainilla.png",
           "preparation_time": 5,
           "calories": 280,
           "extras": []

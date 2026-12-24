@@ -202,6 +202,24 @@ const servicios = [
       return [true, 'copia, repite, detecta diferencias y no pisa datos nuevos'];
     } finally { await Promise.all(Object.values(conexiones).map((x) => x.end())); await T.borrarBases(nombres); }
   }],
+  ['S12', 'Nombres nuevos en las bases: se aplican, se repiten, se deshacen y respetan lo ajeno', async (e) => {
+    const guion = path.join(T.RAIZ, 'database/actualizar-nombres.js'); const { IMAGENES, NOTAS } = require(guion);
+    const env = { ...process.env, MENU_DATABASE_URL: T.urlDe(T.baseDe('menu')), PEDIDOS_DATABASE_URL: T.urlDe(T.baseDe('pedidos')) };
+    const correr = (...args) => { const r = spawnSync(process.execPath, [guion, ...args], { env, encoding: 'utf8' }); comprobar(r.status === 0, r.stderr); return r.stdout.match(/\d+/g).map(Number); };
+    const nota = async () => { const x = await BASES.conectar(env.PEDIDOS_DATABASE_URL); try { return (await x.query("SELECT col_description('orders'::regclass, attnum) t FROM pg_attribute WHERE attrelid='orders'::regclass AND attname='payment_status'")).rows[0].t; } finally { await x.end(); } };
+    const { category_id: c } = await crearProducto(e); const viejas = IMAGENES.map(([v]) => v); const nuevas = IMAGENES.map(([, n]) => n);
+    const ajenas = ['https://sitio.invalid/assets/pizza.png', `${viejas[1]}?v=2`, '/assets/mia.png'];
+    const sinArchivo = nuevas.filter((n) => !require('fs').existsSync(path.join(T.RAIZ, 'frontend/public', n))); comprobar(!sinArchivo.length, `faltan ${sinArchivo}`);
+    await e.pool.query('UPDATE categories SET image_url=$2 WHERE id=$1', [c, viejas[0]]);
+    for (const [n, ruta] of [...viejas, ...ajenas].entries()) await e.pool.query('INSERT INTO products (category_id,restaurant_id,name,price,image_url) SELECT id,restaurant_id,$2,1,$3 FROM categories WHERE id=$1', [c, `Imagen ${n}`, ruta]);
+    const rutas = async () => (await e.pool.query("SELECT image_url FROM products WHERE category_id=$1 AND name LIKE 'Imagen %' ORDER BY substr(name, 8)::int", [c])).rows.map((x) => x.image_url).join();
+    comprobar(await nota() === NOTAS[1], 'el esquema y el script no dicen lo mismo');
+    for (const [orden, args, hechos, quedan, texto] of [['aplicar', [], viejas.length, nuevas, 1], ['repetir', [], 0, nuevas, 1], ['deshacer', ['--deshacer'], viejas.length, viejas, 0], ['volver a aplicar', [], viejas.length, nuevas, 1]]) {
+      const [categorias, productos] = correr(...args);
+      comprobar(categorias === Math.sign(hechos) && productos === hechos && await rutas() === [...quedan, ...ajenas].join() && await nota() === NOTAS[texto], `falla al ${orden}`);
+    }
+    return [true, `${IMAGENES.length} imagenes`];
+  }],
   ['S13', 'Las piezas repetidas a proposito son iguales en todos los servicios', async (e) => {
     // Cada servicio tiene su copia para no depender de otro. Si cambias una, cambia todas.
     const TODOS = ['ms1-autenticacion', 'ms2-menu', 'ms3-pedidos', 'ms4-pagos'];
