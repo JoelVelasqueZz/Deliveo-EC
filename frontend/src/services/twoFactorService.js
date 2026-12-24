@@ -29,11 +29,29 @@ const twoFactorService = {
   },
 
   /**
+   * Pide un código para confirmar la identidad (cuentas que entran con Google)
+   */
+  requestConfirmationCode: async () => {
+    const response = await api.post('/auth/2fa/confirm/code', {});
+    return response.data;
+  },
+
+  /**
+   * Confirma la identidad y devuelve un permiso de un solo uso
+   * @param {object} proof - { password } o { challengeId, code }
+   */
+  confirmIdentity: async (proof) => {
+    const response = await api.post('/auth/2fa/confirm', proof);
+    return response.data;
+  },
+
+  /**
    * Activa o desactiva 2FA por correo
    * @param {boolean} enabled - true para activar, false para desactivar
+   * @param {string} [permiso] - Necesario si ya hay dos pasos activos
    */
-  toggle: async (enabled) => {
-    const response = await api.post('/auth/2fa/toggle', { enabled, method: 'email' });
+  toggle: async (enabled, permiso) => {
+    const response = await api.post('/auth/2fa/toggle', { enabled, method: 'email', permiso });
     return response.data;
   }
 };

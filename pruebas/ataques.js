@@ -128,6 +128,40 @@ const ataques = [
     const b = await usar();
     return [b.estado === 200, `segundo uso: HTTP ${b.estado}`];
   }],
+  ['3e', 'Con una sesion ajena abierta, quitar los dos pasos o cambiarlos por otros sin confirmar la identidad', async (e) => {
+    const suyo = T.speakeasy.generateSecret({ length: 20 }).base32; const mio = T.speakeasy.generateSecret({ length: 20 }).base32;
+    const ladron = await crearUsuario(e);
+    const permisoAjeno = (await pedir('POST', '/api/auth/2fa/confirm', { token: ladron.token, cuerpo: { password: CLAVE } })).datos?.permiso;
+    const logrados = [];
+    for (const metodo of ['email', 'totp']) {
+      const intentos = {
+        'quitar': ['/api/auth/2fa/toggle', { enabled: false }],
+        'quitar (ruta de la app)': ['/api/auth/totp/disable', {}],
+        'pasar a correo': ['/api/auth/2fa/toggle', { enabled: true, method: 'email' }],
+        'poner la app del ladron': ['/api/auth/totp/enable', { secret: mio, code: T.speakeasy.totp({ secret: mio, encoding: 'base32' }) }],
+      };
+      for (const [nombre, [ruta, cuerpo]] of Object.entries(intentos)) for (const extra of [{}, { password: 'otra-clave' }, { permiso: 'inventado' }, { permiso: { $ne: 1 } }, { permiso: permisoAjeno }]) {
+        const v = await crearUsuario(e, { two_factor_enabled: true, two_factor_method: metodo, totp_secret: metodo === 'totp' ? suyo : null });
+        const r = await pedir('POST', ruta, { token: v.token, cuerpo: { ...cuerpo, ...extra } });
+        const u = await fila(e, 'users', v.id);
+        if (r.estado === 200 || !u.two_factor_enabled || u.two_factor_method !== metodo || u.totp_secret !== v.totp_secret) logrados.push(`${metodo}: ${nombre}`);
+      }
+    }
+    return [logrados.length > 0, logrados.length ? [...new Set(logrados)].join('; ') : '40 intentos'];
+  }],
+  ['3f', 'Adivinar la contrasena o el codigo al confirmar la identidad', async (e) => {
+    const v = await crearUsuario(e, { two_factor_enabled: true, two_factor_method: 'email', google_id: 'g-3f' });
+    const confirmar = (cuerpo) => pedir('POST', '/api/auth/2fa/confirm', { token: v.token, cuerpo });
+    await Promise.all(Array.from({ length: 12 }, () => confirmar({ password: 'mala' })));
+    const conClave = await confirmar({ password: CLAVE });
+    const { challengeId } = (await pedir('POST', '/api/auth/2fa/confirm/code', { token: v.token, cuerpo: {} })).datos;
+    const bueno = (await T.leerCorreo(e, v.email))?.texto.match(/\b\d{6}\b/)[0];
+    for (let i = 0; i < 4; i++) await confirmar({ challengeId, code: bueno === '000000' ? '111111' : '000000' });
+    const conCodigo = await confirmar({ challengeId, code: bueno });
+    const l = await pedir('POST', '/api/auth/login', { cuerpo: { email: v.email, password: CLAVE } });
+    if (!l.datos.requiresTwoFactor) throw new Error('los fallos dejaron al dueno sin poder entrar: ' + l.texto);
+    return [!!(conClave.datos?.permiso || conCodigo.datos?.permiso), `clave correcta tras 12 fallos: HTTP ${conClave.estado}; codigo correcto tras 4: HTTP ${conCodigo.estado}`];
+  }],
 
   // ---------- 4. Rutas de auth-service sin autenticacion ----------
   ['4a', 'Listar todos los usuarios sin iniciar sesion', async (e) => {

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import twoFactorService from '../services/twoFactorService';
 import totpService from '../services/totpService';
+import ConfirmIdentityModal from './ConfirmIdentityModal';
 import './TwoFactorSettings.css';
 
 function TwoFactorSettings() {
@@ -10,6 +11,11 @@ function TwoFactorSettings() {
   const [method, setMethod] = useState('email'); // 'email' o 'totp'
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+
+  // Con los dos pasos activos, el cambio espera a que se confirme la identidad
+  const [canUseCode, setCanUseCode] = useState(false);
+  const [pendingChange, setPendingChange] = useState(null); // { enabled, method }
+  const [permiso, setPermiso] = useState();
 
   // Estados para TOTP
   const [showTotpSetup, setShowTotpSetup] = useState(false);
@@ -30,6 +36,7 @@ function TwoFactorSettings() {
 
       setEnabled(data.enabled || false);
       setMethod(data.method || 'email');
+      setCanUseCode(Boolean(data.codigoDisponible));
 
     } catch (error) {
       console.error('❌ [2FA Settings] Error cargando estado:', error?.message);
@@ -68,7 +75,7 @@ function TwoFactorSettings() {
       setSaving(true);
       setMessage('');
 
-      await totpService.enableTotp(totpVerifyCode, totpSecret);
+      await totpService.enableTotp(totpVerifyCode, totpSecret, permiso);
 
       setEnabled(true);
       setMethod('totp');
@@ -81,19 +88,25 @@ function TwoFactorSettings() {
       setTimeout(() => setMessage(''), 5000);
     } catch (error) {
       console.error('❌ [TOTP] Error:', error?.message);
-      alert('Código inválido. Intenta de nuevo.');
+      alert(error.response?.data?.error || 'Código inválido. Intenta de nuevo.');
     } finally {
       setSaving(false);
     }
   };
 
-  const handleToggle = async (newEnabled, newMethod = 'email') => {
+  const handleToggle = (newEnabled, newMethod = 'email') => {
+    if (enabled) setPendingChange({ enabled: newEnabled, method: newMethod });
+    else applyChange(newEnabled, newMethod);
+  };
+
+  const applyChange = async (newEnabled, newMethod, newPermiso) => {
     try {
       setSaving(true);
       setMessage('');
 
       if (newMethod === 'totp' && newEnabled) {
-        // Iniciar setup de TOTP
+        // Iniciar setup de TOTP. El permiso se usa al activar la app.
+        setPermiso(newPermiso);
         await handleStartTotpSetup();
         setSaving(false);
         return;
@@ -101,7 +114,7 @@ function TwoFactorSettings() {
 
       if (!newEnabled || newMethod === 'email') {
         // Desactivar o activar Email
-        await twoFactorService.toggle(newEnabled, newMethod);
+        await twoFactorService.toggle(newEnabled, newPermiso);
         setEnabled(newEnabled);
         setMethod(newMethod);
 
@@ -218,6 +231,18 @@ function TwoFactorSettings() {
           </ul>
         </div>
       </div>
+
+      {pendingChange && (
+        <ConfirmIdentityModal
+          canUseCode={canUseCode}
+          onCancel={() => setPendingChange(null)}
+          onConfirmed={async (newPermiso) => {
+            const change = pendingChange;
+            setPendingChange(null);
+            await applyChange(change.enabled, change.method, newPermiso);
+          }}
+        />
+      )}
 
       {/* Modal de setup TOTP */}
       {showTotpSetup && (

@@ -37,11 +37,13 @@ const enviar = async ({ para, asunto, texto, html }) => {
   await gmail.sendMail({ from: { name: 'Deliveo EC', address: GMAIL_USER }, to: para, subject: asunto, text: texto, html });
 };
 
-const enviarCodigo = (para, nombre, codigo) => enviar({
+const USOS = { entrar: 'iniciar sesión', confirmar: 'quitar o cambiar tu verificación en dos pasos' };
+
+const enviarCodigo = (para, nombre, codigo, uso = 'entrar') => enviar({
   para,
   asunto: 'Tu código de verificación - DELIVEO EC',
-  texto: `Hola ${nombre}:\n\nTu código para iniciar sesión es ${codigo}. Vence en 10 minutos.\n\nSi no fuiste tú, cambia tu contraseña.`,
-  html: `<p>Hola ${escapar(nombre)}:</p><p>Tu código para iniciar sesión es:</p><p style="font-size:28px;letter-spacing:6px"><strong>${codigo}</strong></p><p>Vence en 10 minutos. Si no fuiste tú, cambia tu contraseña.</p>`
+  texto: `Hola ${nombre}:\n\nTu código para ${USOS[uso]} es ${codigo}. Vence en 10 minutos.\n\nSi no fuiste tú, cambia tu contraseña.`,
+  html: `<p>Hola ${escapar(nombre)}:</p><p>Tu código para ${USOS[uso]} es:</p><p style="font-size:28px;letter-spacing:6px"><strong>${codigo}</strong></p><p>Vence en 10 minutos. Si no fuiste tú, cambia tu contraseña.</p>`
 });
 
 const enviarRecuperacion = (para, nombre, enlace) => enviar({

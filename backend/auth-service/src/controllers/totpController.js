@@ -52,12 +52,12 @@ const totpController = {
   /**
    * Verifica un código TOTP y activa TOTP para el usuario
    * POST /api/auth/totp/enable
-   * Body: { code, secret }
+   * Body: { code, secret, permiso }. El permiso solo hace falta si ya había dos pasos.
    */
   enableTotp: async (req, res) => {
     try {
       const userId = req.user.userId;
-      const { code, secret } = req.body;
+      const { code, secret, permiso } = req.body;
 
       if (typeof code !== 'string' || typeof secret !== 'string' || !/^[A-Z2-7]{32,}$/.test(secret)) {
         return res.status(400).json({ error: 'Código inválido' });
@@ -75,6 +75,8 @@ const totpController = {
         return res.status(400).json({ error: 'Código inválido' });
       }
 
+      await dosPasos.exigirPermiso(userId, permiso);
+
       // Guardar SECRET y activar TOTP
       await pool.query(
         `UPDATE users
@@ -91,8 +93,7 @@ const totpController = {
       });
 
     } catch (error) {
-      console.error('[TOTP] Error al activar:', error.message);
-      res.status(500).json({ error: 'Error al activar TOTP' });
+      responderError(res, error, '[TOTP] Error al activar', 'Error al activar TOTP');
     }
   },
 
@@ -113,10 +114,12 @@ const totpController = {
   /**
    * Desactiva TOTP para el usuario
    * POST /api/auth/totp/disable
+   * Body: { permiso }
    */
   disableTotp: async (req, res) => {
     try {
       const userId = req.user.userId;
+      await dosPasos.exigirPermiso(userId, req.body.permiso);
 
       await pool.query(
         `UPDATE users
@@ -133,8 +136,7 @@ const totpController = {
       });
 
     } catch (error) {
-      console.error('[TOTP] Error al desactivar:', error.message);
-      res.status(500).json({ error: 'Error al desactivar TOTP' });
+      responderError(res, error, '[TOTP] Error al desactivar', 'Error al desactivar TOTP');
     }
   }
 };

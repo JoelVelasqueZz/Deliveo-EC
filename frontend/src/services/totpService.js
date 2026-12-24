@@ -12,10 +12,11 @@ const totpService = {
   /**
    * Activa TOTP después de verificar el código
    */
-  enableTotp: async (code, secret) => {
+  enableTotp: async (code, secret, permiso) => {
     const response = await api.post('/auth/totp/enable', {
       code,
-      secret
+      secret,
+      permiso
     });
     return response.data;
   },
@@ -28,14 +29,6 @@ const totpService = {
       challengeId,
       code
     });
-    return response.data;
-  },
-
-  /**
-   * Desactiva TOTP
-   */
-  disableTotp: async () => {
-    const response = await api.post('/auth/totp/disable');
     return response.data;
   }
 };

@@ -164,9 +164,50 @@ const flujos = [
     const l = ok(await pedir('POST', '/api/auth/login', { cuerpo: { email: u.email, password: CLAVE } }));
     comprobar(l.twoFactorMethod === 'totp', 'no pidio la app');
     const s = ok(await pedir('POST', '/api/auth/totp/verify', { cuerpo: { challengeId: l.challengeId, code: code() } }));
-    ok(await pedir('POST', '/api/auth/totp/disable', { token: s.accessToken }));
+    const { permiso } = ok(await pedir('POST', '/api/auth/2fa/confirm', { token: s.accessToken, cuerpo: { password: CLAVE } }));
+    ok(await pedir('POST', '/api/auth/totp/disable', { token: s.accessToken, cuerpo: { permiso } }));
     comprobar(ok(await pedir('POST', '/api/auth/login', { cuerpo: { email: u.email, password: CLAVE } })).accessToken, 'sigue pidiendo dos pasos');
     return [true, 'ok'];
+  }],
+  ['F18', 'Quitar o cambiar los dos pasos confirmando con contrasena, o con un codigo si la cuenta entra con Google', async (e) => {
+    const confirmar = (u, cuerpo) => pedir('POST', '/api/auth/2fa/confirm', { token: u.token, cuerpo });
+    const pedirCodigo = (u) => pedir('POST', '/api/auth/2fa/confirm/code', { token: u.token, cuerpo: {} });
+    const quitar = (u, permiso) => pedir('POST', '/api/auth/2fa/toggle', { token: u.token, cuerpo: { enabled: false, permiso } });
+    const estado = async (u) => ok(await pedir('GET', '/api/auth/2fa/status', { token: u.token }));
+    const deCorreo = { two_factor_enabled: true, two_factor_method: 'email' };
+
+    // Con contrasena
+    const a = await crearUsuario(e, deCorreo);
+    ok(await quitar(a), 403); ok(await confirmar(a, { password: 'mala' }), 400); ok(await confirmar(a, {}), 400);
+    ok(await pedirCodigo(a), 400); comprobar((await estado(a)).codigoDisponible === false, 'ofrece el codigo a quien no usa Google');
+    const { permiso } = ok(await confirmar(a, { password: CLAVE }));
+    ok(await quitar(a, permiso)); comprobar((await estado(a)).enabled === false, 'no se desactivo');
+    ok(await pedir('POST', '/api/auth/2fa/toggle', { token: a.token, cuerpo: { enabled: true } })); // activar no pide nada
+    ok(await quitar(a, permiso), 403); // el permiso sirve una vez
+
+    // Cambiar de correo a la app: un codigo equivocado de la app no gasta el permiso
+    const { secret } = ok(await pedir('POST', '/api/auth/totp/setup', { token: a.token })); const code = T.speakeasy.totp({ secret, encoding: 'base32' });
+    const p2 = ok(await confirmar(a, { password: CLAVE })).permiso;
+    ok(await pedir('POST', '/api/auth/totp/enable', { token: a.token, cuerpo: { secret, code: code === '000000' ? '111111' : '000000', permiso: p2 } }), 400);
+    ok(await pedir('POST', '/api/auth/totp/enable', { token: a.token, cuerpo: { secret, code, permiso: p2 } })); comprobar((await estado(a)).method === 'totp', 'no cambio a la app');
+
+    // Cuenta creada con Google, sin contrasena conocida: codigo por correo
+    const g = await entrarConGoogle({ sub: 'gf18', name: 'Solo Google', email: 'sologoogle@prueba.invalid' });
+    const s = ok(await pedir('POST', '/api/auth/google/exchange', { cuerpo: { code: new URLSearchParams(new URL(g.final).hash.slice(1)).get('code') } })); const b = { token: s.accessToken };
+    ok(await pedir('POST', '/api/auth/2fa/toggle', { token: b.token, cuerpo: { enabled: true } })); comprobar((await estado(b)).codigoDisponible, 'no ofrece el codigo');
+    const c = ok(await pedirCodigo(b)); comprobar(c.method === 'email' && !/\d{6}/.test(c.code || ''), 'metodo incorrecto');
+    const correo = (await T.leerCorreo(e, 'sologoogle@prueba.invalid')).texto; const cod = correo.match(/\b\d{6}\b/)[0]; comprobar(!/iniciar sesi/.test(correo), 'el correo dice que es para iniciar sesion');
+    ok(await pedir('POST', '/api/auth/2fa/verify', { cuerpo: { challengeId: c.challengeId, code: cod } }), 400); // no abre sesiones
+    ok(await confirmar(a, { challengeId: c.challengeId, code: cod }), 400); // ni sirve a otra persona
+    ok(await quitar(b, ok(await confirmar(b, { challengeId: c.challengeId, code: cod })).permiso)); comprobar((await estado(b)).enabled === false, 'no se desactivo con el codigo');
+
+    // Google con la app: el codigo sale de la app
+    const secreto = T.speakeasy.generateSecret({ length: 20 }).base32;
+    const d = await crearUsuario(e, { two_factor_enabled: true, two_factor_method: 'totp', totp_secret: secreto, google_id: 'g-f18' });
+    const cd = ok(await pedirCodigo(d)); comprobar(cd.method === 'totp', 'no pide la app');
+    const pd = ok(await confirmar(d, { challengeId: cd.challengeId, code: T.speakeasy.totp({ secret: secreto, encoding: 'base32' }) })).permiso;
+    ok(await pedir('POST', '/api/auth/totp/disable', { token: d.token, cuerpo: { permiso: pd } })); comprobar((await estado(d)).enabled === false, 'no se quito la app');
+    return [true, 'contrasena, correo y app'];
   }],
   ['F5', 'Recuperar la contrasena con el enlace del correo', async (e) => {
     const u = await crearUsuario(e);

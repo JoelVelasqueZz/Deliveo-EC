@@ -23,14 +23,34 @@ const verifyTwoFactorCode = async (req, res) => {
   }
 };
 
-// Habilitar los dos pasos por correo, o deshabilitarlos.
+// Enviar un código para confirmar la identidad (solo cuentas que entran con Google)
+const createConfirmationCode = async (req, res) => {
+  try {
+    res.json({ success: true, ...(await dosPasos.pedirCodigoDeConfirmacion(req.user.userId)) });
+  } catch (error) {
+    responderError(res, error, 'Error al pedir el código de confirmación', 'Error al generar código de verificación');
+  }
+};
+
+// Confirmar la identidad. Body: { password } o { challengeId, code }
+const confirmIdentity = async (req, res) => {
+  try {
+    res.json({ success: true, permiso: await dosPasos.confirmar(req.user.userId, req.body) });
+  } catch (error) {
+    responderError(res, error, 'Error al confirmar la identidad', 'Error al confirmar tu identidad');
+  }
+};
+
+// Habilitar los dos pasos por correo, o deshabilitarlos. Body: { enabled, method, permiso }
+// Si ya están activos hace falta el permiso de confirmIdentity.
 // La app de autenticación se activa en /totp/enable, que comprueba un código primero.
 const toggleTwoFactor = async (req, res) => {
   try {
-    const { enabled, method = 'email' } = req.body;
+    const { enabled, method = 'email', permiso } = req.body;
     if (typeof enabled !== 'boolean' || (enabled && method !== 'email')) {
       return res.status(400).json({ error: 'Configuración de 2FA inválida' });
     }
+    await dosPasos.exigirPermiso(req.user.userId, permiso);
 
     await pool.query(
       'UPDATE users SET two_factor_enabled = $1, two_factor_method = $2 WHERE id = $3',
@@ -52,13 +72,14 @@ const toggleTwoFactor = async (req, res) => {
 const getTwoFactorStatus = async (req, res) => {
   try {
     const { rows } = await pool.query(
-      'SELECT two_factor_enabled, two_factor_method FROM users WHERE id = $1',
+      'SELECT two_factor_enabled, two_factor_method, google_id FROM users WHERE id = $1',
       [req.user.userId]
     );
     res.json({
       success: true,
       enabled: rows[0]?.two_factor_enabled || false,
-      method: rows[0]?.two_factor_method || null
+      method: rows[0]?.two_factor_method || null,
+      codigoDisponible: dosPasos.puedeUsarCodigo(rows[0])
     });
   } catch (error) {
     responderError(res, error, 'Error al obtener estado de 2FA', 'Error al obtener estado de 2FA');
@@ -68,6 +89,8 @@ const getTwoFactorStatus = async (req, res) => {
 module.exports = {
   createTwoFactorCode,
   verifyTwoFactorCode,
+  createConfirmationCode,
+  confirmIdentity,
   toggleTwoFactor,
   getTwoFactorStatus
 };
