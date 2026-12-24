@@ -233,7 +233,7 @@ const pedidoDe = (producto, extra = {}) => ({ items: [{ product_id: producto.id,
 // Ejecuta ahora las tareas automaticas de ms3-pedidos, que en marcha corren cada minuto.
 function ejecutarTareas(e) {
   return new Promise((ok, mal) => {
-    const p = spawn(process.execPath, ['-e', `const s=require(${JSON.stringify(path.join(e.backend, 'ms3-pedidos/src/schedulers/orderStatusScheduler.js'))});(async()=>{await s.autoConfirmOrders();await s.autoMarkAsReady();setTimeout(()=>process.exit(0),300)})()`], {
+    const p = spawn(process.execPath, ['-e', `const s=require(${JSON.stringify(path.join(e.backend, 'ms3-pedidos/src/servicios/tareas-pedidos.js'))});(async()=>{await s.autoConfirmOrders();await s.autoMarkAsReady();setTimeout(()=>process.exit(0),300)})()`], {
       cwd: __dirname, env: envDe(e.env, 'ms3-pedidos'),
     });
     p.stdout.on('data', (d) => e.registro.push(d.toString())); p.stderr.on('data', (d) => e.registro.push(d.toString()));

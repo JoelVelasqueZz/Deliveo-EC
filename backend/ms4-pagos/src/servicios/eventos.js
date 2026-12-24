@@ -1,7 +1,7 @@
 // Cambios que el otro servicio (pedidos o pagos) tiene que conocer. Se guardan en pending_events dentro
 // de la misma transacción que el cambio, se envían al momento y, si el otro no responde, se reintentan.
 // Así ninguno de los dos se queda con medio cambio. Es el mismo archivo en pedidos y en pagos.
-const pool = require('../config/database');
+const pool = require('../configuracion/base-de-datos');
 const { pedir } = require('./interno');
 
 const CADA = 5 * 1000;

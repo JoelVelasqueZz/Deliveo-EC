@@ -1,14 +1,14 @@
-require('./config/entorno');
+require('./configuracion/entorno');
 const express = require('express');
 
-const authRoutes = require('./routes/authRoutes');
-const userRoutes = require('./routes/userRoutes');
-const twoFactorRoutes = require('./routes/twoFactorRoutes');
-const totpRoutes = require('./routes/totpRoutes');
-const passwordResetRoutes = require('./routes/passwordResetRoutes');
-const internoRoutes = require('./routes/internoRoutes');
-const pool = require('./config/database');
-const passport = require('./config/passport');
+const authRoutes = require('./rutas/autenticacion');
+const userRoutes = require('./rutas/usuarios');
+const twoFactorRoutes = require('./rutas/dos-pasos');
+const totpRoutes = require('./rutas/totp');
+const passwordResetRoutes = require('./rutas/recuperar-contrasena');
+const internoRoutes = require('./rutas/interno');
+const pool = require('./configuracion/base-de-datos');
+const passport = require('./configuracion/passport');
 
 const app = express();
 // La IP real del cliente la pone el gateway, que corre en este mismo equipo.

@@ -1,16 +1,16 @@
-require('./config/entorno');
+require('./configuracion/entorno');
 const express = require('express');
 
-const orderRoutes = require('./routes/orderRoutes');
-const adminRoutes = require('./routes/adminRoutes');
-const reportRoutes = require('./routes/reportRoutes');
-const deliveryRoutes = require('./routes/deliveryRoutes');
-const notificationRoutes = require('./routes/notificationRoutes');
-const addressRoutes = require('./routes/addressRoutes');
-const couponRoutes = require('./routes/couponRoutes');
-const internoRoutes = require('./routes/internoRoutes');
-const pool = require('./config/database');
-const { startSchedulers } = require('./schedulers/orderStatusScheduler');
+const orderRoutes = require('./rutas/pedidos');
+const adminRoutes = require('./rutas/administracion');
+const reportRoutes = require('./rutas/reportes');
+const deliveryRoutes = require('./rutas/entregas');
+const notificationRoutes = require('./rutas/notificaciones');
+const addressRoutes = require('./rutas/direcciones');
+const couponRoutes = require('./rutas/cupones');
+const internoRoutes = require('./rutas/interno');
+const pool = require('./configuracion/base-de-datos');
+const { startSchedulers } = require('./servicios/tareas-pedidos');
 const { iniciarEventos } = require('./servicios/eventos');
 
 const app = express();

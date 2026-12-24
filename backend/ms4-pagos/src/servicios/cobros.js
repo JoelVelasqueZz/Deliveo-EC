@@ -1,5 +1,5 @@
 // Cómo cambia un cobro cuando algo pasa en el pedido. Todo se puede recibir dos veces sin que cambie nada más.
-const pool = require('../config/database');
+const pool = require('../configuracion/base-de-datos');
 
 const crear = (orderId, metodo, transaccion, { user_id, restaurant_id, total }, detalle = {}) => pool.query(
   `INSERT INTO payments (order_id, user_id, restaurant_id, amount, status, payment_method, transaction_id, payment_data)

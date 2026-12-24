@@ -1,4 +1,4 @@
-require('./config/entorno');
+require('./configuracion/entorno');
 const jwt = require('jsonwebtoken');
 const express = require('express');
 const cors = require('cors');

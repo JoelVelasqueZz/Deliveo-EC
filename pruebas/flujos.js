@@ -18,8 +18,8 @@ function todasLasRutas(backend) {
     const src = path.join(backend, servicio, 'src');
     const index = fs.readFileSync(path.join(src, 'index.js'), 'utf8');
     for (const [, prefijo, variable] of index.matchAll(/app\.use\('(\/api[^']*)', (\w+)\)/g)) {
-      const archivo = index.match(new RegExp(`const ${variable} = require\\('\\./routes/(\\w+)'\\)`))[1];
-      const codigo = fs.readFileSync(path.join(src, 'routes', `${archivo}.js`), 'utf8');
+      const archivo = index.match(new RegExp(`const ${variable} = require\\('\\./rutas/([\\w-]+)'\\)`))[1];
+      const codigo = fs.readFileSync(path.join(src, 'rutas', `${archivo}.js`), 'utf8');
       for (const [, metodo, ruta] of codigo.matchAll(/router\.(get|post|put|patch|delete)\(\s*'([^']+)'/g)) {
         rutas.push({ servicio, metodo: metodo.toUpperCase(), ruta: (prefijo + ruta).replace(/\/$/, '').replace(/:\w+/g, ID) });
       }

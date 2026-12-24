@@ -1,10 +1,10 @@
-require('./config/entorno');
+require('./configuracion/entorno');
 const express = require('express');
 
-const menuRoutes = require('./routes/menuRoutes');
-const favoriteRoutes = require('./routes/favoriteRoutes');
-const internoRoutes = require('./routes/internoRoutes');
-const pool = require('./config/database');
+const menuRoutes = require('./rutas/menu');
+const favoriteRoutes = require('./rutas/favoritos');
+const internoRoutes = require('./rutas/interno');
+const pool = require('./configuracion/base-de-datos');
 
 const app = express();
 const PORT = process.env.PORT || 3002;

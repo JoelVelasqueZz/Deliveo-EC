@@ -1,10 +1,10 @@
-require('./config/entorno');
+require('./configuracion/entorno');
 const express = require('express');
 
-const paymentRoutes = require('./routes/paymentRoutes');
-const cardRoutes = require('./routes/cardRoutes');
-const internoRoutes = require('./routes/internoRoutes');
-const pool = require('./config/database');
+const paymentRoutes = require('./rutas/pagos');
+const cardRoutes = require('./rutas/tarjetas');
+const internoRoutes = require('./rutas/interno');
+const pool = require('./configuracion/base-de-datos');
 const { iniciarEventos } = require('./servicios/eventos');
 const { alResponderPedidos } = require('./servicios/cobros');
 

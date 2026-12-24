@@ -1,6 +1,6 @@
 // Único lugar donde un pedido cambia de estado, con lo que eso implica para el pago y el cupón.
 // Aquí se guarda si el pedido está pagado; el detalle del cobro es de ms4-pagos, que se entera por eventos.
-const pool = require('../config/database');
+const pool = require('../configuracion/base-de-datos');
 const { avisar } = require('./avisos');
 const { guardarEvento, enviarPendientes } = require('./eventos');
 const { responderFallo } = require('./interno');

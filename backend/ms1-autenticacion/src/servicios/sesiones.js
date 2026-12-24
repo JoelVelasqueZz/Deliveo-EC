@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
-const pool = require('../config/database');
+const pool = require('../configuracion/base-de-datos');
 
 const generateAccessToken = (user) => jwt.sign(
   { userId: user.id, email: user.email, role: user.role },

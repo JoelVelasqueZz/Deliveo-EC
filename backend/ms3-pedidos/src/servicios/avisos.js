@@ -1,5 +1,5 @@
 // Todo lo que se le cuenta al cliente sobre su pedido sale de aquí: notificación en la app y correo.
-const pool = require('../config/database');
+const pool = require('../configuracion/base-de-datos');
 const { enviar, escapar } = require('./correo');
 const { pedir } = require('./interno');
 const { buscarUsuarios } = require('./usuarios');
