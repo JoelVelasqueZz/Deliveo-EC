@@ -1,10 +1,9 @@
 const pool = require('../config/database');
-const axios = require('axios');
-const { cambiarEstado, CambioInvalido, responderError, revisarCambioDeAdmin } = require('../servicios/estados');
+const { cambiarEstado, CambioInvalido, responderError, revisarCambioDeAdmin, datosDePago } = require('../servicios/estados');
+const { guardarEvento } = require('../servicios/eventos');
+const { conPersonas } = require('../servicios/usuarios');
+const { pedir, responderFallo } = require('../servicios/interno');
 const comprobantes = require('../servicios/comprobantes');
-
-// auth-service pide sesión de administrador: se reenvía la de quien hace la petición
-const conSesion = (req) => ({ headers: { Authorization: req.headers.authorization }, timeout: 10000 });
 
 // ============================================
 // OBTENER ESTADÍSTICAS DEL DASHBOARD
@@ -32,22 +31,8 @@ const getDashboardStats = async (req, res) => {
     );
     const totalRevenue = parseFloat(totalRevenueResult.rows[0].revenue);
 
-    // 4. Total de usuarios (consultar al auth service)
-    let totalUsers = 0;
-    try {
-      const authServiceUrl = process.env.AUTH_SERVICE_URL || 'http://localhost:3001';
-      const usersResponse = await axios.get(`${authServiceUrl}/api/auth/admin/users-count`, conSesion(req));
-      totalUsers = usersResponse.data.count;
-    } catch (error) {
-      console.warn('⚠️  No se pudo obtener el total de usuarios:', error.message);
-      // Si falla, intentar contar desde la BD local si existe la tabla users
-      try {
-        const usersResult = await pool.query('SELECT COUNT(*) as total FROM users');
-        totalUsers = parseInt(usersResult.rows[0].total);
-      } catch (e) {
-        console.warn('⚠️  Tabla users no disponible en este servicio');
-      }
-    }
+    // 4. Total de usuarios
+    const { total: totalUsers } = await pedir('auth', '/usuarios/total');
 
     // 5. Pedidos recientes (últimos 5)
     const recentOrdersResult = await pool.query(
@@ -80,10 +65,7 @@ const getDashboardStats = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('❌ Error al obtener estadísticas:', error.message);
-    res.status(500).json({
-      error: 'Error al obtener estadísticas del dashboard'
-    });
+    responderFallo(res, error, 'Error al obtener estadísticas del dashboard');
   }
 };
 
@@ -94,25 +76,6 @@ const getAllOrders = async (req, res) => {
   try {
     const { status, search, dateFrom, dateTo, limit = 50, offset = 0 } = req.query;
 
-    // Obtener información del usuario desde el auth service
-    const authServiceUrl = process.env.AUTH_SERVICE_URL || 'http://localhost:3001';
-    let usersMap = {};
-
-    try {
-      const usersResponse = await axios.get(`${authServiceUrl}/api/auth/admin/users`, conSesion(req));
-      // Crear un mapa de userId -> user data
-      if (usersResponse.data.users) {
-        usersResponse.data.users.forEach(user => {
-          usersMap[user.id] = {
-            name: user.name,
-            email: user.email
-          };
-        });
-      }
-    } catch (error) {
-      console.warn('⚠️  No se pudo obtener información de usuarios:', error.message);
-    }
-
     // Query principal
     let query = `
       SELECT
@@ -120,11 +83,8 @@ const getAllOrders = async (req, res) => {
         o.payment_method, o.payment_status, o.created_at, o.street, o.city, o.postal_code, o.reference,
         o.confirmed_at, o.preparing_at, o.ready_at, o.picked_up_at, o.delivered_at,
         o.delivery_person_id,
-        u_delivery.name as delivery_person_name,
-        u_delivery.phone as delivery_person_phone,
         (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) as item_count
       FROM orders o
-      LEFT JOIN users u_delivery ON o.delivery_person_id = u_delivery.id
       WHERE 1=1
     `;
 
@@ -140,8 +100,7 @@ const getAllOrders = async (req, res) => {
     // Búsqueda por número de pedido, nombre o correo del cliente
     if (search && search.trim()) {
       const buscado = search.trim().replace(/^#/, '').toLowerCase();
-      const clientes = Object.keys(usersMap).filter((id) =>
-        `${usersMap[id].name} ${usersMap[id].email}`.toLowerCase().includes(buscado));
+      const { ids: clientes } = await pedir('auth', '/usuarios/buscar', { metodo: 'POST', cuerpo: { texto: buscado } });
       values.push(clientes);
       filtrar(`(o.id::text ILIKE ? OR o.user_id = ANY($${values.length}::uuid[]))`, `%${buscado}%`);
     }
@@ -156,16 +115,17 @@ const getAllOrders = async (req, res) => {
 
     const result = await pool.query(query, values);
 
-    // Agregar información de usuario a cada orden
-    const ordersWithUserInfo = result.rows.map(order => {
-      const userInfo = usersMap[order.user_id] || { name: 'Usuario desconocido', email: 'N/A' };
-      return {
-        ...order,
-        user_name: userInfo.name,
-        user_email: userInfo.email,
-        item_count: parseInt(order.item_count)
-      };
+    // Agregar los nombres del cliente y del repartidor
+    const orders = await conPersonas(result.rows, {
+      user_id: { user_name: 'name', user_email: 'email' },
+      delivery_person_id: { delivery_person_name: 'name', delivery_person_phone: 'phone' }
     });
+    const ordersWithUserInfo = orders.map((order) => ({
+      ...order,
+      user_name: order.user_name ?? 'Usuario desconocido',
+      user_email: order.user_email ?? 'N/A',
+      item_count: parseInt(order.item_count)
+    }));
 
     res.json({
       success: true,
@@ -178,8 +138,7 @@ const getAllOrders = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('❌ Error al obtener todos los pedidos:', error.message);
-    res.status(500).json({ error: 'Error al obtener pedidos' });
+    responderFallo(res, error, 'Error al obtener pedidos');
   }
 };
 
@@ -224,11 +183,7 @@ const confirmTransferPayment = async (req, res) => {
       },
       antes: async (client, o) => {
         await client.query("UPDATE orders SET payment_status = 'completed', payment_confirmed_at = NOW() WHERE id = $1", [o.id]);
-        await client.query(
-          `INSERT INTO payments (order_id, amount, status, payment_method, transaction_id, payment_data)
-           VALUES ($1, $2, 'completed', 'transfer', $3, $4)`,
-          [o.id, o.total, `TRANSFER-${o.id}`, JSON.stringify({ confirmado_por: req.user.userId })]
-        );
+        await guardarEvento(client, o.id, 'transferencia_confirmada', { ...datosDePago(o), confirmado_por: req.user.userId });
       },
       por: req.user.userId,
       notas: 'Transferencia confirmada con el comprobante'

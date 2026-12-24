@@ -3,7 +3,6 @@ const pool = require('../config/database');
 const TIPOS = ['visa', 'mastercard', 'amex', 'discover'];
 
 // Deja una sola predeterminada. Si la tarjeta no es del usuario, no cambia nada.
-// Solo escribe las filas que cambian: la tabla rechaza cualquier cambio en una tarjeta de años anteriores.
 const hacerPredeterminada = async (id, user_id) => {
   await pool.query(
     `UPDATE saved_cards SET is_default = (id = $1)
@@ -14,10 +13,8 @@ const hacerPredeterminada = async (id, user_id) => {
   return (await pool.query('SELECT * FROM saved_cards WHERE id = $1 AND user_id = $2', [id, user_id])).rows[0];
 };
 
-const VENCIDA_PREDETERMINADA = 'Tu tarjeta predeterminada está vencida. Elimínala antes de elegir otra';
 const responderError = (res, error, mensaje) => {
   console.error('❌ [Cards] Error:', error.message);
-  if (error.code === '23514') return res.status(409).json({ error: VENCIDA_PREDETERMINADA });
   return res.status(500).json({ error: mensaje });
 };
 

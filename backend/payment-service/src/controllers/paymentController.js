@@ -1,24 +1,15 @@
 const pool = require('../config/database');
 const crypto = require('crypto');
+const { guardarEvento, enviarPendientes } = require('../servicios/eventos');
+const { pedir, responderFallo, RespuestaInterna } = require('../servicios/interno');
 
 // El cobro con tarjeta es simulado: siempre se aprueba, salvo con la tarjeta de prueba 4000 0000 0000 0002.
 const TARJETA_RECHAZADA = '0002';
 
-// Avisar al cliente es trabajo de order-service. Si no responde, el pago sigue siendo válido.
-const avisarPago = async (orderId, authorization) => {
-  try {
-    const url = `${process.env.ORDER_SERVICE_URL || 'http://localhost:3003'}/api/orders/${orderId}/card-notice`;
-    const respuesta = await fetch(url, { method: 'POST', headers: { Authorization: authorization }, signal: AbortSignal.timeout(5000) });
-    if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
-  } catch (error) {
-    console.error('No se pudo avisar del pago:', error.message);
-  }
-};
-
 // Últimos cuatro dígitos: los de una tarjeta guardada del propio usuario o los que envía el formulario.
-const leerTarjeta = async (client, userId, { card_id: cardId, last_four: lastFour }) => {
+const leerTarjeta = async (userId, { card_id: cardId, last_four: lastFour }) => {
   if (cardId) {
-    const { rows: [card] } = await client.query(
+    const { rows: [card] } = await pool.query(
       `SELECT last_four_digits, make_date(expiry_year, expiry_month, 1) + INTERVAL '1 month' <= CURRENT_DATE AS vencida
        FROM saved_cards WHERE id::text = $1 AND user_id = $2`,
       [String(cardId), userId]
@@ -34,9 +25,32 @@ const leerTarjeta = async (client, userId, { card_id: cardId, last_four: lastFou
 // ============================================
 // PROCESAR PAGO
 // ============================================
-const processPayment = async (req, res) => {
+const YA_PAGADA = 'Esta orden ya ha sido pagada';
+
+// El cobro y el aviso a pedidos se guardan juntos: si pedidos no responde, el aviso saldrá después.
+const guardarCobro = async (order, metodo, estado, transaccion, motivo) => {
   const client = await pool.connect();
-  
+  try {
+    await client.query('BEGIN');
+    const { rows: [payment] } = await client.query(
+      `INSERT INTO payments
+       (order_id, user_id, restaurant_id, amount, status, payment_method, transaction_id, payment_data, error_message)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, '{}', $8)
+       RETURNING *`,
+      [order.id, order.user_id, order.restaurant_id, order.total, estado, metodo, transaccion, motivo]
+    );
+    if (estado === 'completed') await guardarEvento(client, order.id, 'cobro_aprobado', { payment_id: payment.id });
+    await client.query('COMMIT');
+    return payment;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
+const processPayment = async (req, res) => {
   try {
     const userId = req.user.userId;
     // payment_data no se guarda: podría traer el número completo de una tarjeta
@@ -54,41 +68,31 @@ const processPayment = async (req, res) => {
       return res.status(400).json({ error: 'Método de pago inválido' });
     }
 
-    await client.query('BEGIN');
-
-    // 1. Verificar que la orden existe y pertenece al usuario.
-    // Queda bloqueada hasta el COMMIT para que dos pagos a la vez no se cobren dos veces.
-    const orderResult = await client.query(
-      'SELECT * FROM orders WHERE id = $1 AND user_id = $2 FOR UPDATE',
-      [order_id, userId]
-    );
-
-    if (orderResult.rows.length === 0) {
-      await client.query('ROLLBACK');
-      return res.status(404).json({ error: 'Orden no encontrada' });
+    // 1. Verificar que la orden existe y pertenece al usuario
+    let order;
+    try {
+      ({ pedido: order } = await pedir('orders', `/pedidos/${encodeURIComponent(order_id)}`));
+    } catch (error) {
+      if (!(error instanceof RespuestaInterna)) throw error;
     }
-
-    const order = orderResult.rows[0];
+    if (order?.user_id !== userId) return res.status(404).json({ error: 'Orden no encontrada' });
 
     if (['cancelled', 'delivered'].includes(order.status)) {
-      await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Este pedido ya no se puede pagar' });
     }
 
     if (order.payment_method !== payment_method) {
-      await client.query('ROLLBACK');
       return res.status(400).json({ error: 'El pedido se hizo con otro método de pago' });
     }
 
-    // 2. Verificar que la orden no haya sido pagada ya
-    const existingPayment = await client.query(
-      'SELECT * FROM payments WHERE order_id = $1 AND status = $2',
-      [order_id, 'completed']
+    // 2. Verificar que la orden no haya sido pagada ya.
+    // Si dos pagos llegan a la vez, el segundo choca al guardarse: solo puede haber un cobro completado por pedido.
+    const existingPayment = await pool.query(
+      "SELECT 1 FROM payments WHERE order_id = $1 AND status = 'completed'", [order.id]
     );
 
     if (existingPayment.rows.length > 0 || order.payment_status !== 'pending') {
-      await client.query('ROLLBACK');
-      return res.status(400).json({ error: 'Esta orden ya ha sido pagada' });
+      return res.status(400).json({ error: YA_PAGADA });
     }
 
     // 3. Simular procesamiento de pago según el método
@@ -101,11 +105,8 @@ const processPayment = async (req, res) => {
       transactionId = `CASH-${crypto.randomUUID()}`;
     } else {
       // En producción, aquí se integraría la pasarela de pago
-      const tarjeta = await leerTarjeta(client, userId, req.body);
-      if (tarjeta.error) {
-        await client.query('ROLLBACK');
-        return res.status(400).json({ error: tarjeta.error });
-      }
+      const tarjeta = await leerTarjeta(userId, req.body);
+      if (tarjeta.error) return res.status(400).json({ error: tarjeta.error });
       if (tarjeta.digitos === TARJETA_RECHAZADA) {
         paymentStatus = 'failed';
         errorMessage = 'La tarjeta fue rechazada. Prueba con otra';
@@ -115,38 +116,17 @@ const processPayment = async (req, res) => {
       }
     }
 
-    // 4. Crear registro de pago
-    const paymentResult = await client.query(
-      `INSERT INTO payments 
-       (order_id, amount, status, payment_method, transaction_id, payment_data, error_message)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING *`,
-      [
-        order_id,
-        order.total,
-        paymentStatus,
-        payment_method,
-        transactionId,
-        '{}',
-        errorMessage
-      ]
-    );
+    // 4. Guardar el pago
+    const payment = await guardarCobro(order, payment_method, paymentStatus, transactionId, errorMessage);
 
-    const payment = paymentResult.rows[0];
-
-    // 5. Actualizar estado de la orden si el pago fue exitoso
+    // 5. Confirmar el pedido
     if (paymentStatus === 'completed') {
-      await client.query(
-        `UPDATE orders
-         SET status = CASE WHEN status = 'pending' THEN 'confirmed' ELSE status END,
-             payment_status = 'completed', payment_confirmed_at = NOW(), updated_at = CURRENT_TIMESTAMP
-         WHERE id = $1`,
-        [order_id]
-      );
+      await enviarPendientes(order.id);
+      const { rows: [actual] } = await pool.query('SELECT status FROM payments WHERE id = $1', [payment.id]);
+      if (actual.status !== 'completed') {
+        return res.status(400).json({ error: 'El pedido se canceló mientras se procesaba el pago. Te devolvimos el dinero' });
+      }
     }
-
-    await client.query('COMMIT');
-    if (paymentStatus === 'completed') await avisarPago(order_id, req.headers.authorization);
 
     // 6. Enviar respuesta
     if (paymentStatus === 'completed') {
@@ -186,11 +166,8 @@ const processPayment = async (req, res) => {
     }
 
   } catch (error) {
-    await client.query('ROLLBACK');
-    console.error('Error al procesar pago:', error.message);
-    res.status(500).json({ error: 'Error al procesar pago' });
-  } finally {
-    client.release();
+    if (error.constraint === 'payments_un_cobro_por_pedido') return res.status(400).json({ error: YA_PAGADA });
+    responderFallo(res, error, 'Error al procesar pago');
   }
 };
 
@@ -202,25 +179,14 @@ const getPaymentByOrderId = async (req, res) => {
     const { orderId } = req.params;
     const userId = req.user.userId;
 
-    // Verificar que la orden pertenece al usuario
-    const orderResult = await pool.query(
-      'SELECT id FROM orders WHERE id = $1 AND user_id = $2',
-      [orderId, userId]
-    );
-
-    if (orderResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Orden no encontrada' });
-    }
-
-    // Obtener el pago
     const paymentResult = await pool.query(
       `SELECT id, order_id, amount, status, payment_method, 
               transaction_id, created_at, updated_at
        FROM payments
-       WHERE order_id = $1
+       WHERE order_id = $1 AND user_id = $2
        ORDER BY created_at DESC
        LIMIT 1`,
-      [orderId]
+      [orderId, userId]
     );
 
     if (paymentResult.rows.length === 0) {
@@ -230,8 +196,7 @@ const getPaymentByOrderId = async (req, res) => {
     res.json({ payment: paymentResult.rows[0] });
 
   } catch (error) {
-    console.error('Error al obtener pago:', error.message);
-    res.status(500).json({ error: 'Error al obtener pago' });
+    responderFallo(res, error, 'Error al obtener pago');
   }
 };
 
@@ -243,72 +208,58 @@ const getUserPayments = async (req, res) => {
     const userId = req.user.userId;
 
     const result = await pool.query(
-      `SELECT p.id, p.order_id, p.amount, p.status, p.payment_method,
-              p.transaction_id, p.created_at,
-              o.status as order_status
-       FROM payments p
-       INNER JOIN orders o ON p.order_id = o.id
-       WHERE o.user_id = $1
-       ORDER BY p.created_at DESC`,
+      `SELECT id, order_id, amount, status, payment_method, transaction_id, created_at
+       FROM payments
+       WHERE user_id = $1 AND order_id IS NOT NULL
+       ORDER BY created_at DESC`,
       [userId]
     );
+    const { pedidos } = result.rows.length > 0
+      ? await pedir('orders', '/pedidos/lote', { metodo: 'POST', cuerpo: { ids: result.rows.map((p) => p.order_id) } })
+      : { pedidos: [] };
+    const estados = new Map(pedidos.map((o) => [o.id, o.status]));
 
     res.json({
-      payments: result.rows,
+      payments: result.rows.map((p) => ({ ...p, order_status: estados.get(p.order_id) ?? null })),
       total: result.rows.length
     });
 
   } catch (error) {
-    console.error('Error al obtener pagos:', error.message);
-    res.status(500).json({ error: 'Error al obtener pagos' });
+    responderFallo(res, error, 'Error al obtener pagos');
   }
 };
 
 // ============================================
 // REEMBOLSAR PAGO (Solo admin)
 // ============================================
+// También cancela el pedido: order-service se entera por un evento.
 const refundPayment = async (req, res) => {
+  const client = await pool.connect();
   try {
-    const { id } = req.params;
-
-    // Verificar que el pago existe y está completado
-    const paymentResult = await pool.query(
-      'SELECT * FROM payments WHERE id = $1 AND status = $2',
-      [id, 'completed']
+    await client.query('BEGIN');
+    const { rows: [payment] } = await client.query(
+      "UPDATE payments SET status = 'refunded' WHERE id = $1 AND status = 'completed' RETURNING *", [req.params.id]
     );
+    if (payment) await guardarEvento(client, payment.order_id, 'pago_reembolsado', { por: req.user.userId });
+    await client.query('COMMIT');
 
-    if (paymentResult.rows.length === 0) {
+    if (!payment) {
       return res.status(400).json({ 
         error: 'Pago no encontrado o no puede ser reembolsado' 
       });
     }
-
-    // Actualizar estado a refunded
-    const result = await pool.query(
-      `UPDATE payments 
-       SET status = 'refunded', updated_at = CURRENT_TIMESTAMP
-       WHERE id = $1
-       RETURNING *`,
-      [id]
-    );
-
-    // Actualizar estado de la orden
-    const payment = result.rows[0];
-    await pool.query(
-      `UPDATE orders 
-       SET status = 'cancelled', payment_status = 'refunded', updated_at = CURRENT_TIMESTAMP
-       WHERE id = $1`,
-      [payment.order_id]
-    );
+    await enviarPendientes(payment.order_id);
 
     res.json({
       message: 'Reembolso procesado exitosamente',
-      payment: result.rows[0]
+      payment
     });
 
   } catch (error) {
-    console.error('Error al reembolsar pago:', error.message);
-    res.status(500).json({ error: 'Error al reembolsar pago' });
+    await client.query('ROLLBACK').catch(() => {});
+    responderFallo(res, error, 'Error al reembolsar pago');
+  } finally {
+    client.release();
   }
 };
 
@@ -329,6 +280,7 @@ const paymentWebhook = async (req, res) => {
     return res.status(401).json({ error: 'No autorizado' });
   }
 
+  const client = await pool.connect();
   try {
     const { transaction_id, status } = req.body;
 
@@ -337,29 +289,27 @@ const paymentWebhook = async (req, res) => {
     }
 
     // Actualizar estado del pago
-    const { rows } = await pool.query(
-      `UPDATE payments 
-       SET status = $1, updated_at = CURRENT_TIMESTAMP
+    await client.query('BEGIN');
+    const { rows: [payment] } = await client.query(
+      `UPDATE payments SET status = $1
        WHERE transaction_id = $2 AND status = 'pending'
-       RETURNING order_id`,
+       RETURNING id, order_id, payment_method`,
       [status, transaction_id]
     );
 
     // El pedido que se confirma es el de ese pago, no uno que venga en la petición
-    if (status === 'completed' && rows.length > 0) {
-      await pool.query(
-        `UPDATE orders
-         SET status = 'confirmed', payment_status = 'completed', payment_confirmed_at = NOW(), updated_at = CURRENT_TIMESTAMP
-         WHERE id = $1 AND status = 'pending' AND payment_method = 'card'`,
-        [rows[0].order_id]
-      );
-    }
+    const confirma = status === 'completed' && payment?.payment_method === 'card';
+    if (confirma) await guardarEvento(client, payment.order_id, 'cobro_aprobado', { payment_id: payment.id });
+    await client.query('COMMIT');
+    if (confirma) await enviarPendientes(payment.order_id);
 
     res.json({ received: true });
 
   } catch (error) {
-    console.error('Error en webhook:', error.message);
-    res.status(500).json({ error: 'Error al procesar webhook' });
+    await client.query('ROLLBACK').catch(() => {});
+    responderFallo(res, error, 'Error al procesar webhook');
+  } finally {
+    client.release();
   }
 };
 

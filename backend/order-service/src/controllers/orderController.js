@@ -4,17 +4,17 @@ const { IVA, ENVIO, centavos, calcularTotales } = require('../servicios/precios'
 const { avisar, avisarComprobante } = require('../servicios/avisos');
 const { cambiarEstado, CambioInvalido, responderError, revisarCambioDeAdmin } = require('../servicios/estados');
 const comprobantes = require('../servicios/comprobantes');
+const { conPersonas } = require('../servicios/usuarios');
+const { pedir, responderFallo, esUuid } = require('../servicios/interno');
 
 const METODOS_PAGO = ['cash', 'card', 'transfer'];
 const MAX_POR_PRODUCTO = 50;
 const MAX_PRODUCTOS = 50;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const esUuid = (valor) => typeof valor === 'string' && UUID.test(valor);
 const esTexto = (valor, maximo) => typeof valor === 'string' && valor.trim().length > 0 && valor.length <= maximo;
 const esTextoOpcional = (valor, maximo) => valor == null || (typeof valor === 'string' && valor.length <= maximo);
 
 // Devuelve el motivo por el que el pedido no es válido, o null
-const revisarPedido = ({ items, payment_method, special_instructions, delivery_address: dir, couponId }) => {
+const revisarPedido = ({ items, payment_method, special_instructions, delivery_address: dir, couponId, request_id: requestId }) => {
   if (!Array.isArray(items) || items.length === 0) return 'Debe incluir al menos un producto';
   if (items.length > MAX_PRODUCTOS) return `No se pueden pedir más de ${MAX_PRODUCTOS} productos distintos`;
   for (const item of items) {
@@ -31,11 +31,55 @@ const revisarPedido = ({ items, payment_method, special_instructions, delivery_a
   if (payment_method != null && !METODOS_PAGO.includes(payment_method)) return 'Método de pago inválido';
   if (!esTextoOpcional(special_instructions, 1000)) return 'Las instrucciones son demasiado largas';
   if (couponId != null && !esUuid(couponId)) return 'Cupón no válido';
+  if (requestId != null && !esUuid(requestId)) return 'Petición inválida';
   return null;
 };
 
-// Columna antigua, sin uso: no sale en ninguna respuesta
-const sinTokenDePago = ({ payment_token, ...order }) => order;
+class PedidoInvalido extends Error {}
+
+/** Pregunta al menú por los productos y calcula su precio. Lanza PedidoInvalido si alguno no se puede pedir. */
+const consultarProductos = async (items) => {
+  const { productos, extras } = await pedir('menu', '/productos/consulta', {
+    metodo: 'POST',
+    cuerpo: { productos: items.map((i) => i.product_id), extras: items.flatMap((i) => i.extras || []) }
+  });
+  const porId = new Map(productos.map((p) => [p.id, p]));
+  const validados = items.map((item) => {
+    const producto = porId.get(item.product_id.toLowerCase());
+    if (!producto?.disponible) {
+      throw new PedidoInvalido('Un producto de tu carrito ya no está disponible. Quítalo e inténtalo de nuevo');
+    }
+    const pedidos = new Set((item.extras || []).map((id) => id.toLowerCase()));
+    const elegidos = extras.filter((e) => pedidos.has(e.id) && e.product_id === producto.id && e.disponible);
+    if (elegidos.length !== pedidos.size) throw new PedidoInvalido('Alguno de los extras ya no está disponible');
+    const precioExtras = elegidos.reduce((suma, e) => suma + parseFloat(e.price), 0);
+    return { producto, cantidad: item.quantity, extras: elegidos, total: (parseFloat(producto.price) + precioExtras) * item.quantity };
+  });
+  if (new Set(validados.map((v) => v.producto.restaurant_id)).size > 1) {
+    throw new PedidoInvalido('Todos los productos del pedido deben ser del mismo restaurante');
+  }
+  return validados;
+};
+
+// El checkout manda un request_id. Si la respuesta se perdió y se repite, el pedido ya existe: se devuelve ese.
+const buscarRepetido = async (userId, requestId) => (requestId
+  ? (await pool.query('SELECT * FROM orders WHERE user_id = $1 AND request_id = $2', [userId, requestId])).rows[0] : undefined);
+
+const responderCreado = (res, codigo, order) => res.status(codigo).json({
+  message: 'Orden creada exitosamente',
+  order: {
+    id: order.id,
+    status: order.status,
+    subtotal: parseFloat(order.subtotal),
+    delivery_fee: parseFloat(order.delivery_fee),
+    tax: parseFloat(order.tax),
+    total: parseFloat(order.total),
+    payment_method: order.payment_method,
+    street: order.street,
+    city: order.city,
+    created_at: order.created_at
+  }
+});
 
 // ============================================
 // CREAR ORDEN
@@ -46,78 +90,35 @@ const createOrder = async (req, res) => {
     return res.status(400).json({ error: motivo });
   }
 
+  const { userId } = req.user;
+  // req.body.discountAmount se ignora a propósito: el descuento lo calcula el servidor.
+  const { items, payment_method, special_instructions, delivery_address, couponId, request_id: requestId } = req.body;
+
+  // El menú se consulta antes de abrir la transacción: si no responde, no se ha guardado nada
+  let productos;
+  try {
+    const repetido = await buscarRepetido(userId, requestId);
+    if (repetido) return responderCreado(res, 200, repetido);
+    productos = await consultarProductos(items);
+  } catch (error) {
+    if (error instanceof PedidoInvalido) return res.status(400).json({ error: error.message });
+    return responderFallo(res, error, 'Error al crear orden');
+  }
+  const restaurantId = productos[0].producto.restaurant_id;
+  const subtotal = centavos(productos.reduce((suma, p) => suma + p.total, 0));
+
   const client = await pool.connect();
 
   try {
-    const userId = req.user.userId;
-    // req.body.discountAmount se ignora a propósito: el descuento lo calcula el servidor.
-    const { items, payment_method, special_instructions, delivery_address, couponId } = req.body;
-
     await client.query('BEGIN');
-
-    // Calcular subtotal y validar productos
-    let subtotal = 0;
-    const validatedItems = [];
-
-    for (const item of items) {
-      // Obtener información del producto
-      const productResult = await client.query(
-        `SELECT p.* FROM products p LEFT JOIN categories c ON c.id = p.category_id
-         WHERE p.id = $1 AND p.is_available = true AND COALESCE(c.is_active, true)`,
-        [item.product_id]
-      );
-
-      if (productResult.rows.length === 0) {
-        await client.query('ROLLBACK');
-        return res.status(400).json({
-          error: 'Un producto de tu carrito ya no está disponible. Quítalo e inténtalo de nuevo'
-        });
-      }
-
-      const product = productResult.rows[0];
-      let itemPrice = parseFloat(product.price);
-
-      // Calcular precio de extras
-      let extrasPrice = 0;
-      const itemExtras = [];
-
-      if (item.extras && item.extras.length > 0) {
-        const extrasResult = await client.query(
-          'SELECT * FROM product_extras WHERE id = ANY($1) AND product_id = $2 AND is_available = true',
-          [item.extras, item.product_id]
-        );
-
-        if (extrasResult.rows.length !== new Set(item.extras).size) {
-          await client.query('ROLLBACK');
-          return res.status(400).json({ error: 'Alguno de los extras ya no está disponible' });
-        }
-
-        for (const extra of extrasResult.rows) {
-          extrasPrice += parseFloat(extra.price);
-          itemExtras.push(extra);
-        }
-      }
-
-      const itemTotal = (itemPrice + extrasPrice) * item.quantity;
-      subtotal += itemTotal;
-
-      validatedItems.push({
-        product_id: item.product_id,
-        quantity: item.quantity,
-        unit_price: itemPrice,
-        extras: itemExtras,
-        item_total: itemTotal
-      });
-    }
-
-    subtotal = centavos(subtotal);
 
     // La fila del cupón queda bloqueada hasta el COMMIT: dos pedidos a la vez no pueden gastarlo dos veces
     let discount = 0;
     let envioGratis = false;
     if (couponId) {
-      const couponResult = await client.query('SELECT * FROM coupons WHERE id = $1 FOR UPDATE', [couponId]);
-      ({ descuento: discount, envioGratis } = await calcularDescuento(client, couponResult.rows[0], userId, subtotal));
+      const { rows: [cupon] } = await client.query('SELECT * FROM coupons WHERE id = $1 FOR UPDATE', [couponId]);
+      if (cupon?.restaurant_id && cupon.restaurant_id !== restaurantId) throw new CuponInvalido('Este cupón es de otro restaurante');
+      ({ descuento: discount, envioGratis } = await calcularDescuento(client, cupon, userId, subtotal));
     }
 
     // Calcular totales
@@ -127,8 +128,8 @@ const createOrder = async (req, res) => {
     const orderResult = await client.query(
       `INSERT INTO orders
        (user_id, status, subtotal, delivery_fee, tax, total, payment_method, special_instructions,
-        street, city, postal_code, reference, coupon_id, discount_amount)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+        street, city, postal_code, reference, coupon_id, discount_amount, restaurant_id, request_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
        RETURNING *`,
       [
         userId,
@@ -144,39 +145,28 @@ const createOrder = async (req, res) => {
         delivery_address.postal_code || '',
         delivery_address.reference || '',
         couponId || null,
-        discount
+        discount,
+        restaurantId,
+        requestId || null
       ]
     );
 
     const order = orderResult.rows[0];
 
     // Insertar items de la orden
-    for (const item of validatedItems) {
-    // Obtener el nombre del producto
-    const productInfo = await client.query(
-      'SELECT name FROM products WHERE id = $1',
-      [item.product_id]
-    );
-
-      const orderItemResult = await client.query(
-        `INSERT INTO order_items 
-        (order_id, product_id, product_name, quantity, unit_price, subtotal)
-        VALUES ($1, $2, $3, $4, $5, $6)
-        RETURNING id`,
-        [order.id, item.product_id, productInfo.rows[0].name, item.quantity, item.unit_price, centavos(item.item_total)]
+    for (const { producto, cantidad, extras, total: totalItem } of productos) {
+      const { rows: [{ id: orderItemId }] } = await client.query(
+        `INSERT INTO order_items
+         (order_id, product_id, product_name, quantity, unit_price, subtotal, preparation_minutes)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         RETURNING id`,
+        [order.id, producto.id, producto.name, cantidad, producto.price, centavos(totalItem), producto.preparation_time]
       );
-
-      const orderItemId = orderItemResult.rows[0].id;
-
-      // Insertar extras del item
-      if (item.extras.length > 0) {
-        for (const extra of item.extras) {
-          await client.query(
-            `INSERT INTO order_item_extras (order_item_id, extra_id, name, price)
-            VALUES ($1, $2, $3, $4)`,
-            [orderItemId, extra.id, extra.name, extra.price]
-          );
-        }
+      for (const extra of extras) {
+        await client.query(
+          'INSERT INTO order_item_extras (order_item_id, extra_id, name, price) VALUES ($1, $2, $3, $4)',
+          [orderItemId, extra.id, extra.name, extra.price]
+        );
       }
     }
 
@@ -230,29 +220,17 @@ const createOrder = async (req, res) => {
 
     await avisar(order, 'created');
 
-    res.status(201).json({
-      message: 'Orden creada exitosamente',
-      order: {
-        id: order.id,
-        status: order.status,
-        subtotal: parseFloat(order.subtotal),
-        delivery_fee: parseFloat(order.delivery_fee),
-        tax: parseFloat(order.tax),
-        total: parseFloat(order.total),
-        payment_method: order.payment_method,
-        street: order.street,
-        city: order.city,
-        created_at: order.created_at
-      }
-    });
+    responderCreado(res, 201, order);
 
   } catch (error) {
-    await client.query('ROLLBACK');
+    await client.query('ROLLBACK').catch(() => {});
+    // Dos peticiones iguales a la vez: la segunda choca con la primera y devuelve su pedido
+    const repetido = await buscarRepetido(userId, requestId).catch(() => null);
+    if (repetido) return responderCreado(res, 200, repetido);
     if (error instanceof CuponInvalido) {
       return res.status(400).json({ error: error.message });
     }
-    console.error('Error al crear orden:', error.message);
-    res.status(500).json({ error: 'Error al crear orden' });
+    responderFallo(res, error, 'Error al crear orden');
   } finally {
     client.release();
   }
@@ -271,11 +249,8 @@ const getUserOrders = async (req, res) => {
         o.id, o.status, o.subtotal, o.delivery_fee, o.tax, o.total,
         o.payment_method, o.payment_status, o.discount_amount, o.created_at, o.estimated_delivery,
         o.street, o.city, o.postal_code, o.reference,
-        o.confirmed_at, o.preparing_at, o.ready_at, o.picked_up_at, o.delivered_at,
-        u_delivery.name as delivery_person_name,
-        u_delivery.phone as delivery_person_phone
+        o.confirmed_at, o.preparing_at, o.ready_at, o.picked_up_at, o.delivered_at, o.delivery_person_id
       FROM orders o
-      LEFT JOIN users u_delivery ON o.delivery_person_id = u_delivery.id
       WHERE o.user_id = $1
     `;
 
@@ -289,15 +264,17 @@ const getUserOrders = async (req, res) => {
     query += ' ORDER BY o.created_at DESC';
 
     const result = await pool.query(query, values);
+    const orders = await conPersonas(result.rows, {
+      delivery_person_id: { delivery_person_name: 'name', delivery_person_phone: 'phone' }
+    });
 
     res.json({
-      orders: result.rows,
-      total: result.rows.length
+      orders: orders.map(({ delivery_person_id, ...order }) => order),
+      total: orders.length
     });
 
   } catch (error) {
-    console.error('❌ Error al obtener órdenes:', error.message);
-    res.status(500).json({ error: 'Error al obtener órdenes' });
+    responderFallo(res, error, 'Error al obtener órdenes');
   }
 };
 
@@ -312,33 +289,8 @@ const getOrderById = async (req, res) => {
 
     // Si es admin, puede ver cualquier pedido
     // Si es customer, solo puede ver sus propios pedidos
-    const query = userRole === 'admin'
-      ? `SELECT
-          o.*,
-          u_customer.name as user_name,
-          u_customer.email as user_email,
-          u_customer.phone as user_phone,
-          u_delivery.name as delivery_person_name,
-          u_delivery.phone as delivery_person_phone,
-          u_delivery.email as delivery_person_email
-         FROM orders o
-         LEFT JOIN users u_customer ON o.user_id = u_customer.id
-         LEFT JOIN users u_delivery ON o.delivery_person_id = u_delivery.id
-         WHERE o.id = $1`
-      : `SELECT
-          o.*,
-          u_customer.name as user_name,
-          u_customer.email as user_email,
-          u_customer.phone as user_phone,
-          u_delivery.name as delivery_person_name,
-          u_delivery.phone as delivery_person_phone,
-          u_delivery.email as delivery_person_email
-         FROM orders o
-         LEFT JOIN users u_customer ON o.user_id = u_customer.id
-         LEFT JOIN users u_delivery ON o.delivery_person_id = u_delivery.id
-         WHERE o.id = $1 AND o.user_id = $2`;
-
     const params = userRole === 'admin' ? [id] : [id, userId];
+    const query = `SELECT * FROM orders WHERE id = $1${userRole === 'admin' ? '' : ' AND user_id = $2'}`;
 
     // Log de auditoría para admins
     if (userRole === 'admin') {
@@ -351,7 +303,10 @@ const getOrderById = async (req, res) => {
       return res.status(404).json({ error: 'Orden no encontrada' });
     }
 
-    const order = sinTokenDePago(orderResult.rows[0]);
+    const [order] = await conPersonas(orderResult.rows, {
+      user_id: { user_name: 'name', user_email: 'email', user_phone: 'phone' },
+      delivery_person_id: { delivery_person_name: 'name', delivery_person_phone: 'phone', delivery_person_email: 'email' }
+    });
 
     // Obtener items de la orden
     const itemsResult = await pool.query(
@@ -370,8 +325,7 @@ const getOrderById = async (req, res) => {
     res.json({ order });
 
   } catch (error) {
-    console.error('Error al obtener orden:', error.message);
-    res.status(500).json({ error: 'Error al obtener orden' });
+    responderFallo(res, error, 'Error al obtener orden');
   }
 };
 
@@ -485,8 +439,7 @@ const getUserOrderStats = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al obtener estadísticas del usuario:', error.message);
-    res.status(500).json({ error: 'Error al obtener estadísticas' });
+    responderFallo(res, error, 'Error al obtener estadísticas');
   }
 };
 
@@ -547,25 +500,6 @@ const getReceipt = async (req, res) => {
   }
 };
 
-// ============================================
-// AVISO DE TARJETA APROBADA
-// ============================================
-// Lo llama payment-service con la sesión del cliente. No cambia nada: solo avisa, una vez,
-// de un pago que ya consta en la base.
-const notifyCardPayment = async (req, res) => {
-  try {
-    const { rows: [order] } = await pool.query(
-      `SELECT * FROM orders o WHERE id = $1 AND user_id = $2 AND payment_method = 'card' AND payment_status = 'completed' AND status = 'confirmed'
-         AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.related_order_id = o.id AND n.type = 'status_changed')`,
-      [req.params.id, req.user.userId]
-    );
-    if (order) await avisar(order, 'confirmed');
-    res.json({ success: true });
-  } catch (error) {
-    responderError(res, error, 'Error al avisar del pago');
-  }
-};
-
 module.exports = {
   createOrder,
   getUserOrders,
@@ -576,6 +510,5 @@ module.exports = {
   getUserOrderStats,
   getPricing,
   uploadReceipt,
-  getReceipt,
-  notifyCardPayment
+  getReceipt
 };

@@ -2,7 +2,11 @@ require('./config/entorno');
 const express = require('express');
 
 const paymentRoutes = require('./routes/paymentRoutes');
+const cardRoutes = require('./routes/cardRoutes');
+const internoRoutes = require('./routes/internoRoutes');
 const pool = require('./config/database');
+const { iniciarEventos } = require('./servicios/eventos');
+const { alResponderPedidos } = require('./servicios/cobros');
 
 const app = express();
 const PORT = process.env.PORT || 3004;
@@ -35,6 +39,8 @@ app.get('/health', async (req, res) => {
 });
 
 app.use('/api/payments', paymentRoutes);
+app.use('/api/cards', cardRoutes);
+app.use('/interno', internoRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ error: 'Ruta no encontrada' });
@@ -49,4 +55,5 @@ app.use((err, req, res, next) => {
 app.listen(PORT, HOST, () => {
   console.log(`Payment Service corriendo en http://localhost:${PORT}`);
   console.log(`Environment: ${process.env.NODE_ENV}`);
+  iniciarEventos('orders', alResponderPedidos);
 });

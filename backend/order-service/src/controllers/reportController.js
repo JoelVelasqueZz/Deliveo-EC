@@ -1,4 +1,5 @@
 const pool = require('../config/database');
+const { pedir, responderFallo } = require('../servicios/interno');
 
 // Los mismos estados que cuentan como ingreso en el panel principal
 const CON_INGRESO = "status NOT IN ('pending', 'cancelled')";
@@ -83,10 +84,7 @@ const getSalesReport = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al generar reporte de ventas:', error.message);
-    res.status(500).json({
-      error: 'Error al generar reporte de ventas'
-    });
+    responderFallo(res, error, 'Error al generar reporte de ventas');
   }
 };
 
@@ -104,40 +102,37 @@ const getTopProductsReport = async (req, res) => {
       return res.status(400).json({ error: 'El límite debe estar entre 1 y 100' });
     }
 
-    let query = `
-      SELECT
-        p.id,
-        COALESCE(p.name, oi.product_name) as name,
-        COALESCE(c.name, 'Sin categoría') as category,
-        p.price,
+    // La categoría la conoce el menú; las ventas, esta base
+    const deCategoria = categoryId ? (await pedir('menu', `/categorias/${encodeURIComponent(categoryId)}/productos`)).ids : null;
+    const vendidos = await pool.query(
+      `SELECT
+        oi.product_id,
+        (ARRAY_AGG(oi.product_name ORDER BY o.created_at DESC))[1] as product_name,
         COALESCE(SUM(oi.quantity), 0) as total_quantity,
         COALESCE(SUM(oi.subtotal), 0) as total_revenue,
         COUNT(DISTINCT oi.order_id) as order_count
       FROM order_items oi
-      LEFT JOIN products p ON oi.product_id = p.id
-      LEFT JOIN categories c ON p.category_id = c.id
       JOIN orders o ON oi.order_id = o.id
       WHERE o.status = 'delivered'
         AND ${enRango('o.created_at')}
-    `;
+        AND ($3::uuid[] IS NULL OR oi.product_id = ANY($3::uuid[]))
+      GROUP BY oi.product_id, CASE WHEN oi.product_id IS NULL THEN oi.product_name END
+      ORDER BY total_quantity DESC, total_revenue DESC, product_name
+      LIMIT $4`,
+      [startDate, endDate, deCategoria, parseInt(limit)]
+    );
 
-    const params = [startDate, endDate];
-    let paramCount = 3;
-
-    if (categoryId) {
-      query += ` AND p.category_id = $${paramCount}`;
-      params.push(categoryId);
-      paramCount++;
-    }
-
-    query += `
-      GROUP BY p.id, COALESCE(p.name, oi.product_name), c.name, p.price
-      ORDER BY total_quantity DESC
-      LIMIT $${paramCount}
-    `;
-    params.push(parseInt(limit));
-
-    const result = await pool.query(query, params);
+    // Un producto que ya se borró del menú sale con el nombre que tenía al venderse
+    const { productos } = await pedir('menu', '/productos/consulta', {
+      metodo: 'POST', cuerpo: { productos: vendidos.rows.map((v) => v.product_id).filter(Boolean) }
+    });
+    const enMenu = new Map(productos.map((p) => [p.id, p]));
+    const result = {
+      rows: vendidos.rows.map(({ product_id, product_name, ...ventas }) => {
+        const p = enMenu.get(product_id);
+        return { id: p?.id ?? null, name: p?.name ?? product_name, category: p?.category_name ?? 'Sin categoría', price: p?.price ?? null, ...ventas };
+      })
+    };
 
     // Calcular porcentajes
     const totalRevenue = result.rows.reduce((sum, row) => sum + parseFloat(row.total_revenue), 0);
@@ -161,10 +156,7 @@ const getTopProductsReport = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al generar reporte de productos:', error.message);
-    res.status(500).json({
-      error: 'Error al generar reporte de productos'
-    });
+    responderFallo(res, error, 'Error al generar reporte de productos');
   }
 };
 
@@ -178,46 +170,23 @@ const getCustomersReport = async (req, res) => {
     const { startDate, endDate } = rango;
     const { type = 'all' } = req.query;
 
-    let query = `
-      SELECT
-        u.id,
-        u.name,
-        u.email,
-        u.phone,
-        u.is_active,
-        COUNT(o.id) as total_orders,
-        COALESCE(SUM(o.total), 0) as total_spent,
-        COALESCE(AVG(o.total), 0) as average_order,
-        MAX(o.created_at) as last_order
-      FROM users u
-      LEFT JOIN orders o ON u.id = o.user_id AND o.status = 'delivered'
-        AND ${enRango('o.created_at')}
-      WHERE u.role = 'customer'
-    `;
-
-    const params = [startDate, endDate];
-
-    // Aplicar filtros según el tipo
-    switch (type) {
-      case 'frequent':
-        query += ` GROUP BY u.id, u.name, u.email, u.phone, u.is_active
-                   HAVING COUNT(o.id) >= 3`;
-        break;
-      case 'new':
-        query += ` AND ${enRango('u.created_at')}
-                   GROUP BY u.id, u.name, u.email, u.phone, u.is_active`;
-        break;
-      case 'inactive':
-        query += ` GROUP BY u.id, u.name, u.email, u.phone, u.is_active
-                   HAVING COUNT(o.id) = 0`;
-        break;
-      default: // 'all'
-        query += ` GROUP BY u.id, u.name, u.email, u.phone, u.is_active`;
-    }
-
-    query += ` ORDER BY total_spent DESC NULLS LAST`;
-
-    const result = await pool.query(query, params);
+    // auth-service sabe quiénes son los clientes; esta base, lo que compraron
+    const [{ clientes }, compras] = await Promise.all([
+      pedir('auth', type === 'new' ? `/clientes?desde=${startDate}&hasta=${endDate}` : '/clientes'),
+      pool.query(
+        `SELECT user_id, COUNT(*) as total_orders, SUM(total) as total_spent, AVG(total) as average_order, MAX(created_at) as last_order
+         FROM orders
+         WHERE status = 'delivered' AND user_id IS NOT NULL AND ${enRango('created_at')}
+         GROUP BY user_id`, [startDate, endDate])
+    ]);
+    const porCliente = new Map(compras.rows.map(({ user_id, ...totales }) => [user_id, totales]));
+    const SIN_COMPRAS = { total_orders: '0', total_spent: '0', average_order: '0', last_order: null };
+    const FILTROS = { frequent: (c) => c.total_orders >= 3, inactive: (c) => Number(c.total_orders) === 0 };
+    const result = {
+      rows: clientes.map((c) => ({ ...c, ...(porCliente.get(c.id) || SIN_COMPRAS) }))
+        .filter(FILTROS[type] || (() => true))
+        .sort((a, b) => b.total_spent - a.total_spent)
+    };
 
     // Calcular totales
     const totals = {
@@ -234,10 +203,7 @@ const getCustomersReport = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al generar reporte de clientes:', error.message);
-    res.status(500).json({
-      error: 'Error al generar reporte de clientes'
-    });
+    responderFallo(res, error, 'Error al generar reporte de clientes');
   }
 };
 
@@ -309,10 +275,7 @@ const getFinancialReport = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al generar reporte financiero:', error.message);
-    res.status(500).json({
-      error: 'Error al generar reporte financiero'
-    });
+    responderFallo(res, error, 'Error al generar reporte financiero');
   }
 };
 
@@ -374,10 +337,7 @@ const getOrdersByStatusReport = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al generar reporte de pedidos por estado:', error.message);
-    res.status(500).json({
-      error: 'Error al generar reporte de pedidos por estado'
-    });
+    responderFallo(res, error, 'Error al generar reporte de pedidos por estado');
   }
 };
 
@@ -386,11 +346,10 @@ const getOrdersByStatusReport = async (req, res) => {
 // ============================================
 const getCategories = async (req, res) => {
   try {
-    const result = await pool.query('SELECT id, name FROM categories ORDER BY name ASC');
-    res.json({ success: true, categories: result.rows });
+    const { categorias } = await pedir('menu', '/categorias');
+    res.json({ success: true, categories: categorias });
   } catch (error) {
-    console.error('Error al obtener categorías:', error.message);
-    res.status(500).json({ error: 'Error al obtener categorías' });
+    responderFallo(res, error, 'Error al obtener categorías');
   }
 };
 

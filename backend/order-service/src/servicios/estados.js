@@ -1,6 +1,9 @@
 // Único lugar donde un pedido cambia de estado, con lo que eso implica para el pago y el cupón.
+// Aquí se guarda si el pedido está pagado; el detalle del cobro es de payment-service, que se entera por eventos.
 const pool = require('../config/database');
 const { avisar } = require('./avisos');
+const { guardarEvento, enviarPendientes } = require('./eventos');
+const { responderFallo } = require('./interno');
 
 class CambioInvalido extends Error {
   constructor(codigo, mensaje) { super(mensaje); this.codigo = codigo; }
@@ -8,9 +11,8 @@ class CambioInvalido extends Error {
 
 const esEfectivo = (order) => !order.payment_method || order.payment_method === 'cash';
 
-// Los pedidos con tarjeta de antes de esta versión tienen el pago solo en la tabla payments.
-const SQL_TARJETA_PAGADA = `(payment_method = 'card' AND EXISTS (
-  SELECT 1 FROM payments p WHERE p.order_id = orders.id AND p.status = 'completed'))`;
+/** Lo que payment-service necesita para registrar un cobro que no hizo él. */
+const datosDePago = ({ user_id, restaurant_id, total }) => ({ user_id, restaurant_id, total });
 
 const alCancelar = async (client, order) => {
   // El cupón vuelve a estar disponible
@@ -22,14 +24,14 @@ const alCancelar = async (client, order) => {
   if (order.pagado) {
     const estado = order.payment_method === 'transfer' ? 'refund_pending' : 'refunded';
     await client.query('UPDATE orders SET payment_status = $1 WHERE id = $2', [estado, order.id]);
-    await client.query("UPDATE payments SET status = $1 WHERE order_id = $2 AND status = 'completed'", [estado, order.id]);
+    await guardarEvento(client, order.id, 'reembolso', { estado });
   }
 };
 
 const alEntregar = async (client, order) => {
   if (!esEfectivo(order)) return;
   await client.query("UPDATE orders SET payment_status = 'completed', payment_confirmed_at = NOW() WHERE id = $1", [order.id]);
-  await client.query("UPDATE payments SET status = 'completed' WHERE order_id = $1 AND status = 'pending'", [order.id]);
+  await guardarEvento(client, order.id, 'efectivo_cobrado', datosDePago(order));
 };
 
 /**
@@ -43,7 +45,7 @@ const cambiarEstado = async (id, estado, { revisar, antes, por = null, notas = n
   try {
     await client.query('BEGIN');
     const actual = await client.query(
-      `SELECT *, (payment_status = 'completed' OR ${SQL_TARJETA_PAGADA}) AS pagado FROM orders WHERE id = $1 FOR UPDATE`, [id]
+      "SELECT *, COALESCE(payment_status = 'completed', false) AS pagado FROM orders WHERE id = $1 FOR UPDATE", [id]
     );
     if (actual.rows.length === 0) throw new CambioInvalido(404, 'Pedido no encontrado');
     const previo = actual.rows[0];
@@ -73,15 +75,14 @@ const cambiarEstado = async (id, estado, { revisar, antes, por = null, notas = n
   } finally {
     client.release();
   }
+  await enviarPendientes(id);
   await avisar(order, estado);
-  delete order.payment_token; // columna antigua, sin uso
   return order;
 };
 
 const responderError = (res, error, mensaje) => {
   if (error instanceof CambioInvalido) return res.status(error.codigo).json({ error: error.message });
-  console.error(`${mensaje}:`, error.message);
-  res.status(500).json({ error: mensaje });
+  responderFallo(res, error, mensaje);
 };
 
 /** Un pedido con tarjeta o transferencia no avanza hasta que esté pagado. */
@@ -101,4 +102,47 @@ const revisarCambioDeAdmin = (estado) => (order) => {
   if (estado !== 'cancelled') exigirPago(order);
 };
 
-module.exports = { cambiarEstado, CambioInvalido, responderError, revisarCambioDeAdmin, SQL_TARJETA_PAGADA };
+// ---------- Lo que llega de payment-service ----------
+
+const PAGADO = "payment_status = 'completed', payment_confirmed_at = NOW()";
+
+/** Cobro aprobado. Devuelve 'cancelado' si el pedido se canceló mientras tanto: entonces hay que devolver el dinero. */
+const registrarPago = async (id) => {
+  try {
+    await cambiarEstado(id, 'confirmed', {
+      revisar: (o) => { if (o.status !== 'pending') throw new CambioInvalido(409, 'El pedido ya avanzó'); },
+      antes: (client) => client.query(`UPDATE orders SET ${PAGADO} WHERE id = $1`, [id])
+    });
+    return 'aplicado';
+  } catch (error) {
+    if (!(error instanceof CambioInvalido) || error.codigo !== 409) throw error;
+  }
+  const { rows: [order] } = await pool.query(
+    `UPDATE orders SET
+       payment_confirmed_at = CASE WHEN payment_status = 'pending' AND status <> 'cancelled' THEN NOW() ELSE payment_confirmed_at END,
+       payment_status = CASE WHEN payment_status <> 'pending' THEN payment_status WHEN status = 'cancelled' THEN 'refunded' ELSE 'completed' END
+     WHERE id = $1 RETURNING status`, [id]
+  );
+  return order.status === 'cancelled' ? 'cancelado' : 'aplicado';
+};
+
+/** Un administrador devolvió el dinero: el pedido queda cancelado. */
+const registrarReembolso = async (id, { por }) => {
+  try {
+    await cambiarEstado(id, 'cancelled', {
+      revisar: (o) => { if (o.status === 'cancelled') throw new CambioInvalido(409, 'El pedido ya estaba cancelado'); },
+      antes: async (client, o) => {
+        await client.query("UPDATE orders SET payment_status = 'refunded' WHERE id = $1", [id]);
+        o.pagado = false; // ya está devuelto: no hay que pedir otro reembolso
+      },
+      por,
+      notas: 'Pago reembolsado por un administrador'
+    });
+  } catch (error) {
+    if (!(error instanceof CambioInvalido) || error.codigo !== 409) throw error;
+    await pool.query("UPDATE orders SET payment_status = 'refunded' WHERE id = $1", [id]);
+  }
+  return 'aplicado';
+};
+
+module.exports = { cambiarEstado, CambioInvalido, responderError, revisarCambioDeAdmin, datosDePago, registrarPago, registrarReembolso };

@@ -1,6 +1,8 @@
 // Todo lo que se le cuenta al cliente sobre su pedido sale de aquí: notificación en la app y correo.
 const pool = require('../config/database');
 const { enviar, escapar } = require('./correo');
+const { pedir } = require('./interno');
+const { buscarUsuarios } = require('./usuarios');
 
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
 const METODOS = { cash: 'Efectivo contra entrega', card: 'Tarjeta', transfer: 'Transferencia bancaria' };
@@ -45,13 +47,12 @@ const detalle = async (order) => {
 };
 
 const enviarCorreo = async (order, evento, titulo, mensaje) => {
-  const { rows: [cliente] } = await pool.query('SELECT name, email FROM users WHERE id = $1', [order.user_id]);
+  const usuarios = await buscarUsuarios([order.user_id, order.delivery_person_id]);
+  const cliente = usuarios.get(order.user_id);
   if (!cliente) return;
   const lineas = evento === 'created' ? await detalle(order) : [];
-  if (evento === 'delivering' && order.delivery_person_id) {
-    const { rows: [r] } = await pool.query('SELECT name, phone FROM users WHERE id = $1', [order.delivery_person_id]);
-    if (r) lineas.push(`Repartidor: ${r.name}${r.phone ? `, ${r.phone}` : ''}`);
-  }
+  const r = evento === 'delivering' && usuarios.get(order.delivery_person_id);
+  if (r) lineas.push(`Repartidor: ${r.name}${r.phone ? `, ${r.phone}` : ''}`);
   const enlace = `${FRONTEND_URL}/orders/${order.id}`;
   await enviar({
     para: cliente.email,
@@ -83,9 +84,9 @@ const avisar = async (order, evento) => {
 
 const avisarComprobante = async (order) => {
   try {
-    const { rows } = await pool.query("SELECT id FROM users WHERE role = 'admin' AND is_active = true");
-    await Promise.all(rows.map((admin) => crearNotificacion(
-      admin.id, 'receipt_uploaded', '📎 Comprobante por revisar',
+    const { ids } = await pedir('auth', '/administradores');
+    await Promise.all(ids.map((id) => crearNotificacion(
+      id, 'receipt_uploaded', '📎 Comprobante por revisar',
       `Pedido #${numero(order.id)}: revisa el comprobante de ${dolares(order.total)} y confirma el pago`, order.id, `/orders/${order.id}`
     )));
   } catch (error) {

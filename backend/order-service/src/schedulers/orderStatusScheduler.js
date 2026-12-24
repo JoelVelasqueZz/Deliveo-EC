@@ -1,5 +1,5 @@
 const pool = require('../config/database');
-const { cambiarEstado, CambioInvalido, SQL_TARJETA_PAGADA } = require('../servicios/estados');
+const { cambiarEstado, CambioInvalido } = require('../servicios/estados');
 
 // ============================================
 // SCHEDULER PARA CAMBIOS AUTOMÁTICOS DE ESTADO
@@ -27,7 +27,7 @@ const autoConfirmOrders = async () => {
     const { rows } = await pool.query(
       `SELECT id FROM orders
        WHERE status = 'pending' AND created_at < NOW() - INTERVAL '2 minutes'
-         AND (payment_method IS NULL OR payment_method = 'cash' OR payment_status = 'completed' OR ${SQL_TARJETA_PAGADA})`
+         AND (payment_method IS NULL OR payment_method = 'cash' OR payment_status = 'completed')`
     );
     for (const { id } of rows) await cambiarSiSigue(id, 'pending', 'confirmed', 'Confirmación automática después de 2 minutos');
   } catch (error) {
@@ -37,19 +37,18 @@ const autoConfirmOrders = async () => {
 
 /**
  * Cambia órdenes de 'preparing' a 'ready' después del preparation_time
- * Usa el tiempo de preparación MÁS LARGO de los productos en la orden
+ * Usa el tiempo de preparación MÁS LARGO de los productos en la orden, guardado al crear el pedido
  * El cambio a 'delivering' debe ser manual por el repartidor
  */
 const autoMarkAsReady = async () => {
   try {
     const { rows } = await pool.query(
-      `SELECT o.id, MAX(COALESCE(p.preparation_time, 0)) AS minutos
+      `SELECT o.id, MAX(COALESCE(oi.preparation_minutes, 0)) AS minutos
        FROM orders o
        JOIN order_items oi ON o.id = oi.order_id
-       LEFT JOIN products p ON oi.product_id = p.id
        WHERE o.status = 'preparing'
        GROUP BY o.id
-       HAVING COALESCE(o.preparing_at, o.updated_at) < NOW() - MAKE_INTERVAL(mins => MAX(COALESCE(p.preparation_time, 0)))`
+       HAVING COALESCE(o.preparing_at, o.updated_at) < NOW() - MAKE_INTERVAL(mins => MAX(COALESCE(oi.preparation_minutes, 0)))`
     );
     for (const { id, minutos } of rows) {
       await cambiarSiSigue(id, 'preparing', 'ready', `Pedido listo para entregar después de ${minutos} minutos de preparación`);

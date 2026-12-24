@@ -1,8 +1,7 @@
 const pool = require('../config/database');
 const { cambiarEstado, CambioInvalido, responderError } = require('../servicios/estados');
-
-// Columna antigua, sin uso: no sale en ninguna respuesta
-const sinTokenDePago = ({ payment_token, ...order }) => order;
+const { conPersonas } = require('../servicios/usuarios');
+const { responderFallo } = require('../servicios/interno');
 
 // Ver pedidos disponibles (estado "ready" sin asignar)
 const getAvailableOrders = async (req, res) => {
@@ -18,20 +17,19 @@ const getAvailableOrders = async (req, res) => {
         o.reference,
         o.ready_at,
         o.payment_method,
-        u.name as customer_name,
-        u.phone as customer_phone,
+        o.user_id,
         EXTRACT(EPOCH FROM (NOW() - COALESCE(o.ready_at, o.created_at))) / 60 AS minutes_waiting
       FROM orders o
-      JOIN users u ON o.user_id = u.id
       WHERE o.status = 'ready'
+        AND o.user_id IS NOT NULL
         AND o.delivery_person_id IS NULL
       ORDER BY o.ready_at ASC NULLS LAST, o.created_at ASC
     `);
 
-    res.json({ success: true, orders: result.rows });
+    const orders = await conPersonas(result.rows, { user_id: { customer_name: 'name', customer_phone: 'phone' } });
+    res.json({ success: true, orders: orders.map(({ user_id, ...order }) => order) });
   } catch (error) {
-    console.error('Error al obtener pedidos disponibles:', error.message);
-    res.status(500).json({ error: 'Error al obtener pedidos disponibles' });
+    responderFallo(res, error, 'Error al obtener pedidos disponibles');
   }
 };
 
@@ -55,10 +53,9 @@ const acceptOrder = async (req, res) => {
     }
 
     console.log(`✅ Pedido ${orderId} asignado al repartidor ${deliveryPersonId}`);
-    res.json({ success: true, order: sinTokenDePago(result.rows[0]) });
+    res.json({ success: true, order: result.rows[0] });
   } catch (error) {
-    console.error('Error al aceptar pedido:', error.message);
-    res.status(500).json({ error: 'Error al aceptar pedido' });
+    responderFallo(res, error, 'Error al aceptar pedido');
   }
 };
 
@@ -86,14 +83,10 @@ const getMyDeliveries = async (req, res) => {
     const deliveryPersonId = req.user.userId;
 
     const result = await pool.query(`
-      SELECT
-        o.*,
-        u.name as customer_name,
-        u.phone as customer_phone,
-        u.email as customer_email
+      SELECT o.*
       FROM orders o
-      JOIN users u ON o.user_id = u.id
       WHERE o.delivery_person_id = $1
+        AND o.user_id IS NOT NULL
         AND o.status IN ('ready', 'delivering')
       ORDER BY
         CASE
@@ -103,10 +96,12 @@ const getMyDeliveries = async (req, res) => {
         o.accepted_at DESC
     `, [deliveryPersonId]);
 
-    res.json({ success: true, deliveries: result.rows.map(sinTokenDePago) });
+    const deliveries = await conPersonas(result.rows, {
+      user_id: { customer_name: 'name', customer_phone: 'phone', customer_email: 'email' }
+    });
+    res.json({ success: true, deliveries });
   } catch (error) {
-    console.error('Error al obtener mis entregas:', error.message);
-    res.status(500).json({ error: 'Error al obtener entregas' });
+    responderFallo(res, error, 'Error al obtener entregas');
   }
 };
 
@@ -122,11 +117,11 @@ const getDeliveryHistory = async (req, res) => {
         o.total,
         o.delivered_at,
         o.accepted_at,
-        u.name as customer_name,
+        o.user_id,
         EXTRACT(EPOCH FROM (o.delivered_at - o.accepted_at)) / 60 AS delivery_time_minutes
       FROM orders o
-      JOIN users u ON o.user_id = u.id
       WHERE o.delivery_person_id = $1
+        AND o.user_id IS NOT NULL
         AND o.status = 'delivered'
     `;
 
@@ -153,14 +148,14 @@ const getDeliveryHistory = async (req, res) => {
         AND delivered_at >= CURRENT_DATE
     `, [deliveryPersonId]);
 
+    const history = await conPersonas(result.rows, { user_id: { customer_name: 'name' } });
     res.json({
       success: true,
-      history: result.rows,
+      history: history.map(({ user_id, ...entrega }) => entrega),
       stats: statsResult.rows[0]
     });
   } catch (error) {
-    console.error('Error al obtener historial:', error.message);
-    res.status(500).json({ error: 'Error al obtener historial' });
+    responderFallo(res, error, 'Error al obtener historial');
   }
 };
 

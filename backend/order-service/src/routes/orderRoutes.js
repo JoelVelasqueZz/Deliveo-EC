@@ -35,7 +35,4 @@ router.patch('/:id/confirm-delivery', orderController.confirmDelivery);
 router.put('/:id/receipt', express.raw({ type: () => true, limit: MAXIMO }), orderController.uploadReceipt);
 router.get('/:id/receipt', orderController.getReceipt);
 
-// Aviso de tarjeta aprobada (lo llama payment-service)
-router.post('/:id/card-notice', orderController.notifyCardPayment);
-
 module.exports = router;
