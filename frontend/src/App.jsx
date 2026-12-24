@@ -26,7 +26,7 @@ import UserManagement from './pages/admin/UserManagement';
 import Reports from './pages/admin/Reports';
 import AvailableOrders from './pages/delivery/AvailableOrders';
 import MyDeliveries from './pages/delivery/MyDeliveries';
-import ConfirmPayment from './pages/ConfirmPayment';
+import Notifications from './pages/Notifications';
 import GoogleAuthSuccess from './pages/GoogleAuthSuccess';
 
 // Importar componentes
@@ -46,6 +46,17 @@ function ProtectedRoute({ children }) {
   }
 
   return children;
+}
+
+// Componente para rutas que solo usa el repartidor
+function ProtectedDeliveryRoute({ children }) {
+  const { user } = useAuth();
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return user.role === 'delivery' ? children : <Navigate to="/menu" replace />;
 }
 
 // Componente para rutas públicas (solo para usuarios no autenticados)
@@ -69,8 +80,8 @@ function AppRoutes() {
 
   useEffect(() => {
     // Verificar si el usuario está autenticado y si ya vio el modal
-    if (user) {
-      const hasSeenModal = localStorage.getItem(`welcome_coupon_seen_${user.userId}`);
+    if (user?.role === 'customer') {
+      const hasSeenModal = localStorage.getItem(`welcome_coupon_seen_${user.id}`);
       if (!hasSeenModal) {
         // Mostrar modal después de un pequeño delay para mejor UX
         const timer = setTimeout(() => {
@@ -98,9 +109,6 @@ function AppRoutes() {
         <Route path="/menu" element={<Menu />} />
         <Route path="/product/:id" element={<ProductDetail />} />
 
-        {/* Ruta de confirmación de pago (pública - solo requiere token) */}
-        <Route path="/confirm-payment/:orderId/:token" element={<ConfirmPayment />} />
-        
         {/* Rutas de autenticación (solo para no autenticados) */}
         <Route 
           path="/login" 
@@ -187,6 +195,14 @@ function AppRoutes() {
           }
         />
         <Route
+          path="/notifications"
+          element={
+            <ProtectedRoute>
+              <Notifications />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/favorites"
           element={
             <ProtectedRoute>
@@ -249,17 +265,17 @@ function AppRoutes() {
         <Route
           path="/delivery/available-orders"
           element={
-            <ProtectedRoute>
+            <ProtectedDeliveryRoute>
               <AvailableOrders />
-            </ProtectedRoute>
+            </ProtectedDeliveryRoute>
           }
         />
         <Route
           path="/delivery/my-deliveries"
           element={
-            <ProtectedRoute>
+            <ProtectedDeliveryRoute>
               <MyDeliveries />
-            </ProtectedRoute>
+            </ProtectedDeliveryRoute>
           }
         />
 

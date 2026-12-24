@@ -1,27 +1,19 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
-import { useAuth } from '../context/AuthContext';
 import { orderService } from '../services/orderService';
 import { paymentService } from '../services/paymentService';
-import { sendOrderConfirmation } from '../services/emailService';
 import addressService from '../services/addressService';
-import cardService from '../services/cardService';
 import couponService from '../services/couponService';
-import CreditCardForm from '../components/checkout/CreditCardForm';
-import TransferForm from '../components/checkout/TransferForm';
+import CardPayment from '../components/checkout/CardPayment';
+import { usePricing } from '../hooks/usePricing';
 import './Checkout.css';
 
 function Checkout() {
   const { cartItems, getCartTotal, clearCart } = useCart();
-  const { user } = useAuth();
   const navigate = useNavigate();
-
-  useEffect(() => {
-    if (!user) {
-      console.warn('⚠️ No hay usuario en el contexto');
-    }
-  }, [user]);
+  const { calculateTotals, error: pricingError } = usePricing();
+  const enviando = useRef(false); // evita dos pedidos con un doble clic
 
   // Cargar direcciones guardadas
   useEffect(() => {
@@ -58,35 +50,6 @@ function Checkout() {
     loadAddresses();
   }, []);
 
-  // Cargar tarjetas guardadas
-  useEffect(() => {
-    const loadCards = async () => {
-      try {
-        const data = await cardService.getCards();
-        setSavedCards(data.cards || []);
-
-        // Auto-seleccionar tarjeta predeterminada si hay tarjetas
-        const defaultCard = data.cards?.find(card => card.is_default);
-        if (defaultCard) {
-          setSelectedCardId(defaultCard.id);
-          setUseNewCard(false);
-        } else if (data.cards && data.cards.length > 0) {
-          // Si hay tarjetas pero ninguna es predeterminada, no seleccionar ninguna
-          setUseNewCard(false);
-        } else {
-          // Si no hay tarjetas guardadas, mostrar formulario de nueva tarjeta
-          setUseNewCard(true);
-        }
-      } catch (error) {
-        console.error('Error cargando tarjetas:', error?.message);
-        // Si hay error, permitir ingresar tarjeta manualmente
-        setUseNewCard(true);
-      }
-    };
-
-    loadCards();
-  }, []);
-
   const [formData, setFormData] = useState({
     street: '',
     city: '',
@@ -98,10 +61,6 @@ function Checkout() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showPaymentForm, setShowPaymentForm] = useState(false);
-  const [pendingOrderData, setPendingOrderData] = useState(null);
-  const [confirmationUrl, setConfirmationUrl] = useState(null);
-  const [currentOrderId, setCurrentOrderId] = useState(null);
-  const [creatingOrder, setCreatingOrder] = useState(false);
 
   // Estados para direcciones guardadas
   const [savedAddresses, setSavedAddresses] = useState([]);
@@ -109,25 +68,20 @@ function Checkout() {
   const [useNewAddress, setUseNewAddress] = useState(false);
   const [loadingAddresses, setLoadingAddresses] = useState(true);
 
-  // Estados para tarjetas guardadas
-  const [savedCards, setSavedCards] = useState([]);
-  const [selectedCardId, setSelectedCardId] = useState(null);
-  const [useNewCard, setUseNewCard] = useState(false);
-  const [saveCardForFuture, setSaveCardForFuture] = useState(false);
-  const [cvv, setCvv] = useState('');
-
   // Estados para cupones
   const [couponCode, setCouponCode] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [couponError, setCouponError] = useState('');
   const [validatingCoupon, setValidatingCoupon] = useState(false);
   const [discountAmount, setDiscountAmount] = useState(0);
+  const [freeShipping, setFreeShipping] = useState(false);
 
   const handleChange = (e) => {
     setFormData({
       ...formData,
       [e.target.name]: e.target.value
     });
+    if (e.target.name === 'payment_method') setShowPaymentForm(false);
   };
 
   // Manejar selección de dirección guardada
@@ -144,26 +98,6 @@ function Checkout() {
       }));
       setUseNewAddress(false);
     }
-  };
-
-  // Helper para detectar tipo de tarjeta
-  const getCardType = (cardNumber) => {
-    const number = cardNumber.replace(/\s/g, '');
-
-    if (number.startsWith('4')) return 'visa';
-    if (number.startsWith('5')) return 'mastercard';
-    if (number.startsWith('3')) return 'amex';
-    if (number.startsWith('6')) return 'discover';
-
-    return 'visa'; // Default
-  };
-
-  const calculateTotals = () => {
-    const subtotal = getCartTotal();
-    const delivery_fee = 2.50;
-    const tax = (subtotal - discountAmount) * 0.12; // Impuesto sobre subtotal con descuento
-    const total = subtotal - discountAmount + delivery_fee + tax;
-    return { subtotal, delivery_fee, tax, total, discount: discountAmount };
   };
 
   // Función para aplicar cupón
@@ -186,6 +120,7 @@ function Checkout() {
       if (response.valid) {
         setAppliedCoupon(response.coupon);
         setDiscountAmount(response.discountAmount);
+        setFreeShipping(!!response.freeShipping);
       }
 
     } catch (error) {
@@ -193,6 +128,7 @@ function Checkout() {
       setCouponError(error.response?.data?.error || 'Cupón no válido');
       setAppliedCoupon(null);
       setDiscountAmount(0);
+      setFreeShipping(false);
     } finally {
       setValidatingCoupon(false);
     }
@@ -203,285 +139,85 @@ function Checkout() {
     setCouponCode('');
     setAppliedCoupon(null);
     setDiscountAmount(0);
+    setFreeShipping(false);
     setCouponError('');
   };
 
-  const handleSubmit = async () => {
-
-    setError('');
-
-    // Validar campos requeridos
-    if (!formData.street || !formData.city) {
-      setError('Por favor completa la dirección de entrega (Calle y Ciudad son requeridos)');
-      alert('❌ Por favor completa la dirección de entrega');
-      return;
-    }
-
-    if (!formData.payment_method) {
-      setError('Por favor selecciona un método de pago');
-      alert('❌ Por favor selecciona un método de pago');
-      return;
-    }
-
-    // Si es tarjeta o transferencia, mostrar el formulario de pago
-    if (formData.payment_method === 'card' || formData.payment_method === 'transfer') {
-      // Preparar datos para después
-      const orderItems = cartItems.map(item => ({
+  const createOrder = async () => {
+    const { order } = await orderService.createOrder({
+      items: cartItems.map((item) => ({
         product_id: item.id,
         quantity: item.quantity,
-        extras: item.extras?.map(e => e.id) || []
-      }));
+        extras: item.extras?.map((e) => e.id) || []
+      })),
+      delivery_address: {
+        street: formData.street.trim(),
+        city: formData.city.trim(),
+        postal_code: formData.postal_code,
+        reference: formData.reference
+      },
+      payment_method: formData.payment_method,
+      special_instructions: formData.special_instructions,
+      couponId: appliedCoupon?.id
+    });
+    return order;
+  };
 
-      const pendingData = {
-        items: orderItems,
-        delivery_address: {
-          street: formData.street,
-          city: formData.city,
-          postal_code: formData.postal_code,
-          reference: formData.reference
-        },
-        payment_method: formData.payment_method,
-        special_instructions: formData.special_instructions
-      };
+  // Una vez creado, el pedido sigue en su propia página: así nunca se crea dos veces
+  const goToOrder = (order, notice) => {
+    clearCart();
+    navigate(`/orders/${order.id}`, { state: notice ? { notice } : null });
+  };
 
-      // Si hay cupón aplicado, agregarlo
-      if (appliedCoupon) {
-        pendingData.couponId = appliedCoupon.id;
-        pendingData.discountAmount = discountAmount;
-      }
+  const handleSubmit = async () => {
+    setError('');
 
-      setPendingOrderData(pendingData);
+    if (!formData.street.trim() || !formData.city.trim()) {
+      setError('Por favor completa la dirección de entrega (Calle y Ciudad son requeridos)');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
 
+    if (formData.payment_method === 'card') {
       setShowPaymentForm(true);
       return;
     }
 
-    // Para efectivo, procesar directamente
+    if (enviando.current) return;
+    enviando.current = true;
     setLoading(true);
-
     try {
-      const orderItems = cartItems.map(item => ({
-        product_id: item.id,
-        quantity: item.quantity,
-        extras: item.extras?.map(e => e.id) || []
-      }));
-
-      const orderData = {
-        items: orderItems,
-        delivery_address: {
-          street: formData.street,
-          city: formData.city,
-          postal_code: formData.postal_code,
-          reference: formData.reference
-        },
-        payment_method: formData.payment_method,
-        special_instructions: formData.special_instructions
-      };
-
-      // Si hay cupón aplicado, agregarlo
-      if (appliedCoupon) {
-        orderData.couponId = appliedCoupon.id;
-        orderData.discountAmount = discountAmount;
+      const order = await createOrder();
+      if (formData.payment_method === 'cash') {
+        // El pedido ya existe: si solo falla el registro del cobro, se paga igual al entregar
+        await paymentService.processPayment({ order_id: order.id, payment_method: 'cash' })
+          .catch((err) => console.error('No se registró el cobro en efectivo:', err?.message));
       }
-
-      const orderResponse = await orderService.createOrder(orderData);
-
-      const paymentData = {
-        order_id: orderResponse.order.id,
-        payment_method: formData.payment_method
-      };
-
-      await paymentService.processPayment(paymentData);
-
-      // Debug: Verificar datos del usuario
-
-      // Enviar email de confirmación (no bloqueante)
-      sendOrderConfirmation({
-        orderId: orderResponse.order.id,
-        customerName: user?.name || 'Cliente',
-        customerEmail: user?.email,
-        items: cartItems,
-        total: totals.total,
-        paymentMethod: formData.payment_method,
-        deliveryAddress: `${formData.street}, ${formData.city}${formData.postal_code ? ', ' + formData.postal_code : ''}`,
-        createdAt: new Date()
-      }).catch(err => console.error('Error al enviar email (no crítico):', err?.message));
-
-      clearCart();
-      navigate('/orders');
+      goToOrder(order);
     } catch (err) {
       console.error('Error al procesar pedido:', err?.message);
       setError(err.response?.data?.error || 'Error al procesar el pedido');
-    } finally {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      enviando.current = false;
       setLoading(false);
     }
   };
 
-  const handleCardPayment = async (paymentInfo) => {
-
-    setLoading(true);
-
+  const paidOrder = useRef(null);
+  const handleCardPayment = async (card) => {
+    const order = await createOrder(); // si falla, el formulario muestra el motivo y no hay pedido
     try {
-
-      // Validar que tengamos datos de orden
-      if (!pendingOrderData) {
-        throw new Error('No hay datos de orden pendiente');
-      }
-
-      if (!pendingOrderData.items || pendingOrderData.items.length === 0) {
-        throw new Error('No hay items en la orden');
-      }
-
-      // PASO 1: Crear la orden en la base de datos
-      const orderResponse = await orderService.createOrder(pendingOrderData);
-
-      // Verificar que la orden se creó correctamente
-      if (!orderResponse.order || !orderResponse.order.id) {
-        throw new Error('La orden no se creó correctamente');
-      }
-
-      // PASO 2: Procesar el pago
-      const paymentData = {
-        order_id: orderResponse.order.id,
-        payment_method: 'card',
-        transaction_id: paymentInfo.transactionId,
-        card_type: paymentInfo.cardType,
-        last_four: paymentInfo.lastFour
-      };
-
-      await paymentService.processPayment(paymentData);
-
-      // PASO 3: Enviar email de confirmación (no bloqueante)
-      // Debug: Verificar datos del usuario
-
-      sendOrderConfirmation({
-        orderId: orderResponse.order.id,
-        customerName: user?.name || 'Cliente',
-        customerEmail: user?.email,
-        items: cartItems,
-        total: totals.total,
-        paymentMethod: 'card',
-        deliveryAddress: `${pendingOrderData.delivery_address.street}, ${pendingOrderData.delivery_address.city}${pendingOrderData.delivery_address.postal_code ? ', ' + pendingOrderData.delivery_address.postal_code : ''}`,
-        createdAt: new Date()
-      }).catch(err => console.error('Error al enviar email (no crítico):', err?.message));
-
-      // PASO 3.5: Guardar tarjeta si el usuario lo solicitó y usó una nueva tarjeta
-
-      if (saveCardForFuture && useNewCard && paymentInfo.cardholderName) {
-        try {
-          const cardDataToSave = {
-            card_type: paymentInfo.cardType || getCardType(paymentInfo.cardNumber || ''),
-            last_four_digits: paymentInfo.lastFour,
-            cardholder_name: paymentInfo.cardholderName,
-            expiry_month: parseInt(paymentInfo.expiryMonth),
-            expiry_year: parseInt(paymentInfo.expiryYear),
-            is_default: savedCards.length === 0 // Primera tarjeta como predeterminada
-          };
-
-          await cardService.saveCard(cardDataToSave);
-
-        } catch (cardError) {
-          console.error('⚠️ [Checkout] Error guardando tarjeta (no crítico):', cardError?.message);
-          // No fallar el checkout si falla guardar la tarjeta
-        }
-      }
-
-      // PASO 4: SOLO AHORA limpiar el carrito (después de que todo fue exitoso)
-      clearCart();
-
-      // PASO 5: Redirigir a órdenes
-      navigate('/orders');
-
+      await paymentService.processPayment({ order_id: order.id, payment_method: 'card', ...card });
+      paidOrder.current = order;
     } catch (err) {
-      console.error('❌ Error al procesar pago con tarjeta:', err?.message);
-
-      const errorMessage = err.response?.data?.error || err.message || 'Error al procesar el pago';
-      setError(errorMessage);
-      alert(`❌ Error: ${errorMessage}`);
-
-      // NO limpiar el carrito si hubo error
-      setShowPaymentForm(false);
-    } finally {
-      setLoading(false);
+      console.error('Pago con tarjeta no aprobado:', err?.message);
+      const reason = err.response?.data?.error || 'No se pudo procesar el pago';
+      goToOrder(order, `${reason}. Tu pedido está guardado: puedes intentar el pago de nuevo aquí.`);
+      throw err;
     }
   };
 
-  // Función para crear la orden de transferencia (llamada automáticamente al mostrar el formulario)
-  const createTransferOrder = async () => {
-    // Prevenir doble ejecución
-    if (creatingOrder) {
-      return;
-    }
-
-    // Si ya hay confirmationUrl, no crear otra orden
-    if (confirmationUrl) {
-      return;
-    }
-
-    setCreatingOrder(true);
-    setLoading(true);
-
-    try {
-
-      // Validar que tengamos datos de orden
-      if (!pendingOrderData) {
-        throw new Error('No hay datos de orden pendiente');
-      }
-
-      if (!pendingOrderData.items || pendingOrderData.items.length === 0) {
-        throw new Error('No hay items en la orden');
-      }
-
-      const orderResponse = await orderService.createOrder(pendingOrderData);
-
-      // Verificar que la orden se creó correctamente
-      if (!orderResponse.order || !orderResponse.order.id) {
-        throw new Error('La orden no se creó correctamente');
-      }
-
-      // Guardar la URL de confirmación y el ID de la orden
-      setCurrentOrderId(orderResponse.order.id);
-
-      if (orderResponse.confirmationUrl) {
-        setConfirmationUrl(orderResponse.confirmationUrl);
-      }
-
-      // Enviar email de confirmación (no bloqueante)
-      // Debug: Verificar datos del usuario
-
-      sendOrderConfirmation({
-        orderId: orderResponse.order.id,
-        customerName: user?.name || 'Cliente',
-        customerEmail: user?.email,
-        items: cartItems,
-        total: totals.total,
-        paymentMethod: 'transfer',
-        deliveryAddress: `${pendingOrderData.delivery_address.street}, ${pendingOrderData.delivery_address.city}${pendingOrderData.delivery_address.postal_code ? ', ' + pendingOrderData.delivery_address.postal_code : ''}`,
-        createdAt: new Date()
-      }).catch(err => console.error('Error al enviar email (no crítico):', err?.message));
-
-    } catch (err) {
-      console.error('❌ Error al crear orden de transferencia:', err?.message);
-
-      const errorMessage = err.response?.data?.error || err.message || 'Error al crear la orden';
-      setError(errorMessage);
-      alert(`❌ Error: ${errorMessage}`);
-
-      setShowPaymentForm(false);
-    } finally {
-      setLoading(false);
-      setCreatingOrder(false);
-    }
-  };
-
-  // Efecto para crear la orden automáticamente cuando se muestra el formulario de transferencia
-  useEffect(() => {
-    if (showPaymentForm && formData.payment_method === 'transfer' && pendingOrderData && !confirmationUrl && !creatingOrder) {
-      createTransferOrder();
-    }
-  }, [showPaymentForm, formData.payment_method]);
-
-  const totals = calculateTotals();
+  const totals = calculateTotals(getCartTotal(), discountAmount, freeShipping);
 
   if (cartItems.length === 0) {
     return (
@@ -499,6 +235,14 @@ function Checkout() {
             🍕 Ir al Menú
           </button>
         </div>
+      </div>
+    );
+  }
+
+  if (!totals) {
+    return (
+      <div className="checkout-empty">
+        <p className="text-lg text-muted">{pricingError || 'Cargando...'}</p>
       </div>
     );
   }
@@ -728,155 +472,12 @@ function Checkout() {
                 </div>
 
                 {/* Mostrar formularios de pago según el método seleccionado */}
-                {showPaymentForm && formData.payment_method === 'card' && (
-                  <div className="payment-form-container">
-                    {/* Selector de tarjetas guardadas */}
-                    {savedCards.length > 0 && (
-                      <div className="saved-cards-section">
-                        <div className="payment-method-toggle">
-                          <button
-                            type="button"
-                            className={!useNewCard ? 'active' : ''}
-                            onClick={() => {
-                              setUseNewCard(false);
-                              const defaultCard = savedCards.find(c => c.is_default);
-                              if (defaultCard) setSelectedCardId(defaultCard.id);
-                              setCvv('');
-                            }}
-                          >
-                            📋 Usar Tarjeta Guardada
-                          </button>
-                          <button
-                            type="button"
-                            className={useNewCard ? 'active' : ''}
-                            onClick={() => {
-                              setUseNewCard(true);
-                              setSelectedCardId(null);
-                              setCvv('');
-                            }}
-                          >
-                            ➕ Nueva Tarjeta
-                          </button>
-                        </div>
-
-                        {!useNewCard && (
-                          <div className="saved-cards-list">
-                            {savedCards.map(card => (
-                              <div
-                                key={card.id}
-                                className={`saved-card-option ${selectedCardId === card.id ? 'selected' : ''}`}
-                                onClick={() => setSelectedCardId(card.id)}
-                              >
-                                <div className="card-radio">
-                                  <input
-                                    type="radio"
-                                    name="saved-card"
-                                    checked={selectedCardId === card.id}
-                                    onChange={() => setSelectedCardId(card.id)}
-                                  />
-                                </div>
-                                <div className="card-details">
-                                  <div className="card-header">
-                                    <span className="card-type">
-                                      💳 {card.card_type.toUpperCase()}
-                                    </span>
-                                    {card.is_default && (
-                                      <span className="default-badge-small">⭐ Predeterminada</span>
-                                    )}
-                                  </div>
-                                  <div className="card-number">•••• •••• •••• {card.last_four_digits}</div>
-                                  <div className="card-info-row">
-                                    <span>{card.cardholder_name}</span>
-                                    <span>Exp: {String(card.expiry_month).padStart(2, '0')}/{card.expiry_year}</span>
-                                  </div>
-                                </div>
-                              </div>
-                            ))}
-
-                            {/* CVV requerido incluso con tarjeta guardada */}
-                            <div className="cvv-required">
-                              <label>Código de Seguridad (CVV) *</label>
-                              <input
-                                type="text"
-                                value={cvv}
-                                onChange={(e) => setCvv(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                                placeholder="123"
-                                maxLength="4"
-                                required
-                              />
-                              <small>Por seguridad, ingresa el CVV de tu tarjeta</small>
-                            </div>
-
-                            {/* Botón de pago con tarjeta guardada */}
-                            <button
-                              type="button"
-                              className="pay-button"
-                              disabled={!selectedCardId || !cvv}
-                              onClick={async () => {
-                                if (!selectedCardId || !cvv) {
-                                  alert('Por favor selecciona una tarjeta e ingresa el CVV');
-                                  return;
-                                }
-
-                                // Simular pago con tarjeta guardada
-                                const selectedCard = savedCards.find(c => c.id === selectedCardId);
-                                const paymentInfo = {
-                                  method: 'card',
-                                  transactionId: `TXN${Date.now()}${Math.floor(Math.random() * 1000)}`,
-                                  cardType: selectedCard.card_type,
-                                  lastFour: selectedCard.last_four_digits,
-                                  cardholderName: selectedCard.cardholder_name,
-                                  expiryMonth: String(selectedCard.expiry_month).padStart(2, '0'),
-                                  expiryYear: String(selectedCard.expiry_year)
-                                };
-
-                                await handleCardPayment(paymentInfo);
-                              }}
-                            >
-                              Pagar ${totals.total.toFixed(2)}
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Formulario de nueva tarjeta */}
-                    {(useNewCard || savedCards.length === 0) && (
-                      <div className="new-card-form">
-                        <CreditCardForm
-                          amount={totals.total}
-                          onPaymentSuccess={handleCardPayment}
-                        />
-
-                        {/* Checkbox para guardar tarjeta */}
-                        <div className="save-card-checkbox">
-                          <input
-                            type="checkbox"
-                            id="saveCard"
-                            checked={saveCardForFuture}
-                            onChange={(e) => setSaveCardForFuture(e.target.checked)}
-                          />
-                          <label htmlFor="saveCard">
-                            💾 Guardar esta tarjeta para futuros pedidos
-                          </label>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {showPaymentForm && formData.payment_method === 'transfer' && (
-                  <div className="payment-form-container">
-                    <TransferForm
-                      amount={totals.total}
-                      orderId={currentOrderId}
-                      confirmationUrl={confirmationUrl}
-                      onClose={() => {
-                        clearCart();
-                        navigate('/orders');
-                      }}
-                    />
-                  </div>
+                {showPaymentForm && (
+                  <CardPayment
+                    amount={totals.total}
+                    onPay={handleCardPayment}
+                    onDone={() => goToOrder(paidOrder.current)}
+                  />
                 )}
               </div>
 
@@ -947,12 +548,12 @@ function Checkout() {
                         <span className="item-quantity">{item.quantity}x</span>
                         <span className="item-name">{item.name}</span>
                         <span className="item-price">
-                          ${(parseFloat(item.price) * item.quantity).toFixed(2)}
+                          ${((parseFloat(item.price) + (item.extras?.reduce((sum, e) => sum + parseFloat(e.price), 0) || 0)) * item.quantity).toFixed(2)}
                         </span>
                       </div>
                       {item.extras && item.extras.length > 0 && (
                         <div className="item-extras">
-                          {item.extras.map((extra, i) => (
+                          {item.extras.map((extra) => (
                             <span key={extra.id} className="extra-tag">
                               + {extra.name}
                             </span>
@@ -978,7 +579,7 @@ function Checkout() {
                         onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
                         disabled={validatingCoupon}
                         className="coupon-input"
-                        onKeyPress={(e) => e.key === 'Enter' && handleApplyCoupon()}
+                        onKeyDown={(e) => e.key === 'Enter' && handleApplyCoupon()}
                       />
                       <button
                         onClick={handleApplyCoupon}
@@ -992,7 +593,7 @@ function Checkout() {
                     <div className="applied-coupon">
                       <div className="coupon-info">
                         <span className="coupon-badge">✅ {appliedCoupon.code}</span>
-                        <span className="coupon-savings">-${discountAmount.toFixed(2)}</span>
+                        <span className="coupon-savings">{freeShipping ? 'Envío gratis' : `-$${discountAmount.toFixed(2)}`}</span>
                       </div>
                       <button onClick={handleRemoveCoupon} className="remove-coupon-btn">
                         ✕ Quitar
@@ -1016,7 +617,7 @@ function Checkout() {
                     <span className="font-semibold">${totals.subtotal.toFixed(2)}</span>
                   </div>
 
-                  {appliedCoupon && (
+                  {appliedCoupon && !freeShipping && (
                     <div className="summary-row discount-row">
                       <span>Descuento ({appliedCoupon.code}):</span>
                       <span className="discount-amount">-${discountAmount.toFixed(2)}</span>
@@ -1029,7 +630,7 @@ function Checkout() {
                   </div>
 
                   <div className="summary-row">
-                    <span>IVA (12%):</span>
+                    <span>{totals.taxLabel}:</span>
                     <span className="font-semibold">${totals.tax.toFixed(2)}</span>
                   </div>
                 </div>

@@ -20,5 +20,11 @@ export const adminService = {
       notes
     });
     return response.data;
+  },
+
+  // Confirmar el pago de una transferencia, después de ver el comprobante
+  confirmTransferPayment: async (orderId) => {
+    const response = await api.post(`/admin/orders/${orderId}/confirm-payment`);
+    return response.data;
   }
 };

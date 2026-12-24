@@ -1,6 +1,12 @@
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useState, useEffect, useCallback } from 'react';
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { orderService } from '../services/orderService';
+import { paymentService } from '../services/paymentService';
+import { adminService } from '../services/adminService';
+import { useAuth } from '../context/AuthContext';
+import CardPayment from '../components/checkout/CardPayment';
+import TransferForm from '../components/checkout/TransferForm';
+import { paymentMethod, paymentStatusText } from '../utils/orderPayment';
 import './OrderDetail.css';
 
 function OrderDetail() {
@@ -9,27 +15,58 @@ function OrderDetail() {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [working, setWorking] = useState(false);
+  const [receiptUrl, setReceiptUrl] = useState('');
+  const [receiptSeen, setReceiptSeen] = useState(false);
+  const { user } = useAuth();
+  const { state } = useLocation();
+  const [notice, setNotice] = useState(state?.notice || '');
 
-  // Obtener info del usuario actual
-  const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
-  const isAdmin = currentUser.role === 'admin';
+  const isAdmin = user?.role === 'admin';
+
+  const loadOrder = useCallback(async () => {
+    try {
+      const data = await orderService.getOrderById(id);
+      setOrder(data.order);
+      setError('');
+    } catch (err) {
+      console.error('Error al cargar orden:', err?.message);
+      setError(err.response?.data?.error || 'Error al cargar el pedido');
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
 
   useEffect(() => {
-    const loadOrder = async () => {
-      try {
-        setLoading(true);
-        const data = await orderService.getOrderById(id);
-        setOrder(data.order);
-      } catch (err) {
-        console.error('Error al cargar orden:', err);
-        setError(err.response?.data?.error || 'Error al cargar el pedido');
-      } finally {
-        setLoading(false);
-      }
-    };
-
+    setOrder(null);
+    setLoading(true);
+    setReceiptUrl('');
+    setReceiptSeen(false);
     loadOrder();
-  }, [id]);
+    const interval = setInterval(loadOrder, 15000); // sigue el estado sin recargar la página
+    return () => clearInterval(interval);
+  }, [loadOrder]);
+
+  useEffect(() => () => {
+    if (receiptUrl) URL.revokeObjectURL(receiptUrl);
+  }, [receiptUrl]);
+
+  // Ejecuta una acción sobre el pedido y vuelve a leerlo; si falla, el pedido sigue a la vista
+  const runAction = async (action, fallback) => {
+    setActionError('');
+    setNotice('');
+    setWorking(true);
+    try {
+      await action();
+    } catch (err) {
+      console.error(fallback, err?.message);
+      setActionError(err.response?.data?.error || fallback);
+    } finally {
+      await loadOrder();
+      setWorking(false);
+    }
+  };
 
   const getStatusConfig = (status) => {
     const config = {
@@ -68,35 +105,43 @@ function OrderDetail() {
     });
   };
 
-  const handleCancelOrder = async () => {
-    if (!window.confirm('¿Estás seguro de cancelar este pedido?')) {
-      return;
-    }
-
-    try {
-      await orderService.cancelOrder(id);
-      // Recargar orden para ver el estado actualizado
-      const data = await orderService.getOrderById(id);
-      setOrder(data.order);
-    } catch (err) {
-      console.error('Error al cancelar pedido:', err);
-      setError(err.response?.data?.error || 'No se pudo cancelar el pedido');
+  const handleCancelOrder = () => {
+    if (window.confirm('¿Estás seguro de cancelar este pedido?')) {
+      runAction(() => orderService.cancelOrder(id), 'No se pudo cancelar el pedido');
     }
   };
 
-  const handleConfirmDelivery = async () => {
-    if (!window.confirm('¿Confirmas que recibiste tu pedido?')) {
-      return;
+  const handleConfirmDelivery = () => {
+    if (window.confirm('¿Confirmas que recibiste tu pedido?')) {
+      runAction(() => orderService.confirmDelivery(id), 'No se pudo confirmar la entrega');
     }
+  };
 
+  const handleConfirmPayment = () => {
+    if (window.confirm(`¿Confirmas que recibiste $${parseFloat(order.total).toFixed(2)} por este pedido?`)) {
+      runAction(() => adminService.confirmTransferPayment(id), 'No se pudo confirmar el pago');
+    }
+  };
+
+  // Las imágenes se ven aquí; el PDF se descarga, porque puede llevar contenido activo
+  const handleViewReceipt = async () => {
+    setActionError('');
     try {
-      await orderService.confirmDelivery(id);
-      // Recargar orden para ver el estado actualizado
-      const data = await orderService.getOrderById(id);
-      setOrder(data.order);
+      const blob = await orderService.getReceipt(id);
+      const url = URL.createObjectURL(blob);
+      if (blob.type === 'application/pdf') {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `comprobante-${id.slice(0, 8)}.pdf`;
+        link.click();
+        URL.revokeObjectURL(url);
+      } else {
+        setReceiptUrl(url);
+      }
+      setReceiptSeen(true);
     } catch (err) {
-      console.error('Error al confirmar entrega:', err);
-      setError(err.response?.data?.error || 'No se pudo confirmar la entrega');
+      console.error('Error al abrir el comprobante:', err?.message);
+      setActionError('No se pudo abrir el comprobante');
     }
   };
 
@@ -109,7 +154,7 @@ function OrderDetail() {
     );
   }
 
-  if (error || !order) {
+  if (!order) {
     return (
       <div className="order-detail-error">
         <div className="error-content">
@@ -129,6 +174,9 @@ function OrderDetail() {
   }
 
   const statusConfig = getStatusConfig(order.status);
+  const isOwner = order.user_id === user?.id;
+  const awaitingPayment = order.status === 'pending' && !['completed', 'refunded'].includes(order.payment_status);
+  const discount = parseFloat(order.discount_amount || 0);
 
   return (
     <div className="order-detail-page">
@@ -136,12 +184,19 @@ function OrderDetail() {
         {/* Back Button */}
         <div className="back-navigation animate-fade-in">
           <button
-            onClick={() => navigate('/orders')}
+            onClick={() => navigate(isAdmin && !isOwner ? '/admin/orders' : '/orders')}
             className="btn btn-ghost hover-grow"
           >
-            ← Volver a Mis Pedidos
+            {isAdmin && !isOwner ? '← Volver a Gestión de Pedidos' : '← Volver a Mis Pedidos'}
           </button>
         </div>
+
+        {(actionError || notice || error) && (
+          <div className="alert alert-error animate-shake" role="alert">
+            <span>⚠️</span>
+            <p>{actionError || notice || error}</p>
+          </div>
+        )}
 
         {/* Order Header */}
         <div className="order-detail-header animate-fade-in-up">
@@ -240,12 +295,18 @@ function OrderDetail() {
                   <span className="summary-label">Subtotal:</span>
                   <span className="summary-value">${parseFloat(order.subtotal).toFixed(2)}</span>
                 </div>
+                {discount > 0 && (
+                  <div className="summary-row">
+                    <span className="summary-label">Descuento:</span>
+                    <span className="summary-value">-${discount.toFixed(2)}</span>
+                  </div>
+                )}
                 <div className="summary-row">
                   <span className="summary-label">Envío:</span>
                   <span className="summary-value">${parseFloat(order.delivery_fee).toFixed(2)}</span>
                 </div>
                 <div className="summary-row">
-                  <span className="summary-label">Impuestos:</span>
+                  <span className="summary-label">IVA:</span>
                   <span className="summary-value">${parseFloat(order.tax).toFixed(2)}</span>
                 </div>
                 <div className="summary-row summary-total">
@@ -256,6 +317,31 @@ function OrderDetail() {
                 </div>
               </div>
             </div>
+
+            {/* Pagar el pedido: el reintento usa este mismo pedido */}
+            {isOwner && awaitingPayment && order.payment_method === 'card' && (
+              <div className="section-card card card-elevated" style={{ marginTop: '1.5rem' }}>
+                <h2 className="section-title">💳 Completa el pago</h2>
+                <CardPayment
+                  amount={parseFloat(order.total)}
+                  onPay={(card) => paymentService.processPayment({ order_id: order.id, payment_method: 'card', ...card })}
+                  onDone={() => {
+                    setNotice('');
+                    loadOrder();
+                  }}
+                />
+              </div>
+            )}
+            {isOwner && awaitingPayment && order.payment_method === 'transfer' && (
+              <div style={{ marginTop: '1.5rem' }}>
+                <TransferForm
+                  amount={parseFloat(order.total)}
+                  orderId={order.id}
+                  hasReceipt={order.has_receipt}
+                  onUploaded={loadOrder}
+                />
+              </div>
+            )}
           </div>
 
           {/* Right Column - Order Info */}
@@ -299,14 +385,42 @@ function OrderDetail() {
               <div className="info-content">
                 <div className="payment-method">
                   <span className="payment-icon">
-                    {order.payment_method === 'cash' ? '💵' :
-                     order.payment_method === 'card' ? '💳' : '🌐'}
+                    {paymentMethod(order).icon}
                   </span>
                   <span className="payment-text">
-                    {order.payment_method === 'cash' ? 'Efectivo' :
-                     order.payment_method === 'card' ? 'Tarjeta' : 'Pago Online'}
+                    {paymentMethod(order).text}
                   </span>
                 </div>
+                {paymentStatusText(order) && (
+                  <p className="info-line">
+                    <strong>Estado del pago:</strong> {paymentStatusText(order)}
+                  </p>
+                )}
+                {order.has_receipt && (
+                  <button onClick={handleViewReceipt} className="btn btn-outline btn-sm">
+                    📎 Ver comprobante
+                  </button>
+                )}
+                {receiptUrl && (
+                  <img src={receiptUrl} alt="Comprobante de pago" style={{ maxWidth: '100%', marginTop: '1rem', borderRadius: '8px' }} />
+                )}
+                {isAdmin && awaitingPayment && order.payment_method === 'transfer' && (
+                  order.has_receipt ? (
+                    <>
+                      <button
+                        onClick={handleConfirmPayment}
+                        disabled={working || !receiptSeen}
+                        className="btn btn-success btn-block"
+                        style={{ marginTop: '1rem' }}
+                      >
+                        ✅ Confirmar pago recibido
+                      </button>
+                      {!receiptSeen && <p className="text-sm text-muted mt-2">Abre el comprobante antes de confirmar</p>}
+                    </>
+                  ) : (
+                    <p className="text-sm text-muted mt-2">El cliente todavía no ha subido el comprobante</p>
+                  )
+                )}
               </div>
             </div>
 
@@ -408,10 +522,11 @@ function OrderDetail() {
             </div>
 
             {/* Action Buttons */}
-            {(order.status === 'pending' || order.status === 'confirmed') && (
+            {isOwner && (order.status === 'pending' || order.status === 'confirmed') && (
               <div className="cancel-order-section animate-fade-in-up animate-delay-6">
                 <button
                   onClick={handleCancelOrder}
+                  disabled={working}
                   className="btn btn-danger btn-block hover-shrink"
                 >
                   ❌ Cancelar Pedido
@@ -420,10 +535,11 @@ function OrderDetail() {
             )}
 
             {/* Confirm Delivery Button */}
-            {order.status === 'delivering' && (
+            {isOwner && order.status === 'delivering' && (
               <div className="confirm-delivery-section animate-fade-in-up animate-delay-6">
                 <button
                   onClick={handleConfirmDelivery}
+                  disabled={working}
                   className="btn btn-success btn-block hover-lift"
                 >
                   ✅ Confirmar Entrega

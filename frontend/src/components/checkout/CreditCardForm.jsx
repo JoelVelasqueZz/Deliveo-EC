@@ -53,7 +53,7 @@ const CreditCardPreview = ({ number, name, expiry, cvc, focused, cardType }) => 
   );
 };
 
-const CreditCardForm = ({ onPaymentSuccess, amount }) => {
+const CreditCardForm = ({ onPay, amount }) => {
   const [cardData, setCardData] = useState({
     number: '',
     name: '',
@@ -86,7 +86,7 @@ const CreditCardForm = ({ onPaymentSuccess, amount }) => {
       formattedValue = value.replace(/\D/g, '').slice(0, maxLength);
     } else if (name === 'name') {
       // Solo letras y espacios
-      formattedValue = value.replace(/[^a-zA-Z\s]/g, '').toUpperCase();
+      formattedValue = value.replace(/[^\p{L}\s'.-]/gu, '').toUpperCase();
     }
 
     setCardData({ ...cardData, [name]: formattedValue });
@@ -128,58 +128,26 @@ const CreditCardForm = ({ onPaymentSuccess, amount }) => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const simulatePayment = () => {
-    return new Promise((resolve, reject) => {
-      setTimeout(() => {
-        // 90% de éxito, 10% de rechazo
-        const success = Math.random() < 0.9;
-
-        if (success) {
-          resolve({
-            success: true,
-            transactionId: `TXN${Date.now()}${Math.floor(Math.random() * 1000)}`,
-            message: 'Pago aprobado'
-          });
-        } else {
-          reject({
-            success: false,
-            message: 'Pago rechazado - Fondos insuficientes'
-          });
-        }
-      }, 2000); // Simular 2 segundos de procesamiento
-    });
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!validateForm()) {
+    if (processing || !validateForm()) {
       return;
     }
 
     setProcessing(true);
-
+    const [month, year] = cardData.expiry.split('/');
     try {
-      const result = await simulatePayment();
-
-      const [month, year] = cardData.expiry.split('/');
-      const paymentInfo = {
-        method: 'card',
-        transactionId: result.transactionId,
+      // El número completo y el CVV no salen del navegador
+      await onPay({
         cardType: getCardType(cardData.number),
         lastFour: cardData.number.slice(-4),
-        cardholderName: cardData.name,
+        cardholderName: cardData.name.trim(),
         expiryMonth: month,
-        expiryYear: '20' + year, // Convertir YY a YYYY
-        cardNumber: cardData.number.replace(/\s/g, '') // Para getCardType si es necesario
-      };
-
-      onPaymentSuccess(paymentInfo);
-
+        expiryYear: '20' + year
+      });
     } catch (error) {
-      console.error('❌ Error en CreditCardForm:', error?.message);
-      setErrors({ submit: error.message });
-    } finally {
+      setErrors({ submit: error.response?.data?.error || error.message || 'Error al procesar el pago' });
       setProcessing(false);
     }
   };
@@ -299,6 +267,7 @@ const CreditCardForm = ({ onPaymentSuccess, amount }) => {
             <li>Visa: 4111 1111 1111 1111</li>
             <li>Mastercard: 5500 0000 0000 0004</li>
             <li>Amex: 3400 0000 0000 009</li>
+            <li>Siempre rechazada: 4000 0000 0000 0002</li>
           </ul>
         </div>
       </form>

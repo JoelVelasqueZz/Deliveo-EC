@@ -32,15 +32,21 @@ export const orderService = {
     return response.data;
   },
 
-  // Actualizar estado (admin)
-  updateOrderStatus: async (id, status) => {
-    const response = await api.patch(`/orders/${id}/status`, { status });
+  // IVA y costo de envío
+  getPricing: async () => {
+    const response = await api.get('/orders/pricing');
     return response.data;
   },
 
-  // Confirmar pago por QR
-  confirmPayment: async (orderId, token) => {
-    const response = await api.post('/orders/confirm-payment', { orderId, token });
+  // Subir el comprobante de una transferencia
+  uploadReceipt: async (id, file) => {
+    const response = await api.put(`/orders/${id}/receipt`, file, { headers: { 'Content-Type': file.type } });
+    return response.data;
+  },
+
+  // Descargar el comprobante (Blob)
+  getReceipt: async (id) => {
+    const response = await api.get(`/orders/${id}/receipt`, { responseType: 'blob' });
     return response.data;
   }
 };

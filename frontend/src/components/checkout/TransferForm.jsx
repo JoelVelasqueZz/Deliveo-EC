@@ -1,174 +1,118 @@
-import React, { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { orderService } from '../../services/orderService';
 import './TransferForm.css';
 
-const TransferForm = ({ onClose, amount, orderId, confirmationUrl }) => {
-  const [qrData, setQrData] = useState('');
-  const [bankInfo, setBankInfo] = useState(null);
-  const [showUpload, setShowUpload] = useState(false);
-  const [uploadedFile, setUploadedFile] = useState(null);
-  const [countdown, setCountdown] = useState(600); // 10 minutos
+const TIPOS = ['image/jpeg', 'image/png', 'application/pdf'];
+const MAXIMO = 5 * 1024 * 1024;
+
+const BANCO = {
+  bank: 'Banco Simulado S.A.',
+  accountNumber: '1234-5678-9012-3456',
+  accountHolder: 'FOOD DELIVERY CORP'
+};
+
+const TransferForm = ({ amount, orderId, hasReceipt, onUploaded }) => {
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
   const [copied, setCopied] = useState('');
 
-  useEffect(() => {
-    // Generar información bancaria simulada
-    const bankData = {
-      bank: 'Banco Simulado S.A.',
-      accountNumber: '1234-5678-9012-3456',
-      accountHolder: 'FOOD DELIVERY CORP',
-      reference: `ORD-${orderId || Date.now()}`,
-      amount: amount.toFixed(2),
-      currency: 'USD'
-    };
+  const reference = `ORD-${orderId.slice(0, 8).toUpperCase()}`;
+  const total = amount.toFixed(2);
 
-    setBankInfo(bankData);
-
-    // Si hay URL de confirmación, usar esa en el QR
-    // Si no, usar los datos bancarios (comportamiento anterior)
-    if (confirmationUrl) {
-      setQrData(confirmationUrl);
-    } else {
-      const qrContent = JSON.stringify({
-        bank: bankData.bank,
-        account: bankData.accountNumber,
-        amount: bankData.amount,
-        ref: bankData.reference
-      });
-      setQrData(qrContent);
-    }
-
-    // Countdown timer
-    const timer = setInterval(() => {
-      setCountdown(prev => {
-        if (prev <= 0) {
-          clearInterval(timer);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [amount, orderId, confirmationUrl]);
-
-  const formatTime = (seconds) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
-
-  const handleCopy = (text, field) => {
-    navigator.clipboard.writeText(text).then(() => {
+  const handleCopy = async (text, field) => {
+    try {
+      await navigator.clipboard.writeText(text);
       setCopied(field);
       setTimeout(() => setCopied(''), 2000);
-    });
+    } catch (err) {
+      console.error('No se pudo copiar:', err?.message);
+    }
   };
 
-  const handleConfirmPayment = () => {
-    if (countdown === 0) {
-      alert('El tiempo para realizar la transferencia ha expirado');
+  const handleFileUpload = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = ''; // permite volver a elegir el mismo archivo
+    if (!file) return;
+
+    setError('');
+    if (!TIPOS.includes(file.type)) {
+      setError('El comprobante debe ser JPG, PNG o PDF');
+      return;
+    }
+    if (file.size > MAXIMO) {
+      setError('El archivo no debe superar los 5 MB');
       return;
     }
 
-    console.log('📱 Usuario confirmó transferencia');
-    alert('✅ Orden creada. Escanea el código QR para confirmar tu pago automáticamente, o espera la verificación manual.');
-
-    // Llamar a onClose que limpiará el carrito y redirigirá
-    if (onClose) {
-      onClose();
+    try {
+      setUploading(true);
+      await orderService.uploadReceipt(orderId, file);
+      await onUploaded();
+    } catch (err) {
+      console.error('Error al subir el comprobante:', err?.message);
+      setError(err.response?.data?.error || 'No se pudo subir el comprobante. Inténtalo de nuevo');
+    } finally {
+      setUploading(false);
     }
   };
-
-  const handleFileUpload = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      // Validar tipo de archivo
-      const validTypes = ['image/jpeg', 'image/png', 'image/jpg', 'application/pdf'];
-      if (!validTypes.includes(file.type)) {
-        alert('Por favor sube una imagen (JPG, PNG) o PDF');
-        return;
-      }
-
-      // Validar tamaño (máx 5MB)
-      if (file.size > 5 * 1024 * 1024) {
-        alert('El archivo no debe superar los 5MB');
-        return;
-      }
-
-      setUploadedFile(file);
-      setShowUpload(true);
-      console.log('Comprobante subido:', file.name);
-    }
-  };
-
-  if (!bankInfo) return <div>Cargando...</div>;
 
   return (
     <div className="transfer-form">
       <div className="transfer-header">
         <h3>📱 Transferencia Bancaria</h3>
-        <div className={`countdown ${countdown < 60 ? 'warning' : ''}`}>
-          ⏱️ Tiempo restante: <strong>{formatTime(countdown)}</strong>
-        </div>
       </div>
 
       <div className="transfer-content">
         <div className="qr-section">
           <div className="qr-container">
             <QRCodeSVG
-              value={qrData}
-              size={220}
-              level="H"
-              includeMargin={true}
-              bgColor="#ffffff"
-              fgColor="#000000"
+              value={`Banco: ${BANCO.bank}\nCuenta: ${BANCO.accountNumber}\nTitular: ${BANCO.accountHolder}\nMonto: $${total}\nReferencia: ${reference}`}
+              size={180}
+              level="M"
+              marginSize={2}
             />
           </div>
-          <p className="qr-instruction">
-            {confirmationUrl
-              ? '📱 Escanea para confirmar tu pago automáticamente'
-              : 'Escanea el código QR con tu app bancaria'
-            }
-          </p>
+          <p className="qr-instruction">Datos bancarios para tu transferencia</p>
         </div>
 
         <div className="bank-info-section">
-          <h4>📋 Información para Transferencia Manual</h4>
+          <h4>📋 Información para la Transferencia</h4>
 
           <div className="info-row">
             <span className="label">Banco:</span>
-            <span className="value">{bankInfo.bank}</span>
+            <span className="value">{BANCO.bank}</span>
           </div>
 
           <div className="info-row">
             <span className="label">Número de Cuenta:</span>
             <span
               className={`value copyable ${copied === 'account' ? 'copied' : ''}`}
-              onClick={() => handleCopy(bankInfo.accountNumber, 'account')}
+              onClick={() => handleCopy(BANCO.accountNumber, 'account')}
               title="Clic para copiar"
             >
-              {bankInfo.accountNumber} {copied === 'account' ? '✓' : '📋'}
+              {BANCO.accountNumber} {copied === 'account' ? '✓' : '📋'}
             </span>
           </div>
 
           <div className="info-row">
             <span className="label">Titular:</span>
-            <span className="value">{bankInfo.accountHolder}</span>
+            <span className="value">{BANCO.accountHolder}</span>
           </div>
 
           <div className="info-row highlight">
             <span className="label">Monto:</span>
-            <span className="value amount">${bankInfo.amount} {bankInfo.currency}</span>
+            <span className="value amount">${total} USD</span>
           </div>
 
           <div className="info-row highlight">
             <span className="label">Referencia:</span>
             <span
               className={`value copyable ${copied === 'reference' ? 'copied' : ''}`}
-              onClick={() => handleCopy(bankInfo.reference, 'reference')}
+              onClick={() => handleCopy(reference, 'reference')}
               title="Clic para copiar"
             >
-              {bankInfo.reference} {copied === 'reference' ? '✓' : '📋'}
+              {reference} {copied === 'reference' ? '✓' : '📋'}
             </span>
           </div>
 
@@ -179,54 +123,36 @@ const TransferForm = ({ onClose, amount, orderId, confirmationUrl }) => {
       </div>
 
       <div className="upload-section">
-        <h4>📎 Comprobante de Pago (Opcional)</h4>
+        <h4>📎 Comprobante de Pago</h4>
         <p className="upload-description">
-          Sube una captura o foto del comprobante para agilizar la verificación
+          Sube una captura o el PDF del comprobante (JPG, PNG o PDF, máximo 5 MB). Sin él no podemos confirmar tu pago.
         </p>
         <label className="file-upload-label">
           <input
             type="file"
-            accept="image/*,.pdf"
+            accept="image/jpeg,image/png,application/pdf"
             onChange={handleFileUpload}
+            disabled={uploading}
+            aria-label="Comprobante de pago"
             style={{ display: 'none' }}
           />
           <span className="upload-button">
-            📤 {uploadedFile ? 'Cambiar Comprobante' : 'Subir Comprobante'}
+            📤 {uploading ? 'Subiendo...' : hasReceipt ? 'Cambiar Comprobante' : 'Subir Comprobante'}
           </span>
         </label>
-        {showUpload && uploadedFile && (
-          <div className="upload-success">
-            ✅ <strong>{uploadedFile.name}</strong> cargado correctamente
-            <button
-              className="remove-file"
-              onClick={() => {
-                setUploadedFile(null);
-                setShowUpload(false);
-              }}
-            >
-              ✕
-            </button>
-          </div>
+        {error && <div className="important-notice" role="alert">❌ {error}</div>}
+        {hasReceipt && !error && (
+          <div className="upload-success">✅ Comprobante recibido. Estamos revisando tu pago</div>
         )}
       </div>
-
-      <button
-        onClick={handleConfirmPayment}
-        className="confirm-button"
-        disabled={countdown === 0}
-      >
-        ✅ Ya Realicé la Transferencia
-      </button>
 
       <div className="transfer-notice">
         <div className="notice-icon">ℹ️</div>
         <div className="notice-content">
           <p>
-            <strong>Tu pedido será procesado una vez que verifiquemos el pago.</strong>
+            <strong>Prepararemos tu pedido cuando el restaurante confirme la transferencia.</strong>
           </p>
-          <p>
-            Normalmente tarda entre 5-10 minutos. Recibirás una notificación por email cuando sea confirmado.
-          </p>
+          <p>Te avisaremos en la app y por correo.</p>
         </div>
       </div>
     </div>

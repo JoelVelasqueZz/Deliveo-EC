@@ -20,7 +20,7 @@ function WelcomeCouponModal({ isOpen, onClose }) {
       const data = await couponService.getAvailableCoupons();
       // Buscar cupón de primera compra
       const firstPurchase = data.coupons?.find(
-        (c) => c.trigger_type === 'first_purchase'
+        (c) => c.trigger_type === 'first_purchase' && !c.is_exhausted
       );
       setFirstPurchaseCoupon(firstPurchase);
     } catch (err) {
@@ -39,7 +39,7 @@ function WelcomeCouponModal({ isOpen, onClose }) {
   const handleClose = () => {
     // Marcar que el usuario ya vio el modal
     if (user) {
-      localStorage.setItem(`welcome_coupon_seen_${user.userId}`, 'true');
+      localStorage.setItem(`welcome_coupon_seen_${user.id}`, 'true');
     }
     onClose();
   };

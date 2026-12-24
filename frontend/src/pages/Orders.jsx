@@ -1,64 +1,43 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { orderService } from '../services/orderService';
-import { useAuth } from '../context/AuthContext';
+import { paymentMethod, paymentStatusText } from '../utils/orderPayment';
 import './Orders.css';
 
 function Orders() {
-  const { user } = useAuth();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('all');
 
-  // Usar ref para mantener el estado anterior sin causar re-renders
-  const previousOrdersRef = useRef({});
-
   useEffect(() => {
+    let vigente = true; // ignora la respuesta de un filtro que ya se cambió
+
     const loadOrders = async () => {
       try {
-        setLoading(true);
-        setError(''); // Limpiar error previo
-        const statusFilter = filter === 'all' ? null : filter;
-
-        const data = await orderService.getUserOrders(statusFilter);
-
-        const newOrders = data.orders || [];
-
-        // Detectar cambios de estado y enviar emails
-        detectStatusChanges(newOrders);
-
-        setOrders(newOrders);
+        const data = await orderService.getUserOrders(filter === 'all' ? null : filter);
+        if (!vigente) return;
+        setOrders(data.orders || []);
+        setError('');
       } catch (err) {
         console.error('❌ [Orders.jsx] Error al cargar órdenes:', err?.message);
-        setError('Error al cargar tus pedidos');
-        setOrders([]);
+        if (vigente) setError('Error al cargar tus pedidos');
       } finally {
-        setLoading(false);
+        if (vigente) setLoading(false);
       }
     };
 
+    setLoading(true);
     loadOrders();
 
-    // Polling cada 30 segundos para detectar cambios automáticos de estado
+    // Cada 30 segundos se actualiza el estado sin quitar la lista de la pantalla
     const pollInterval = setInterval(loadOrders, 30000);
 
-    return () => clearInterval(pollInterval);
+    return () => {
+      vigente = false;
+      clearInterval(pollInterval);
+    };
   }, [filter]);
-
-  /**
-   * Detecta cambios de estado entre órdenes anteriores y nuevas
-   */
-  const detectStatusChanges = (newOrders) => {
-    if (!user) return;
-
-    newOrders.forEach(newOrder => {
-      // Actualizar referencia con el estado actual
-      previousOrdersRef.current[newOrder.id] = {
-        status: newOrder.status
-      };
-    });
-  };
 
   const getStatusBadgeClass = (status) => {
     const statusMap = {
@@ -199,7 +178,7 @@ function Orders() {
               <h2 className="heading-2">No tienes pedidos</h2>
               <p className="text-lg text-muted mb-6">
                 {filter !== 'all'
-                  ? `No hay pedidos con estado "${filter}"`
+                  ? `No hay pedidos con estado "${getStatusConfig(filter).text}"`
                   : 'Haz tu primer pedido ahora'}
               </p>
               <Link to="/menu">
@@ -247,14 +226,12 @@ function Orders() {
                     </div>
                     <div className="order-detail-row">
                       <span className="detail-icon">
-                        {order.payment_method === 'cash' ? '💵' :
-                         order.payment_method === 'card' ? '💳' : '🌐'}
+                        {paymentMethod(order).icon}
                       </span>
                       <div className="detail-content">
                         <span className="detail-label">Método de pago:</span>
                         <span className="detail-value">
-                          {order.payment_method === 'cash' ? 'Efectivo' :
-                           order.payment_method === 'card' ? 'Tarjeta' : 'Online'}
+                          {[paymentMethod(order).text, paymentStatusText(order)].filter(Boolean).join(' · ')}
                         </span>
                       </div>
                     </div>

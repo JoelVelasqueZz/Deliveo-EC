@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { useCart } from '../context/CartContext';
+import { useCart, MAX_POR_PRODUCTO } from '../context/CartContext';
+import { usePricing } from '../hooks/usePricing';
 import { useAuth } from '../context/AuthContext';
 import './Cart.css';
 
@@ -16,10 +17,9 @@ function Cart() {
     navigate('/checkout');
   };
 
-  const subtotal = getCartTotal();
-  const deliveryFee = 2.50;
-  const tax = subtotal * 0.12;
-  const total = subtotal + deliveryFee + tax;
+  const { calculateTotals, error } = usePricing();
+  const totals = calculateTotals(getCartTotal());
+  const dolares = (valor) => (totals ? `$${totals[valor].toFixed(2)}` : '...');
 
   if (cartItems.length === 0) {
     return (
@@ -60,7 +60,7 @@ function Cart() {
               >
                 <div className="cart-item-image">
                   <img
-                    src={item.image_url || item.image || 'https://via.placeholder.com/100'}
+                    src={item.image_url || '/logo.svg'}
                     alt={item.name}
                   />
                 </div>
@@ -97,6 +97,7 @@ function Cart() {
                   <span className="quantity-value">{item.quantity}</span>
                   <button
                     onClick={() => updateQuantity(item.cartItemId, item.quantity + 1)}
+                    disabled={item.quantity >= MAX_POR_PRODUCTO}
                     className="quantity-btn hover-shrink"
                     aria-label="Incrementar cantidad"
                   >
@@ -133,25 +134,27 @@ function Cart() {
 
               <div className="summary-row">
                 <span>Subtotal:</span>
-                <span className="font-semibold">${subtotal.toFixed(2)}</span>
+                <span className="font-semibold">${getCartTotal().toFixed(2)}</span>
               </div>
 
               <div className="summary-row">
                 <span>Envío:</span>
-                <span className="font-semibold">${deliveryFee.toFixed(2)}</span>
+                <span className="font-semibold">{dolares('delivery_fee')}</span>
               </div>
 
               <div className="summary-row">
-                <span>IVA (12%):</span>
-                <span className="font-semibold">${tax.toFixed(2)}</span>
+                <span>{totals?.taxLabel || 'IVA'}:</span>
+                <span className="font-semibold">{dolares('tax')}</span>
               </div>
 
               <div className="summary-divider"></div>
 
               <div className="summary-total">
                 <span className="total-label">Total:</span>
-                <span className="total-value text-gradient">${total.toFixed(2)}</span>
+                <span className="total-value text-gradient">{dolares('total')}</span>
               </div>
+
+              {error && <p className="text-muted" role="alert">⚠️ {error}</p>}
 
               <button onClick={handleCheckout} className="btn btn-primary btn-lg btn-block hover-lift mt-6">
                 Proceder al Pago 💳
