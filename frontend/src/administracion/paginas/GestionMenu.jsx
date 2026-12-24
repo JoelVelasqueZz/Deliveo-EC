@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { menuService } from '../../menu/api/menu';
+import { menuService } from '../api/menu';
 import './GestionMenu.css';
 
 function GestionMenu() {
