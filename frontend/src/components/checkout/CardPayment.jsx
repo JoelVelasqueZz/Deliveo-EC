@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import cardService from '../../services/cardService';
 import CreditCardForm from './CreditCardForm';
 
@@ -34,7 +34,11 @@ const CardPayment = ({ amount, onPay, onDone }) => {
     loadCards();
   }, []);
 
+  const enviando = useRef(false); // el estado llega tarde a un doble clic
+
   const payWithSavedCard = async () => {
+    if (enviando.current) return;
+    enviando.current = true;
     setError('');
     setProcessing(true);
     try {
@@ -43,6 +47,7 @@ const CardPayment = ({ amount, onPay, onDone }) => {
     } catch (err) {
       setError(err.response?.data?.error || err.message || 'Error al procesar el pago');
       setProcessing(false);
+      enviando.current = false;
     }
   };
 

@@ -1,9 +1,9 @@
 import api from './api';
 
 const notificationService = {
-  getNotifications: async (unreadOnly = false) => {
+  getNotifications: async (limit = 10) => {
     const response = await api.get('/notifications', {
-      params: { unread_only: unreadOnly }
+      params: { limit }
     });
     return response.data;
   },

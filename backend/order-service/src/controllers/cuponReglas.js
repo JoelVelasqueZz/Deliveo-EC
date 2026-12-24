@@ -4,7 +4,7 @@ const { centavos } = require('../servicios/precios');
 
 class CuponInvalido extends Error {}
 
-const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const DIAS = ['domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados'];
 
 /**
  * Comprueba que el usuario puede usar el cupón y devuelve { descuento, envioGratis }.
@@ -19,7 +19,7 @@ const calcularDescuento = async (db, coupon, userId, subtotal) => {
 
   const today = now.getDay();
   if (coupon.day_of_week !== null && coupon.day_of_week !== today) {
-    throw new CuponInvalido(`Este cupón solo es válido los ${DIAS[coupon.day_of_week]}s`);
+    throw new CuponInvalido(`Este cupón solo es válido los ${DIAS[coupon.day_of_week]}`);
   }
   if (coupon.is_weekend_only && today !== 0 && today !== 6) {
     throw new CuponInvalido('Este cupón solo es válido los fines de semana');

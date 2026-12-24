@@ -98,7 +98,7 @@ const AvailableOrders = () => {
                   <span className="icon">📞</span>
                   <div className="info-content">
                     <span className="label">Teléfono</span>
-                    <span className="value">{order.customer_phone}</span>
+                    <span className="value">{order.customer_phone || 'No registrado'}</span>
                   </div>
                 </div>
 

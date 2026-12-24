@@ -5,7 +5,7 @@ import notificationService from '../services/notificationService';
 const CAMBIO = 'notifications-changed'; // mantiene iguales la campana y la página
 
 // Notificaciones del usuario: las usan la campana y la página "Ver todas"
-export const useNotifications = () => {
+export const useNotifications = (limit = 10) => {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -14,7 +14,7 @@ export const useNotifications = () => {
 
   const refresh = useCallback(async () => {
     try {
-      const data = await notificationService.getNotifications();
+      const data = await notificationService.getNotifications(limit);
       setNotifications(data.notifications || []);
       setUnreadCount(data.unread_count || 0);
       setError('');
@@ -24,7 +24,7 @@ export const useNotifications = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [limit]);
 
   useEffect(() => {
     refresh();

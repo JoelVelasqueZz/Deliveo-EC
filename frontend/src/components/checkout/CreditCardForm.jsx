@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState, useRef } from 'react';
 import {
   validateCardNumber,
   getCardType,
@@ -128,13 +128,16 @@ const CreditCardForm = ({ onPay, amount }) => {
     return Object.keys(newErrors).length === 0;
   };
 
+  const enviando = useRef(false); // el estado llega tarde a un doble clic
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (processing || !validateForm()) {
+    if (enviando.current || !validateForm()) {
       return;
     }
 
+    enviando.current = true;
     setProcessing(true);
     const [month, year] = cardData.expiry.split('/');
     try {
@@ -149,6 +152,7 @@ const CreditCardForm = ({ onPay, amount }) => {
     } catch (error) {
       setErrors({ submit: error.response?.data?.error || error.message || 'Error al procesar el pago' });
       setProcessing(false);
+      enviando.current = false;
     }
   };
 

@@ -2,7 +2,7 @@ import { useNotifications, getTimeAgo } from '../hooks/useNotifications';
 import '../components/Notifications/NotificationBell.css';
 
 function Notifications() {
-  const { notifications, unreadCount, loading, error, open, markAllAsRead, remove } = useNotifications();
+  const { notifications, unreadCount, loading, error, open, markAllAsRead, remove } = useNotifications(100);
 
   return (
     <div className="container container-4xl" style={{ padding: '2rem 1rem', minHeight: '80vh' }}>

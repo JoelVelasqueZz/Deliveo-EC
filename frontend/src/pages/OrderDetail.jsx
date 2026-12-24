@@ -324,11 +324,11 @@ function OrderDetail() {
                 <h2 className="section-title">💳 Completa el pago</h2>
                 <CardPayment
                   amount={parseFloat(order.total)}
-                  onPay={(card) => paymentService.processPayment({ order_id: order.id, payment_method: 'card', ...card })}
-                  onDone={() => {
+                  onPay={(card) => {
                     setNotice('');
-                    loadOrder();
+                    return paymentService.processPayment({ order_id: order.id, payment_method: 'card', ...card });
                   }}
+                  onDone={loadOrder}
                 />
               </div>
             )}

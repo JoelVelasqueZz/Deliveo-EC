@@ -117,14 +117,16 @@ const MyDeliveries = () => {
                 <span className="icon">📞</span>
                 <div>
                   <span className="label">Teléfono</span>
-                  <span className="value">{activeDelivery.customer_phone}</span>
+                  <span className="value">{activeDelivery.customer_phone || 'No registrado'}</span>
                 </div>
-                <button
-                  onClick={() => callCustomer(activeDelivery.customer_phone)}
-                  className="call-btn"
-                >
-                  📞 Llamar
-                </button>
+                {activeDelivery.customer_phone && (
+                  <button
+                    onClick={() => callCustomer(activeDelivery.customer_phone)}
+                    className="call-btn"
+                  >
+                    📞 Llamar
+                  </button>
+                )}
               </div>
 
               <div className="info-row">

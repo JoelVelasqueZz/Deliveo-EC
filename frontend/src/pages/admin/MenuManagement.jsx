@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { menuService } from '../../services/menuService';
 import './MenuManagement.css';
@@ -9,6 +9,19 @@ function MenuManagement() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const avisoExito = useRef(null);
+
+  // Un aviso nuevo sustituye al anterior, sea de éxito o de error
+  const mostrarExito = (texto) => {
+    setError('');
+    setSuccess(texto);
+    clearTimeout(avisoExito.current);
+    avisoExito.current = setTimeout(() => setSuccess(''), 3000);
+  };
+  const mostrarError = (texto) => {
+    setSuccess('');
+    setError(texto);
+  };
 
   // Estados de categorías
   const [categories, setCategories] = useState([]);
@@ -103,17 +116,16 @@ function MenuManagement() {
 
       if (editingCategory) {
         await menuService.updateCategory(editingCategory.id, categoryForm);
-        setSuccess('Categoría actualizada exitosamente');
+        mostrarExito('Categoría actualizada exitosamente');
       } else {
         await menuService.createCategory(categoryForm);
-        setSuccess('Categoría creada exitosamente');
+        mostrarExito('Categoría creada exitosamente');
       }
 
       setShowCategoryModal(false);
       loadCategories();
-      setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
-      setError(err.response?.data?.error || 'Error al guardar categoría');
+      mostrarError(err.response?.data?.error || 'Error al guardar categoría');
     } finally {
       setLoading(false);
     }
@@ -127,11 +139,10 @@ function MenuManagement() {
     try {
       setLoading(true);
       await menuService.deleteCategory(id);
-      setSuccess('Categoría eliminada exitosamente');
+      mostrarExito('Categoría eliminada exitosamente');
       loadCategories();
-      setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
-      setError(err.response?.data?.error || 'Error al eliminar categoría');
+      mostrarError(err.response?.data?.error || 'Error al eliminar categoría');
     } finally {
       setLoading(false);
     }
@@ -202,17 +213,16 @@ function MenuManagement() {
 
       if (editingProduct) {
         await menuService.updateProduct(editingProduct.id, productForm);
-        setSuccess('Producto actualizado exitosamente');
+        mostrarExito('Producto actualizado exitosamente');
       } else {
         await menuService.createProduct(productForm);
-        setSuccess('Producto creado exitosamente');
+        mostrarExito('Producto creado exitosamente');
       }
 
       setShowProductModal(false);
       loadProducts();
-      setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
-      setError(err.response?.data?.error || 'Error al guardar producto');
+      mostrarError(err.response?.data?.error || 'Error al guardar producto');
     } finally {
       setLoading(false);
     }
@@ -226,11 +236,10 @@ function MenuManagement() {
     try {
       setLoading(true);
       await menuService.deleteProduct(id);
-      setSuccess('Producto eliminado exitosamente');
+      mostrarExito('Producto eliminado exitosamente');
       loadProducts();
-      setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
-      setError(err.response?.data?.error || 'Error al eliminar producto');
+      mostrarError(err.response?.data?.error || 'Error al eliminar producto');
     } finally {
       setLoading(false);
     }
@@ -241,7 +250,7 @@ function MenuManagement() {
       await menuService.toggleProductAvailability(id);
       loadProducts();
     } catch (err) {
-      setError(err.response?.data?.error || 'Error al cambiar disponibilidad');
+      mostrarError(err.response?.data?.error || 'Error al cambiar disponibilidad');
     }
   };
 
@@ -257,7 +266,7 @@ function MenuManagement() {
       const data = await menuService.getProductExtras(product.id);
       setExtras(data.extras || []);
     } catch (err) {
-      setError(err.response?.data?.error || 'Error al cargar extras');
+      mostrarError(err.response?.data?.error || 'Error al cargar extras');
     }
   };
 
@@ -288,18 +297,17 @@ function MenuManagement() {
 
       if (editingExtra) {
         await menuService.updateExtra(editingExtra.id, extraForm);
-        setSuccess('Extra actualizado exitosamente');
+        mostrarExito('Extra actualizado exitosamente');
       } else {
         await menuService.createExtra(selectedProductForExtras.id, extraForm);
-        setSuccess('Extra creado exitosamente');
+        mostrarExito('Extra creado exitosamente');
       }
 
       setShowExtraForm(false);
       const data = await menuService.getProductExtras(selectedProductForExtras.id);
       setExtras(data.extras || []);
-      setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
-      setError(err.response?.data?.error || 'Error al guardar extra');
+      mostrarError(err.response?.data?.error || 'Error al guardar extra');
     }
   };
 
@@ -310,12 +318,11 @@ function MenuManagement() {
 
     try {
       await menuService.deleteExtra(id);
-      setSuccess('Extra eliminado exitosamente');
+      mostrarExito('Extra eliminado exitosamente');
       const data = await menuService.getProductExtras(selectedProductForExtras.id);
       setExtras(data.extras || []);
-      setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
-      setError(err.response?.data?.error || 'Error al eliminar extra');
+      mostrarError(err.response?.data?.error || 'Error al eliminar extra');
     }
   };
 
