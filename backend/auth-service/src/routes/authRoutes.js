@@ -3,6 +3,7 @@ const router = express.Router();
 const authController = require('../controllers/authController');
 const authMiddleware = require('../middlewares/authMiddleware');
 const passport = require('../config/passport');
+const { isAdmin } = require('../middlewares/roleMiddleware');
 const pool = require('../config/database');
 const jwt = require('jsonwebtoken');
 // ============================================
@@ -39,17 +40,17 @@ router.post('/logout-all', authMiddleware, authController.logoutAll);
 // ============================================
 
 // Verificar si un usuario existe (usado por otros microservicios)
-router.get('/users/:userId', authController.verifyUser);
+router.get('/users/:userId', authMiddleware, authController.verifyUser);
 
 // ============================================
 // RUTAS DE ADMIN
 // ============================================
 
 // Obtener todos los usuarios (para admin)
-router.get('/admin/users', authController.getAllUsers);
+router.get('/admin/users', authMiddleware, isAdmin, authController.getAllUsers);
 
 // Obtener conteo de usuarios (para admin)
-router.get('/admin/users-count', authController.getUsersCount);
+router.get('/admin/users-count', authMiddleware, isAdmin, authController.getUsersCount);
 
 // Ruta para iniciar autenticación con Google
 router.get(

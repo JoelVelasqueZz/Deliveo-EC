@@ -2,6 +2,9 @@ const pool = require('../config/database');
 const axios = require('axios');
 const notificationController = require('./notificationController');
 
+// auth-service pide sesión de administrador: se reenvía la de quien hace la petición
+const conSesion = (req) => ({ headers: { Authorization: req.headers.authorization }, timeout: 10000 });
+
 // ============================================
 // OBTENER ESTADÍSTICAS DEL DASHBOARD
 // ============================================
@@ -33,7 +36,7 @@ const getDashboardStats = async (req, res) => {
     let totalUsers = 0;
     try {
       const authServiceUrl = process.env.AUTH_SERVICE_URL || 'http://localhost:3001';
-      const usersResponse = await axios.get(`${authServiceUrl}/api/auth/admin/users-count`);
+      const usersResponse = await axios.get(`${authServiceUrl}/api/auth/admin/users-count`, conSesion(req));
       totalUsers = usersResponse.data.count;
     } catch (error) {
       console.warn('⚠️  No se pudo obtener el total de usuarios:', error.message);
@@ -81,8 +84,7 @@ const getDashboardStats = async (req, res) => {
   } catch (error) {
     console.error('❌ Error al obtener estadísticas:', error);
     res.status(500).json({
-      error: 'Error al obtener estadísticas del dashboard',
-      details: error.message
+      error: 'Error al obtener estadísticas del dashboard'
     });
   }
 };
@@ -101,7 +103,7 @@ const getAllOrders = async (req, res) => {
     let usersMap = {};
 
     try {
-      const usersResponse = await axios.get(`${authServiceUrl}/api/auth/admin/users`);
+      const usersResponse = await axios.get(`${authServiceUrl}/api/auth/admin/users`, conSesion(req));
       // Crear un mapa de userId -> user data
       if (usersResponse.data.users) {
         usersResponse.data.users.forEach(user => {
@@ -327,7 +329,7 @@ const updateOrderStatusAdmin = async (req, res) => {
       [id]
     );
 
-    const orderData = orderInfoQuery.rows[0];
+    const { payment_token, ...orderData } = orderInfoQuery.rows[0];
 
     console.log('════════════════════════════════════════');
     console.log('🔍 [ADMIN] DEBUG NOTIFICACIONES - INICIO');
@@ -414,7 +416,7 @@ const updateOrderStatusAdmin = async (req, res) => {
 
     res.json({
       message: 'Estado actualizado exitosamente',
-      order: orderInfoQuery.rows[0]
+      order: orderData
     });
 
   } catch (error) {
