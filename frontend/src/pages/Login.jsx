@@ -3,6 +3,7 @@ import { useNavigate, useLocation, Link, useSearchParams } from 'react-router-do
 import { useAuth } from '../context/AuthContext';
 import twoFactorService from '../services/twoFactorService';
 import totpService from '../services/totpService';
+import { API_BASE_URL } from '../services/api';
 import { FcGoogle } from 'react-icons/fc';
 import './Auth.css';
 
@@ -51,7 +52,7 @@ function Login() {
   // Handle Google Login
   const handleGoogleLogin = () => {
     // Redirigir al endpoint de Google OAuth
-    window.location.href = 'http://localhost:3000/api/auth/google';
+    window.location.href = `${API_BASE_URL}/auth/google`;
   };
 
   // Handle initial login

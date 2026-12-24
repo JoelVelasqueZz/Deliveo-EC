@@ -77,6 +77,11 @@ const google = { perfil: null };
 function levantarGoogle() {
   const srv = http.createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json');
+    if (req.url.startsWith('/auth?')) { // el navegador vuelve a la app como si la persona hubiera aceptado
+      const q = new URL(req.url, 'http://x').searchParams; const vuelta = new URL(q.get('redirect_uri'));
+      vuelta.searchParams.set('code', 'abc'); if (q.get('state')) vuelta.searchParams.set('state', q.get('state'));
+      res.statusCode = 302; res.setHeader('Location', vuelta.toString()); return res.end();
+    }
     if (req.url.startsWith('/token')) return res.end(JSON.stringify({ access_token: 'x', token_type: 'Bearer' }));
     res.end(JSON.stringify(google.perfil));
   });
@@ -187,4 +192,4 @@ async function leerCorreo(e, para, intentos = 20) {
   return null;
 }
 
-module.exports = { RAIZ, GW, PUERTOS, FRONTEND, CLAVE, SECRETO_PUBLICADO, google, jwt, speakeasy, bcrypt, lanzar, levantar, abierto, pausa, pedir, crearUsuario, crearProducto, crearPedido, crearPago, crearCupon, pedidoDe, direccion, leerCorreo };
+module.exports = { RAIZ, GW, BD, modulo, urlBase, PUERTOS, FRONTEND, CLAVE, SECRETO_PUBLICADO, google, jwt, speakeasy, bcrypt, lanzar, levantar, abierto, pausa, pedir, crearUsuario, crearProducto, crearPedido, crearPago, crearCupon, pedidoDe, direccion, leerCorreo };
