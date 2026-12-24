@@ -1,4 +1,5 @@
 const pool = require('../configuracion/base-de-datos');
+const { EN_VENTA, AGOTADO } = require('../servicios/productos-en-venta');
 
 // Obtener todos los favoritos del usuario CON datos del producto
 const getUserFavorites = async (req, res) => {
@@ -10,9 +11,11 @@ const getUserFavorites = async (req, res) => {
         f.id as favorite_id,
         f.created_at,
         p.*,
-        (p.is_available AND COALESCE(c.is_active, true)) as is_available
+        r.name as restaurant_name,
+        (${EN_VENTA} AND NOT ${AGOTADO}) as is_available
        FROM favorites f
        INNER JOIN products p ON f.product_id = p.id
+       INNER JOIN restaurants r ON r.id = p.restaurant_id
        LEFT JOIN categories c ON p.category_id = c.id
        WHERE f.user_id = $1
        ORDER BY f.created_at DESC`,

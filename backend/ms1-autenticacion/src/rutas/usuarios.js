@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const userController = require('../controladores/usuarios');
+const cuentasRestaurante = require('../controladores/cuentas-restaurante');
 const authMiddleware = require('../intermediarios/verificar-sesion');
 const { isAdmin } = require('../intermediarios/verificar-rol');
 
@@ -9,6 +10,11 @@ const { isAdmin } = require('../intermediarios/verificar-rol');
 // ============================================
 
 // Obtener estadísticas generales de usuarios
+// Cuentas de restaurante (antes de /:id)
+router.get('/restaurant-accounts', authMiddleware, isAdmin, cuentasRestaurante.getRestaurantAccounts);
+router.post('/restaurant-accounts', authMiddleware, isAdmin, cuentasRestaurante.createRestaurantAccount);
+router.post('/restaurant-accounts/:id/invitation', authMiddleware, isAdmin, cuentasRestaurante.resendInvitation);
+
 router.get('/stats', authMiddleware, isAdmin, userController.getUserStats);
 
 // Obtener todos los usuarios (con filtros y paginación)

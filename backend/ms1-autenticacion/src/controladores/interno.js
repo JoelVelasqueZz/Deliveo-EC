@@ -25,7 +25,7 @@ const buscarUsuarios = async (req) => {
 // Quién es y si puede entrar: lo piden los demás servicios en cada petición con sesión
 const usuarioPorId = async (req) => {
   const { rows } = esUuid(req.params.id)
-    ? await pool.query('SELECT id, email, role, is_active FROM users WHERE id = $1', [req.params.id]) : { rows: [] };
+    ? await pool.query('SELECT id, email, role, is_active, restaurant_id FROM users WHERE id = $1', [req.params.id]) : { rows: [] };
   if (rows.length === 0) throw rechazar(404, 'Usuario no encontrado');
   return { usuario: rows[0] };
 };

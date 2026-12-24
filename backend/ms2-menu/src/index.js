@@ -2,6 +2,7 @@ require('./configuracion/entorno');
 const express = require('express');
 
 const menuRoutes = require('./rutas/menu');
+const panelRoutes = require('./rutas/panel-restaurante');
 const favoriteRoutes = require('./rutas/favoritos');
 const internoRoutes = require('./rutas/interno');
 const pool = require('./configuracion/base-de-datos');
@@ -47,6 +48,7 @@ app.get('/health', async (req, res) => {
 // ============================================
 // RUTAS
 // ============================================
+app.use('/api/menu/mine', panelRoutes);
 app.use('/api/menu', menuRoutes);
 app.use('/api/favorites', favoriteRoutes);
 app.use('/interno', internoRoutes);

@@ -3,8 +3,19 @@ const router = express.Router();
 const categorias = require('../controladores/categorias');
 const productos = require('../controladores/productos');
 const extras = require('../controladores/extras');
+const restaurantes = require('../controladores/restaurantes');
 const authMiddleware = require('../intermediarios/verificar-sesion');
-const adminMiddleware = require('../intermediarios/verificar-rol');
+const verificarAdmin = require('../intermediarios/verificar-rol');
+const { elegido } = require('../intermediarios/alcance');
+
+const adminMiddleware = [verificarAdmin, elegido];
+
+// ============================================
+// RUTAS PÚBLICAS - RESTAURANTES
+// ============================================
+router.get('/restaurants', restaurantes.getRestaurants);
+router.get('/restaurants/:id', restaurantes.getRestaurantById);
+router.get('/restaurants/:id/schedule', restaurantes.getScheduleOptions);
 
 // ============================================
 // RUTAS PÚBLICAS - CATEGORÍAS
@@ -47,5 +58,13 @@ router.get('/admin/products/:productId/extras', authMiddleware, adminMiddleware,
 router.post('/admin/products/:productId/extras', authMiddleware, adminMiddleware, extras.createExtra);
 router.put('/admin/extras/:id', authMiddleware, adminMiddleware, extras.updateExtra);
 router.delete('/admin/extras/:id', authMiddleware, adminMiddleware, extras.deleteExtra);
+
+// ============================================
+// RUTAS ADMIN - RESTAURANTES
+// ============================================
+router.get('/admin/restaurants', authMiddleware, adminMiddleware, restaurantes.getAllRestaurantsAdmin);
+router.post('/admin/restaurants', authMiddleware, adminMiddleware, restaurantes.createRestaurant);
+router.patch('/admin/restaurants/:id', authMiddleware, adminMiddleware, restaurantes.updateRestaurant);
+router.patch('/admin/restaurants/:id/status', authMiddleware, adminMiddleware, restaurantes.setRestaurantStatus);
 
 module.exports = router;

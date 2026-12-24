@@ -1,6 +1,8 @@
 // Carga el .env y detiene el servicio si falta algo o si el secreto es inseguro.
 // No hay valores de respaldo a proposito: un secreto escrito aqui seria publico.
 require('dotenv').config();
+// Los días y las horas son los de Ecuador, sea cual sea la zona de la computadora
+process.env.TZ = 'America/Guayaquil';
 const crypto = require('crypto');
 
 const OBLIGATORIAS = ['JWT_SECRET', 'INTERNAL_API_SECRET', 'DATABASE_URL'];

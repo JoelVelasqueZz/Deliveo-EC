@@ -30,7 +30,7 @@ function todasLasRutas(backend) {
 const PUBLICAS = [
   /^POST \/api\/auth\/(register|login|refresh-token|logout|google\/exchange)$/, /^GET \/api\/auth\/google(\/callback)?$/,
   /^POST \/api\/auth\/2fa\/(generate|verify)$/, /^POST \/api\/auth\/totp\/verify$/, /^POST \/api\/auth\/password-reset\/(request|verify|reset)$/,
-  /^GET \/api\/menu\/(categories|products)/, /^POST \/api\/payments\/webhook$/,
+  /^GET \/api\/menu\/(categories|products|restaurants)/, /^POST \/api\/payments\/webhook$/,
 ];
 const esPublica = (r) => PUBLICAS.some((p) => p.test(`${r.metodo} ${r.ruta}`));
 const soloAdmin = (r) => /^\/api\/(admin|reports|users|menu\/admin|auth\/admin)(\/|$)/.test(r.ruta) || r.ruta.endsWith('/refund');
@@ -49,19 +49,19 @@ const permisos = [
     }
     return [malas.length === 0, malas.length ? malas.join('; ') : `${rutas.length} rutas privadas`];
   }],
-  ['P2', 'Las rutas de administrador rechazan a clientes y repartidores', async (e) => {
+  ['P2', 'Las rutas de administrador rechazan a clientes, repartidores y restaurantes', async (e) => {
     const rutas = todasLasRutas(e.backend).filter(soloAdmin);
-    const c = await crearUsuario(e); const d = await crearUsuario(e, { role: 'delivery' }); const malas = [];
-    for (const r of rutas) for (const u of [c, d]) {
+    const c = await crearUsuario(e); const d = await crearUsuario(e, { role: 'delivery' }); const { cuenta: l } = await T.crearLocal(e); const malas = [];
+    for (const r of rutas) for (const u of [c, d, l]) {
       const x = await pedir(r.metodo, `http://127.0.0.1:${PUERTOS[r.servicio]}${r.ruta}`, { token: u.token, ...cuerpoDe(r) });
       if (x.estado !== 403) malas.push(`${u.role} ${r.metodo} ${r.ruta} (${x.estado})`);
     }
     return [malas.length === 0 && rutas.length > 20, malas.length ? malas.join('; ') : `${rutas.length} rutas`];
   }],
-  ['P3', 'Las rutas de reparto rechazan a clientes y administradores', async (e) => {
+  ['P3', 'Las rutas de reparto rechazan a clientes, administradores y restaurantes', async (e) => {
     const rutas = todasLasRutas(e.backend).filter(soloReparto);
-    const c = await crearUsuario(e); const a = await crearUsuario(e, { role: 'admin' }); const malas = [];
-    for (const r of rutas) for (const u of [c, a]) {
+    const c = await crearUsuario(e); const a = await crearUsuario(e, { role: 'admin' }); const { cuenta: l } = await T.crearLocal(e); const malas = [];
+    for (const r of rutas) for (const u of [c, a, l]) {
       const x = await pedir(r.metodo, r.ruta, { token: u.token, ...cuerpoDe(r) });
       if (x.estado !== 403) malas.push(`${u.role} ${r.metodo} ${r.ruta} (${x.estado})`);
     }
@@ -432,4 +432,4 @@ const flujos = [
   }],
 ];
 
-module.exports = { permisos, flujos };
+module.exports = { permisos, flujos, todasLasRutas };

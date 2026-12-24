@@ -21,7 +21,7 @@ const authMiddleware = async (req, res, next) => {
     // el token puede llevar un rol que ya se quitó o ser de una cuenta desactivada.
     const { usuario } = await pedir('auth', `/usuarios/${encodeURIComponent(datos.userId)}`);
     if (!usuario.is_active) return res.status(401).json({ error: 'Token inválido o expirado' });
-    req.user = { userId: usuario.id, email: usuario.email, role: usuario.role };
+    req.user = { userId: usuario.id, email: usuario.email, role: usuario.role, restaurantId: usuario.restaurant_id };
   } catch (error) {
     if (error instanceof RespuestaInterna && error.estado === 404) {
       return res.status(401).json({ error: 'Token inválido o expirado' });

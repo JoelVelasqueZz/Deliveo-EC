@@ -7,10 +7,10 @@ const { PRIMER_RESTAURANTE } = require('../servicios/restaurantes');
 const getCategories = async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT id, name, description, image_url, display_order 
-       FROM categories 
-       WHERE is_active = true 
-       ORDER BY display_order ASC, name ASC`
+      `SELECT c.id, c.name, c.description, c.image_url, c.display_order, c.restaurant_id
+       FROM categories c JOIN restaurants r ON r.id = c.restaurant_id
+       WHERE c.is_active = true AND r.status = 'active'
+       ORDER BY c.display_order ASC, c.name ASC`
     );
 
     res.json({
@@ -32,9 +32,9 @@ const getCategoryById = async (req, res) => {
     const { id } = req.params;
 
     const result = await pool.query(
-      `SELECT id, name, description, image_url, display_order 
-       FROM categories 
-       WHERE id = $1 AND is_active = true`,
+      `SELECT c.id, c.name, c.description, c.image_url, c.display_order, c.restaurant_id
+       FROM categories c JOIN restaurants r ON r.id = c.restaurant_id
+       WHERE c.id = $1 AND c.is_active = true AND r.status = 'active'`,
       [id]
     );
 
@@ -56,9 +56,11 @@ const getCategoryById = async (req, res) => {
 const getAllCategoriesAdmin = async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT id, name, description, image_url, display_order, is_active, created_at
+      `SELECT id, name, description, image_url, display_order, is_active, created_at, restaurant_id
        FROM categories
-       ORDER BY display_order ASC, name ASC`
+       WHERE ($1::uuid IS NULL OR restaurant_id = $1)
+       ORDER BY display_order ASC, name ASC`,
+      [req.alcance]
     );
 
     res.json({
@@ -85,9 +87,9 @@ const createCategory = async (req, res) => {
 
     const result = await pool.query(
       `INSERT INTO categories (restaurant_id, name, description, image_url, display_order, is_active)
-       VALUES (${PRIMER_RESTAURANTE}, $1, $2, $3, $4, $5)
+       VALUES (COALESCE($6, ${PRIMER_RESTAURANTE}), $1, $2, $3, $4, $5)
        RETURNING *`,
-      [name.trim(), description || null, image_url || null, display_order || 0, is_active !== false]
+      [name.trim(), description || null, image_url || null, display_order || 0, is_active !== false, req.alcance]
     );
 
     res.status(201).json({
@@ -116,9 +118,9 @@ const updateCategory = async (req, res) => {
     const result = await pool.query(
       `UPDATE categories
        SET name = $1, description = $2, image_url = $3, display_order = $4, is_active = $5
-       WHERE id = $6
+       WHERE id = $6 AND ($7::uuid IS NULL OR restaurant_id = $7)
        RETURNING *`,
-      [name.trim(), description || null, image_url || null, display_order || 0, is_active !== false, id]
+      [name.trim(), description || null, image_url || null, display_order || 0, is_active !== false, id, req.alcance]
     );
 
     if (result.rows.length === 0) {
@@ -145,8 +147,8 @@ const deleteCategory = async (req, res) => {
 
     // Verificar si hay productos en esta categoría
     const productsCheck = await pool.query(
-      'SELECT COUNT(*) as count FROM products WHERE category_id = $1',
-      [id]
+      'SELECT COUNT(*) as count FROM products WHERE category_id = $1 AND ($2::uuid IS NULL OR restaurant_id = $2)',
+      [id, req.alcance]
     );
 
     if (parseInt(productsCheck.rows[0].count) > 0) {
@@ -156,8 +158,8 @@ const deleteCategory = async (req, res) => {
     }
 
     const result = await pool.query(
-      'DELETE FROM categories WHERE id = $1 RETURNING *',
-      [id]
+      'DELETE FROM categories WHERE id = $1 AND ($2::uuid IS NULL OR restaurant_id = $2) RETURNING *',
+      [id, req.alcance]
     );
 
     if (result.rows.length === 0) {

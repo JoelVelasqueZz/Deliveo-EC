@@ -11,6 +11,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, execFileSync } = require('child_process');
 
+process.env.TZ = 'America/Guayaquil'; // la misma que usan los servicios
 const RAIZ = path.resolve(__dirname, '..');
 const modulo = (nombre) => require(path.join(RAIZ, 'backend/ms1-autenticacion/node_modules', nombre));
 const BASES = require('../base-de-datos/comun');
@@ -132,7 +133,8 @@ async function levantar({ backend, secreto }) {
   for (const p of [...Object.values(PUERTOS), PUERTO_GOOGLE]) if (await abierto(p)) throw new Error(`El puerto ${p} esta ocupado`);
   const bases = await crearBases();
   const pool = dirigir(bases);
-  const restaurante = (await bases.menu.query("INSERT INTO restaurants (name) VALUES ('Restaurante de prueba') RETURNING id")).rows[0].id;
+  // Abierto las 24 horas: ninguna prueba depende de la hora en que corra
+  const restaurante = (await crearRestaurante({ bases }, { name: 'Restaurante de prueba' })).id;
   const correos = fs.mkdtempSync(path.join(os.tmpdir(), 'deliveo-correos-'));
   const url = (s) => `http://127.0.0.1:${PUERTOS[s]}`;
   const env = {
@@ -177,15 +179,40 @@ let contador = 0;
 let hashClave;
 async function crearUsuario(e, campos = {}) {
   hashClave = hashClave || await bcrypt.hash(CLAVE, 10);
-  const u = { email: `persona${++contador}@prueba.invalid`, name: `Persona ${contador}`, phone: '0000000000', role: 'customer', is_active: true, two_factor_enabled: false, two_factor_method: null, totp_secret: null, google_id: null, has_password: campos.google_id ? null : true, ...campos };
+  const u = { email: `persona${++contador}@prueba.invalid`, name: `Persona ${contador}`, phone: '0000000000', role: 'customer', is_active: true, two_factor_enabled: false, two_factor_method: null, totp_secret: null, google_id: null, restaurant_id: null, has_password: campos.google_id ? null : true, ...campos };
   const r = await e.pool.query(
-    `INSERT INTO users (email,password_hash,name,phone,role,is_active,two_factor_enabled,two_factor_method,totp_secret,google_id,has_password)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
-    [u.email, hashClave, u.name, u.phone, u.role, u.is_active, u.two_factor_enabled, u.two_factor_method, u.totp_secret, u.google_id, u.has_password]);
+    `INSERT INTO users (email,password_hash,name,phone,role,is_active,two_factor_enabled,two_factor_method,totp_secret,google_id,has_password,restaurant_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+    [u.email, hashClave, u.name, u.phone, u.role, u.is_active, u.two_factor_enabled, u.two_factor_method, u.totp_secret, u.google_id, u.has_password, u.restaurant_id]);
   const usuario = r.rows[0];
   // Token valido firmado con el secreto del entorno: equivale a haber iniciado sesion.
   usuario.token = jwt.sign({ userId: usuario.id, email: usuario.email, role: usuario.role }, e.env.JWT_SECRET, { expiresIn: '15m' });
   return usuario;
+}
+
+const TODO_EL_DIA = [0, 1, 2, 3, 4, 5, 6].map((d) => ({ day_of_week: d, opens: '00:00', closes: '00:00' }));
+const ponerHorario = async (e, id, horas) => {
+  await e.bases.menu.query('DELETE FROM restaurant_hours WHERE restaurant_id=$1', [id]);
+  for (const h of horas) await e.bases.menu.query('INSERT INTO restaurant_hours (restaurant_id,day_of_week,opens,closes) VALUES ($1,$2,$3,$4)', [id, h.day_of_week, h.opens, h.closes]);
+};
+/** Un horario relativo a ahora, por ejemplo cerrado ahora y abierto dentro de 3 horas. Da igual a que hora corra la prueba. */
+const turnoRelativo = (desdeMinutos, duracion) => {
+  const hhmm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const inicio = new Date(Date.now() + desdeMinutos * 60000); const fin = new Date(inicio.getTime() + duracion * 60000);
+  return [{ day_of_week: inicio.getDay(), opens: hhmm(inicio), closes: hhmm(fin) }];
+};
+async function crearRestaurante(e, { hours = TODO_EL_DIA, ...campos } = {}) {
+  const r = { name: `Restaurante ${crypto.randomBytes(4).toString('hex')}`, ...campos }; const columnas = Object.keys(r);
+  const { rows: [fila] } = await e.bases.menu.query(`INSERT INTO restaurants (${columnas}) VALUES (${columnas.map((_, i) => `$${i + 1}`)}) RETURNING *`, Object.values(r));
+  await ponerHorario(e, fila.id, hours);
+  return fila;
+}
+/** Un restaurante con su cuenta (.cuenta) y un producto (.producto). */
+async function crearLocal(e, campos) {
+  const local = await crearRestaurante(e, campos);
+  local.cuenta = await crearUsuario(e, { role: 'restaurant', restaurant_id: local.id });
+  local.producto = await crearProducto(e, 10, local.id);
+  return local;
 }
 
 async function crearProducto(e, precio = 10, restaurante = e.restaurante) {
@@ -255,4 +282,4 @@ async function correosDe(e, para) {
   return fs.readdirSync(e.correos).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(e.correos, f), 'utf8'))).filter((m) => m.para === para);
 }
 
-module.exports = { BASES, baseDe, correosDe, RAIZ, GW, BD, modulo, urlDe, comoAdmin, borrarBases, envDe, PUERTOS, FRONTEND, CLAVE, SECRETO_PUBLICADO, google, jwt, speakeasy, bcrypt, lanzar, levantar, abierto, pausa, pedir, crearUsuario, crearProducto, crearPedido, crearPago, crearCupon, pedidoDe, direccion, leerCorreo, ARCHIVOS, subirComprobante, ejecutarTareas };
+module.exports = { BASES, baseDe, correosDe, RAIZ, GW, BD, modulo, urlDe, comoAdmin, borrarBases, envDe, PUERTOS, FRONTEND, CLAVE, SECRETO_PUBLICADO, google, jwt, speakeasy, bcrypt, lanzar, levantar, abierto, pausa, pedir, crearUsuario, crearRestaurante, crearLocal, ponerHorario, turnoRelativo, TODO_EL_DIA, crearProducto, crearPedido, crearPago, crearCupon, pedidoDe, direccion, leerCorreo, ARCHIVOS, subirComprobante, ejecutarTareas };

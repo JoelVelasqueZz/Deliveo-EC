@@ -18,11 +18,11 @@ const authMiddleware = async (req, res, next) => {
 
   try {
     // El rol y el estado se leen de la base: el token puede llevar un rol que ya se quitó.
-    const { rows } = await pool.query('SELECT id, email, role, is_active FROM users WHERE id = $1', [datos.userId]);
+    const { rows } = await pool.query('SELECT id, email, role, is_active, restaurant_id FROM users WHERE id = $1', [datos.userId]);
     if (rows.length === 0 || !rows[0].is_active) {
       return res.status(401).json({ error: 'Token inválido o expirado' });
     }
-    req.user = { userId: rows[0].id, email: rows[0].email, role: rows[0].role };
+    req.user = { userId: rows[0].id, email: rows[0].email, role: rows[0].role, restaurantId: rows[0].restaurant_id };
     next();
   } catch (error) {
     console.error('Error al verificar autenticación:', error.message);

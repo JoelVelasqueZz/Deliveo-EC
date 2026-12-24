@@ -1,12 +1,11 @@
 const bcrypt = require('bcrypt');
-const crypto = require('crypto');
 const pool = require('../configuracion/base-de-datos');
 const correo = require('../servicios/correos-cuenta');
 const crearLimite = require('../servicios/limites');
+const { crearEnlace, huella } = require('../servicios/enlaces-contrasena');
 
 const solicitudesPorCorreo = crearLimite(3, 15);
 // En la base se guarda solo la huella: leer la tabla no sirve para cambiar una contraseña.
-const huella = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
 const prepararRecuperacion = async (email) => {
   if (solicitudesPorCorreo.superado(email)) return;
@@ -19,17 +18,7 @@ const prepararRecuperacion = async (email) => {
   if (rows.length === 0) return;
   const user = rows[0];
 
-  const token = crypto.randomBytes(32).toString('hex');
-  await pool.query(
-    'UPDATE password_reset_tokens SET is_used = true WHERE user_id = $1 AND is_used = false',
-    [user.id]
-  );
-  await pool.query(
-    `INSERT INTO password_reset_tokens (user_id, token, expires_at)
-     VALUES ($1, $2, NOW() + INTERVAL '1 hour')`,
-    [user.id, huella(token)]
-  );
-  await correo.enviarRecuperacion(user.email, user.name || 'Usuario', `${process.env.FRONTEND_URL}/reset-password?token=${token}`);
+  await correo.enviarRecuperacion(user.email, user.name || 'Usuario', await crearEnlace(pool, user.id, 1));
 };
 
 const passwordResetController = {

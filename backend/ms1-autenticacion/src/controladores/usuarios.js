@@ -177,6 +177,10 @@ const changeUserRole = async (req, res) => {
     const adminId = req.user.userId;
 
     // Validar que el rol sea válido
+    // El rol restaurante no se elige aquí: va siempre con un restaurante concreto
+    if (role === 'restaurant') {
+      return res.status(400).json({ error: 'La cuenta de un restaurante se crea desde Restaurantes' });
+    }
     const validRoles = ['customer', 'delivery', 'admin'];
     if (!validRoles.includes(role)) {
       return res.status(400).json({ error: 'Rol inválido' });
@@ -209,7 +213,7 @@ const changeUserRole = async (req, res) => {
 
     // Actualizar rol
     const result = await pool.query(
-      'UPDATE users SET role = $1 WHERE id = $2 RETURNING id, name, email, role',
+      'UPDATE users SET role = $1, restaurant_id = NULL WHERE id = $2 RETURNING id, name, email, role',
       [role, id]
     );
 

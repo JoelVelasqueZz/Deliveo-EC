@@ -17,4 +17,11 @@ const enviarRecuperacion = (para, nombre, enlace) => enviar({
   html: `<p>Hola ${escapar(nombre)}:</p><p>Para elegir una contraseña nueva abre este enlace (vence en 1 hora):</p><p><a href="${escapar(enlace)}">Cambiar mi contraseña</a></p><p>Si no lo pediste, ignora este correo.</p>`
 });
 
-module.exports = { enviarCodigo, enviarRecuperacion };
+const enviarInvitacion = (para, nombre, restaurante, enlace, horas) => enviar({
+  para,
+  asunto: `Tu cuenta de ${restaurante} - DELIVEO EC`,
+  texto: `Hola ${nombre}:\n\nYa puedes administrar ${restaurante} en DELIVEO EC. Elige tu contraseña con este enlace (vence en ${horas} horas):\n${enlace}\n\nTu usuario es ${para}.`,
+  html: `<p>Hola ${escapar(nombre)}:</p><p>Ya puedes administrar <strong>${escapar(restaurante)}</strong> en DELIVEO EC. Elige tu contraseña con este enlace (vence en ${horas} horas):</p><p><a href="${escapar(enlace)}">Poner mi contraseña</a></p><p>Tu usuario es ${escapar(para)}.</p>`
+});
+
+module.exports = { enviarCodigo, enviarRecuperacion, enviarInvitacion };
