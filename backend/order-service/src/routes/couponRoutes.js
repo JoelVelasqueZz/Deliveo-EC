@@ -15,9 +15,6 @@ router.get('/available', couponController.getAvailableCoupons);
 // Validar cupón
 router.post('/validate', couponController.validateCoupon);
 
-// Registrar uso de cupón
-router.post('/use', couponController.useCoupon);
-
 // Historial de cupones
 router.get('/history', couponController.getCouponHistory);
 

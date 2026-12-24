@@ -2,23 +2,18 @@ const express = require('express');
 const router = express.Router();
 const orderController = require('../controllers/orderController');
 const authMiddleware = require('../middlewares/authMiddleware');
+const { isAdminOrDelivery } = require('../middlewares/roleMiddleware');
+
+// Confirmar pago por QR (sin autenticación - solo necesita el token del pedido)
+router.post('/confirm-payment', orderController.confirmPayment);
 
 // ============================================
-// RUTAS SIN AUTENTICACIÓN (Para llamadas internas entre servicios)
-// ============================================
-
-// Obtener estadísticas de pedidos de un usuario (llamada desde auth-service)
-router.get('/user/:userId/stats', orderController.getUserOrderStats);
-
-// Confirmar pago por QR (sin autenticación - solo necesita el token)
-router.get('/confirm-payment/:orderId/:token', orderController.confirmPayment);
-
-// ============================================
-// RUTAS CON AUTENTICACIÓN
-// ============================================
-
 // Todas las rutas siguientes requieren autenticación
+// ============================================
 router.use(authMiddleware);
+
+// Estadísticas de pedidos de un usuario (él mismo o un administrador)
+router.get('/user/:userId/stats', orderController.getUserOrderStats);
 
 // Crear orden
 router.post('/', orderController.createOrder);
@@ -29,8 +24,8 @@ router.get('/', orderController.getUserOrders);
 // Obtener orden específica
 router.get('/:id', orderController.getOrderById);
 
-// Actualizar estado de orden
-router.patch('/:id/status', orderController.updateOrderStatus);
+// Actualizar estado de orden (el cliente tiene /cancel y /confirm-delivery)
+router.patch('/:id/status', isAdminOrDelivery, orderController.updateOrderStatus);
 
 // Cancelar orden
 router.patch('/:id/cancel', orderController.cancelOrder);

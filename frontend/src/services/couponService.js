@@ -30,18 +30,6 @@ const couponService = {
   },
 
   // ============================================
-  // REGISTRAR USO DE CUPÓN
-  // ============================================
-  useCoupon: async (couponId, orderId, discountAmount) => {
-    const response = await api.post('/coupons/use', {
-      couponId,
-      orderId,
-      discountAmount
-    });
-    return response.data;
-  },
-
-  // ============================================
   // OBTENER HISTORIAL DE CUPONES USADOS
   // ============================================
   getCouponHistory: async () => {

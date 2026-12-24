@@ -40,7 +40,7 @@ export const orderService = {
 
   // Confirmar pago por QR
   confirmPayment: async (orderId, token) => {
-    const response = await api.get(`/orders/confirm-payment/${orderId}/${token}`);
+    const response = await api.post('/orders/confirm-payment', { orderId, token });
     return response.data;
   }
 };

@@ -1,4 +1,5 @@
 const pool = require('../config/database');
+const { calcularDescuento, CuponInvalido, centavos } = require('./cuponReglas');
 
 const couponController = {
   /**
@@ -113,11 +114,10 @@ const couponController = {
   validateCoupon: async (req, res) => {
     try {
       const userId = req.user.userId;
-      const { code, subtotal, items } = req.body;
+      const { code } = req.body;
+      const subtotal = Number(req.body.subtotal);
 
-      console.log(`🔍 [Coupons] Validando cupón: ${code} para usuario: ${userId}`);
-
-      if (!code || !subtotal) {
+      if (typeof code !== 'string' || !code || !Number.isFinite(subtotal) || subtotal <= 0) {
         return res.status(400).json({ error: 'Código y subtotal son requeridos' });
       }
 
@@ -128,82 +128,12 @@ const couponController = {
       );
 
       if (couponResult.rows.length === 0) {
-        console.log('❌ [Coupons] Cupón no encontrado o inactivo');
         return res.status(404).json({ error: 'Cupón no válido' });
       }
 
       const coupon = couponResult.rows[0];
-
-      // Verificar validez temporal
-      const now = new Date();
-      if (coupon.valid_from && new Date(coupon.valid_from) > now) {
-        return res.status(400).json({ error: 'Cupón aún no es válido' });
-      }
-      if (coupon.valid_until && new Date(coupon.valid_until) < now) {
-        return res.status(400).json({ error: 'Cupón expirado' });
-      }
-
-      // Verificar día de la semana
-      if (coupon.day_of_week !== null) {
-        const today = new Date().getDay();
-        if (coupon.day_of_week !== today) {
-          return res.status(400).json({
-            error: `Este cupón solo es válido los ${getDayName(coupon.day_of_week)}s`
-          });
-        }
-      }
-
-      // Verificar fin de semana
-      if (coupon.is_weekend_only) {
-        const today = new Date().getDay();
-        if (today !== 0 && today !== 6) {
-          return res.status(400).json({ error: 'Este cupón solo es válido los fines de semana' });
-        }
-      }
-
-      // Verificar monto mínimo
-      if (coupon.min_amount && subtotal < parseFloat(coupon.min_amount)) {
-        return res.status(400).json({
-          error: `Monto mínimo de compra: $${coupon.min_amount}`
-        });
-      }
-
-      // Verificar usos del usuario
-      const usageResult = await pool.query(
-        'SELECT COUNT(*) as count FROM coupon_usage WHERE coupon_id = $1 AND user_id = $2',
-        [coupon.id, userId]
-      );
-      const userUsageCount = parseInt(usageResult.rows[0].count);
-
-      if (userUsageCount >= coupon.max_uses_per_user) {
-        return res.status(400).json({ error: 'Ya has usado este cupón el máximo de veces permitido' });
-      }
-
-      // Verificar si es primera compra
-      if (coupon.trigger_type === 'first_purchase') {
-        const ordersResult = await pool.query(
-          'SELECT COUNT(*) as count FROM orders WHERE user_id = $1 AND status != $2',
-          [userId, 'cancelled']
-        );
-        if (parseInt(ordersResult.rows[0].count) > 0) {
-          return res.status(400).json({ error: 'Este cupón es solo para la primera compra' });
-        }
-      }
-
-      // Calcular descuento
-      let discountAmount = 0;
-      if (coupon.type === 'percentage') {
-        discountAmount = (subtotal * parseFloat(coupon.value)) / 100;
-        if (coupon.max_discount) {
-          discountAmount = Math.min(discountAmount, parseFloat(coupon.max_discount));
-        }
-      } else if (coupon.type === 'fixed') {
-        discountAmount = parseFloat(coupon.value);
-      }
-
-      discountAmount = Math.round(discountAmount * 100) / 100;
-
-      console.log(`✅ [Coupons] Cupón válido. Descuento: $${discountAmount}`);
+      // Solo es una vista previa: al crear el pedido se vuelve a calcular con los precios reales.
+      const discountAmount = await calcularDescuento(pool, coupon, userId, subtotal);
 
       res.json({
         success: true,
@@ -216,46 +146,15 @@ const couponController = {
           value: coupon.value
         },
         discountAmount,
-        newTotal: subtotal - discountAmount
+        newTotal: centavos(subtotal - discountAmount)
       });
 
     } catch (error) {
+      if (error instanceof CuponInvalido) {
+        return res.status(400).json({ error: error.message });
+      }
       console.error('❌ [Coupons] Error validando cupón:', error);
       res.status(500).json({ error: 'Error al validar cupón' });
-    }
-  },
-
-  /**
-   * Registrar uso de cupón (llamado al crear orden)
-   * POST /api/orders/coupons/use
-   * Body: { couponId, orderId, discountAmount }
-   */
-  useCoupon: async (req, res) => {
-    try {
-      const userId = req.user.userId;
-      const { couponId, orderId, discountAmount } = req.body;
-
-      console.log(`💾 [Coupons] Registrando uso de cupón: ${couponId}`);
-
-      await pool.query(
-        `INSERT INTO coupon_usage (coupon_id, user_id, order_id, discount_amount)
-         VALUES ($1, $2, $3, $4)`,
-        [couponId, userId, orderId, discountAmount]
-      );
-
-      // Incrementar contador de usos
-      await pool.query(
-        'UPDATE coupons SET current_uses = current_uses + 1 WHERE id = $1',
-        [couponId]
-      );
-
-      console.log('✅ [Coupons] Uso registrado exitosamente');
-
-      res.json({ success: true });
-
-    } catch (error) {
-      console.error('❌ [Coupons] Error registrando uso:', error);
-      res.status(500).json({ error: 'Error al registrar uso de cupón' });
     }
   },
 
@@ -292,11 +191,5 @@ const couponController = {
     }
   }
 };
-
-// Helper function
-function getDayName(day) {
-  const days = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-  return days[day];
-}
 
 module.exports = couponController;
