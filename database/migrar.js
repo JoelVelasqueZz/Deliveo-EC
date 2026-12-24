@@ -139,7 +139,8 @@ async function comparar(datos, destinos, mostrar = true) {
 async function comprobarQueSePuedeVaciar(datos, destinos) {
   for (const parte of C.PARTES) {
     const url = C.leerVariable(C.rutaEnv(C.REPARTO[parte].servicio), 'DATABASE_URL');
-    if (url && new URL(url).pathname === `/${C.nombreBase(parte)}`) {
+    // Una copia de ensayo va a otras bases, indicadas por entorno: esas no las usa ningún servicio
+    if (url && new URL(url).pathname === new URL(C.urlDeParte(parte)).pathname) {
       throw new Error(`${C.REPARTO[parte].servicio} ya usa la base nueva: rehacer la copia borraría lo hecho desde entonces`);
     }
     for (const tabla of C.REPARTO[parte].tablas.filter((t) => t !== 'restaurants')) {

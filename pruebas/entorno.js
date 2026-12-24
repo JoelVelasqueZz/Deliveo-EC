@@ -49,7 +49,15 @@ const comoAdmin = async (hacer) => {
   try { await hacer(admin); } finally { await admin.end(); }
 };
 const borrarBases = (nombres = PARTES.map(baseDe)) => comoAdmin(async (admin) => {
-  for (const n of nombres) await admin.query(`DROP DATABASE IF EXISTS ${n} WITH (FORCE)`);
+  for (const n of nombres) {
+    for (let intento = 1; ; intento++) {
+      try { await admin.query(`DROP DATABASE IF EXISTS ${n} WITH (FORCE)`); break; } catch (error) {
+        // PostgreSQL puede estar limpiando la base (autovacuum), y este usuario no puede interrumpirlo: dura muy poco
+        if (error.code !== '42501' || intento === 20) throw error;
+        await new Promise((r) => setTimeout(r, 500));
+      }
+    }
+  }
 });
 
 async function crearBases() {
