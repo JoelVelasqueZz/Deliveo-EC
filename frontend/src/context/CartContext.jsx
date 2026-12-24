@@ -1,6 +1,9 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { useAuth } from './AuthContext';
 
 const CartContext = createContext();
+
+export const MAX_POR_PRODUCTO = 50; // el mismo límite que aplica el servidor
 
 export const useCart = () => {
   const context = useContext(CartContext);
@@ -10,45 +13,54 @@ export const useCart = () => {
   return context;
 };
 
+const VACIO = { owner: null, items: [] };
+
+const leerCarrito = () => {
+  try {
+    const guardado = JSON.parse(localStorage.getItem('cart'));
+    const items = Array.isArray(guardado) ? guardado : guardado?.items; // antes se guardaba solo la lista
+    return Array.isArray(items) ? { owner: guardado.owner || null, items } : VACIO;
+  } catch {
+    return VACIO;
+  }
+};
+
+const limitar = (cantidad) => Math.min(cantidad, MAX_POR_PRODUCTO);
+const claveExtras = (extras) => (extras || []).map((extra) => extra.id).sort().join();
+
 export const CartProvider = ({ children }) => {
-  const [cartItems, setCartItems] = useState([]);
+  const { user } = useAuth();
+  const userId = user?.id || null;
+  const [cart, setCart] = useState(leerCarrito);
+  const previousUser = useRef(userId);
 
-  // Cargar carrito del localStorage al iniciar
+  // El carrito es de quien lo llenó: se vacía al cerrar sesión o si entra otra persona
   useEffect(() => {
-    const savedCart = localStorage.getItem('cart');
-    if (savedCart) {
-      setCartItems(JSON.parse(savedCart));
-    }
-  }, []);
+    const cerroSesion = previousUser.current && !userId;
+    previousUser.current = userId;
+    setCart((prev) => {
+      if (cerroSesion) return VACIO;
+      if (userId && prev.owner !== userId) return { owner: userId, items: prev.owner ? [] : prev.items };
+      return prev;
+    });
+  }, [userId]);
 
-  // Guardar carrito en localStorage cuando cambie
   useEffect(() => {
-    localStorage.setItem('cart', JSON.stringify(cartItems));
-  }, [cartItems]);
+    localStorage.setItem('cart', JSON.stringify(cart));
+  }, [cart]);
+
+  const cartItems = cart.items;
+  const setCartItems = (cambiar) => setCart((prev) => ({ ...prev, items: cambiar(prev.items) }));
 
   // Agregar producto al carrito
   const addToCart = (product, quantity = 1, extras = []) => {
+    const cartItemId = crypto.randomUUID();
     setCartItems((prevItems) => {
-      const existingItemIndex = prevItems.findIndex(
-        (item) => 
-          item.id === product.id && 
-          JSON.stringify(item.extras) === JSON.stringify(extras)
-      );
-
-      if (existingItemIndex > -1) {
-        // Si el producto ya existe, aumentar cantidad
-        const newItems = [...prevItems];
-        newItems[existingItemIndex].quantity += quantity;
-        return newItems;
-      } else {
-        // Agregar nuevo producto
-        return [...prevItems, { 
-          ...product, 
-          quantity, 
-          extras,
-          cartItemId: Date.now() // ID único para el item en el carrito
-        }];
+      const esElMismo = (item) => item.id === product.id && claveExtras(item.extras) === claveExtras(extras);
+      if (prevItems.some(esElMismo)) {
+        return prevItems.map((item) => (esElMismo(item) ? { ...item, quantity: limitar(item.quantity + quantity) } : item));
       }
+      return [...prevItems, { ...product, quantity: limitar(quantity), extras, cartItemId }];
     });
   };
 
@@ -58,28 +70,18 @@ export const CartProvider = ({ children }) => {
       removeFromCart(cartItemId);
       return;
     }
-
     setCartItems((prevItems) =>
-      prevItems.map((item) =>
-        item.cartItemId === cartItemId
-          ? { ...item, quantity }
-          : item
-      )
+      prevItems.map((item) => (item.cartItemId === cartItemId ? { ...item, quantity: limitar(quantity) } : item))
     );
   };
 
   // Eliminar del carrito
   const removeFromCart = (cartItemId) => {
-    setCartItems((prevItems) =>
-      prevItems.filter((item) => item.cartItemId !== cartItemId)
-    );
+    setCartItems((prevItems) => prevItems.filter((item) => item.cartItemId !== cartItemId));
   };
 
   // Limpiar carrito
-  const clearCart = () => {
-    setCartItems([]);
-    localStorage.removeItem('cart');
-  };
+  const clearCart = () => setCartItems(() => []);
 
   // Calcular totales
   const getCartTotal = () => {

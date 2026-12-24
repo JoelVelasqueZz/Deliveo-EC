@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 import { authService } from '../services/authService';
 
 const AuthContext = createContext();
@@ -12,19 +12,9 @@ export const useAuth = () => {
 };
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    // Cargar usuario del localStorage
-    const currentUser = authService.getCurrentUser();
-
-    if (currentUser) {
-      setUser(currentUser);
-    }
-
-    setLoading(false);
-  }, []);
+  // Se lee al empezar, sin esperar a un efecto: así nadie ve un instante como si no tuviera sesión
+  const [user, setUser] = useState(() => authService.getCurrentUser());
+  const loading = false;
 
   const login = async (email, password) => {
     const data = await authService.login({ email, password });

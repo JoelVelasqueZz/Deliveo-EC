@@ -10,6 +10,9 @@ const api = axios.create({
   },
 });
 
+// Rutas que se usan sin sesión: un 401 aquí significa "datos incorrectos", no "sesión vencida"
+const SIN_SESION = /^\/auth\/(login|register|logout|refresh-token|2fa\/verify|2fa\/generate|totp\/verify|google\/exchange|password-reset)/;
+
 // Variable para controlar si se está refrescando el token
 let isRefreshing = false;
 // Cola de peticiones pendientes mientras se refresca el token
@@ -51,7 +54,7 @@ api.interceptors.response.use(
     const originalRequest = error.config;
 
     // Si el error es 401 y no es la ruta de refresh-token
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (error.response?.status === 401 && !originalRequest._retry && !SIN_SESION.test(originalRequest.url)) {
       
       // Si ya estamos intentando refrescar el token
       if (isRefreshing) {

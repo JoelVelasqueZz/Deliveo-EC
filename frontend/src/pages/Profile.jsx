@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/authService';
 import AddressManager from '../components/AddressManager';
@@ -8,6 +9,7 @@ import './Profile.css';
 
 function Profile() {
   const { user, updateUser, logout } = useAuth();
+  const navigate = useNavigate();
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({
     name: user?.name || '',
@@ -53,14 +55,18 @@ function Profile() {
     setSuccess('');
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     if (window.confirm('¿Estás seguro de cerrar sesión?')) {
-      logout();
-      window.location.href = '/';
+      await logout();
+      navigate('/');
     }
   };
 
+  const roles = { admin: '👑 Administrador', delivery: '🚚 Repartidor' };
+  const roleLabel = roles[user?.role] || '👤 Cliente';
+
   const formatDate = (dateString) => {
+    if (!dateString) return 'No disponible';
     return new Date(dateString).toLocaleDateString('es-ES', {
       year: 'numeric',
       month: 'long',
@@ -109,7 +115,7 @@ function Profile() {
             <span className={`profile-role-badge badge ${
               user?.role === 'admin' ? 'badge-primary' : 'badge-info'
             }`}>
-              {user?.role === 'admin' ? '👑 Administrador' : '👤 Cliente'}
+              {roleLabel}
             </span>
           </div>
 
@@ -149,7 +155,7 @@ function Profile() {
                     <div className="info-content">
                       <span className="info-label">Rol</span>
                       <span className="info-value">
-                        {user?.role === 'admin' ? 'Administrador' : 'Cliente'}
+                        {roleLabel.split(' ')[1]}
                       </span>
                     </div>
                   </div>

@@ -102,8 +102,11 @@ export const authService = {
 
   // Obtener usuario actual
   getCurrentUser: () => {
-    const user = localStorage.getItem('user');
-    return user ? JSON.parse(user) : null;
+    try {
+      return JSON.parse(localStorage.getItem('user'));
+    } catch {
+      return null; // dato dañado: se trata como si no hubiera sesión
+    }
   },
 
   // Obtener access token
