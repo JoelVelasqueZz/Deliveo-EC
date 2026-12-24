@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import passwordResetService from '../services/passwordResetService';
-import passwordResetEmailService from '../services/passwordResetEmailService';
 import './Auth.css';
 
 function ForgotPassword() {
@@ -16,26 +15,11 @@ function ForgotPassword() {
     setLoading(true);
 
     try {
-      console.log('🔐 [Forgot Password] Solicitando token de recuperación...');
-
-      // PASO 1: Generar token en el backend
-      const response = await passwordResetService.requestReset(email);
-
-      console.log('✅ [Forgot Password] Token recibido');
-
-      // PASO 2: Enviar email con EmailJS (cuenta 2)
-      console.log('📧 [Forgot Password] Enviando email...');
-      await passwordResetEmailService.sendPasswordResetEmail(
-        response.email,
-        response.token,
-        response.name
-      );
-
-      console.log('✅ [Forgot Password] Email enviado exitosamente');
+      // El servidor genera el enlace y lo envía por correo
+      await passwordResetService.requestReset(email);
       setSuccess(true);
-
     } catch (err) {
-      console.error('❌ [Forgot Password] Error:', err);
+      console.error('❌ [Forgot Password] Error:', err.message);
       setError(err.response?.data?.error || 'Error al enviar email de recuperación');
     } finally {
       setLoading(false);

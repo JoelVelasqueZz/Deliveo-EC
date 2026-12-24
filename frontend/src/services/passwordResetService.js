@@ -13,7 +13,7 @@ const passwordResetService = {
    * Verificar token de recuperación
    */
   verifyToken: async (token) => {
-    const response = await api.get(`/auth/password-reset/verify/${token}`);
+    const response = await api.post('/auth/password-reset/verify', { token });
     return response.data;
   },
 
