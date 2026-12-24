@@ -27,6 +27,7 @@ import Reports from './pages/admin/Reports';
 import AvailableOrders from './pages/delivery/AvailableOrders';
 import MyDeliveries from './pages/delivery/MyDeliveries';
 import ConfirmPayment from './pages/ConfirmPayment';
+import GoogleAuthSuccess from './pages/GoogleAuthSuccess';
 
 // Importar componentes
 import ProtectedAdminRoute from './components/ProtectedAdminRoute';
@@ -130,6 +131,16 @@ function AppRoutes() {
           element={
             <PublicRoute>
               <ResetPassword />
+            </PublicRoute>
+          }
+        />
+        
+        {/* Ruta de callback de Google OAuth */}
+        <Route
+          path="/auth/google/success"
+          element={
+            <PublicRoute>
+              <GoogleAuthSuccess />
             </PublicRoute>
           }
         />

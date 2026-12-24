@@ -56,6 +56,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const updateUser = (userData) => {
+    console.log('✅ AuthContext - updateUser llamado con:', userData);
     setUser(userData);
     localStorage.setItem('user', JSON.stringify(userData));
   };

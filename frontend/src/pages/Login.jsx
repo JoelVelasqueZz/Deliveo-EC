@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import twoFactorService from '../services/twoFactorService';
 import totpService from '../services/totpService';
+import { FcGoogle } from 'react-icons/fc';
 import './Auth.css';
 
 function Login() {
@@ -24,6 +25,7 @@ function Login() {
 
   const { login, setAuthData } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   // Cooldown timer effect
   useEffect(() => {
@@ -34,6 +36,22 @@ function Login() {
       return () => clearTimeout(timer);
     }
   }, [resendCooldown]);
+
+  // Check for Google Auth error in URL
+  useEffect(() => {
+    const googleError = searchParams.get('error');
+    if (googleError === 'google_auth_failed') {
+      setError('Error al autenticar con Google. Por favor, intenta nuevamente.');
+    } else if (googleError === 'google_callback_error') {
+      setError('Error en el proceso de autenticación con Google. Intenta de nuevo.');
+    }
+  }, [searchParams]);
+
+  // Handle Google Login
+  const handleGoogleLogin = () => {
+    // Redirigir al endpoint de Google OAuth
+    window.location.href = 'http://localhost:3000/api/auth/google';
+  };
 
   // Handle initial login
   const handleLoginSubmit = async (e) => {
@@ -259,6 +277,35 @@ function Login() {
                 </div>
               </form>
 
+              {/* Divisor */}
+              <div style={{ 
+                display: 'flex', 
+                alignItems: 'center', 
+                margin: '24px 0',
+                gap: '12px'
+              }}>
+                <div style={{ flex: 1, height: '1px', backgroundColor: '#e5e7eb' }}></div>
+                <span style={{ color: '#6b7280', fontSize: '14px' }}>O continúa con</span>
+                <div style={{ flex: 1, height: '1px', backgroundColor: '#e5e7eb' }}></div>
+              </div>
+
+              {/* Botón de Google */}
+              <button
+                type="button"
+                onClick={handleGoogleLogin}
+                className="btn btn-outline btn-lg btn-block hover-lift"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '12px',
+                  marginBottom: '16px'
+                }}
+              >
+                <FcGoogle size={24} />
+                <span style={{ fontWeight: 500 }}>Continuar con Google</span>
+              </button>
+
               {/* Footer */}
               <div className="auth-footer">
                 <p className="text-muted">
@@ -358,10 +405,10 @@ function Login() {
                   >
                     {resendCooldown > 0 ? (
                       `Reenviar código en ${resendCooldown}s`
-                  ) : (
-                    'Reenviar código'
-                  )}
-                </button>
+                    ) : (
+                      'Reenviar código'
+                    )}
+                  </button>
                 )}
 
                 {/* Back Button */}
