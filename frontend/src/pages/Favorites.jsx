@@ -7,6 +7,8 @@ import './Favorites.css';
 const Favorites = () => {
   const [favorites, setFavorites] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [addedId, setAddedId] = useState(null);
   const { addToCart } = useCart();
   const navigate = useNavigate();
 
@@ -20,7 +22,8 @@ const Favorites = () => {
       const data = await favoriteService.getFavorites();
       setFavorites(data.favorites || []);
     } catch (error) {
-      console.error('Error cargando favoritos:', error);
+      console.error('Error cargando favoritos:', error?.message);
+      setError('No se pudieron cargar tus favoritos');
     } finally {
       setLoading(false);
     }
@@ -41,9 +44,10 @@ const Favorites = () => {
       id: product.id,
       name: product.name,
       price: parseFloat(product.price), 
-      image_url: product.image_url,
-      quantity: 1
+      image_url: product.image_url
     }, 1);
+    setAddedId(product.id);
+    setTimeout(() => setAddedId(null), 2000);
   };
 
   if (loading) {
@@ -64,7 +68,9 @@ const Favorites = () => {
         <p>{favorites.length} {favorites.length === 1 ? 'producto' : 'productos'}</p>
       </div>
 
-      {favorites.length === 0 ? (
+      {error && <p className="alert alert-error">⚠️ {error}</p>}
+
+      {error ? null : favorites.length === 0 ? (
         <div className="empty-favorites">
           <div className="empty-icon">💔</div>
           <h2>No tienes favoritos aún</h2>
@@ -85,7 +91,7 @@ const Favorites = () => {
                 ❌
               </button>
 
-              <img src={product.image_url} alt={product.name} />
+              <img src={product.image_url || '/logo.svg'} alt={product.name} />
 
               <div className="favorite-info">
                 <h3>{product.name}</h3>
@@ -95,8 +101,10 @@ const Favorites = () => {
                   <button
                     className="btn-add-to-cart"
                     onClick={() => handleAddToCart(product)}
+                    disabled={!product.is_available}
+                    style={product.is_available ? undefined : { opacity: 0.5, cursor: 'not-allowed' }}
                   >
-                    🛒 Agregar
+                    {!product.is_available ? 'No disponible' : addedId === product.id ? '✓ Agregado' : '🛒 Agregar'}
                   </button>
                 </div>
               </div>

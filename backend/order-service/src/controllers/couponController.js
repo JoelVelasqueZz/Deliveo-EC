@@ -65,7 +65,9 @@ const couponController = {
       const result = await pool.query(query, [userId]);
 
       // Agregar información de disponibilidad
-      const couponsWithStatus = result.rows.map(coupon => {
+      // El de primera compra deja de ofrecerse a quien ya compró, salvo como "ya usado"
+      const ofrecidos = result.rows.filter(c => c.trigger_type !== 'first_purchase' || isFirstPurchase || Number(c.times_used) > 0);
+      const couponsWithStatus = ofrecidos.map(coupon => {
         const timesUsed = parseInt(coupon.times_used) || 0;
         const usesRemaining = parseInt(coupon.uses_remaining) || 0;
         const isExhausted = usesRemaining <= 0;

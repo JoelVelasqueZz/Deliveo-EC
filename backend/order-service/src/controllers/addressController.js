@@ -1,5 +1,31 @@
 const pool = require('../config/database');
 
+const texto = (valor) => (typeof valor === 'string' ? valor.trim() : '');
+
+// Limpia y comprueba los datos; los máximos son los de la tabla
+const leerDireccion = (body) => {
+  const d = {
+    street: texto(body.street), city: texto(body.city),
+    postal_code: texto(body.postal_code), reference: texto(body.reference)
+  };
+  if (!d.street || !d.city) return { error: 'Calle y ciudad son requeridos' };
+  if (d.street.length > 255 || d.city.length > 100 || d.postal_code.length > 20 || d.reference.length > 255) {
+    return { error: 'La dirección es demasiado larga' };
+  }
+  return d;
+};
+
+// Deja una sola predeterminada. Si la dirección no es del usuario, no cambia nada.
+const hacerPredeterminada = async (id, user_id) => {
+  const result = await pool.query(
+    `UPDATE addresses SET is_default = (id = $1)
+     WHERE user_id = $2 AND EXISTS (SELECT 1 FROM addresses WHERE id = $1 AND user_id = $2)
+     RETURNING *`,
+    [id, user_id]
+  );
+  return result.rows.find((fila) => fila.id === id);
+};
+
 // Obtener todas las direcciones del usuario
 const getUserAddresses = async (req, res) => {
   try {
@@ -26,32 +52,20 @@ const getUserAddresses = async (req, res) => {
 const createAddress = async (req, res) => {
   try {
     const user_id = req.user.userId || req.user.id;
-    const { street, city, postal_code, reference, is_default } = req.body;
-
-    // Validaciones
-    if (!street || !city) {
-      return res.status(400).json({ error: 'Calle y ciudad son requeridos' });
-    }
-
-    // Si se marca como predeterminada, quitar ese flag de las demás
-    if (is_default) {
-      await pool.query(
-        'UPDATE addresses SET is_default = false WHERE user_id = $1',
-        [user_id]
-      );
-    }
+    const d = leerDireccion(req.body);
+    if (d.error) return res.status(400).json({ error: d.error });
 
     const result = await pool.query(
-      `INSERT INTO addresses (user_id, street, city, postal_code, reference, is_default)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO addresses (user_id, street, city, postal_code, reference)
+       VALUES ($1, $2, $3, $4, $5)
        RETURNING *`,
-      [user_id, street, city, postal_code, reference, is_default || false]
+      [user_id, d.street, d.city, d.postal_code, d.reference]
     );
+    const address = req.body.is_default === true
+      ? await hacerPredeterminada(result.rows[0].id, user_id)
+      : result.rows[0];
 
-    res.status(201).json({
-      success: true,
-      address: result.rows[0]
-    });
+    res.status(201).json({ success: true, address });
   } catch (error) {
     console.error('❌ [Addresses] Error:', error.message);
     res.status(500).json({ error: 'Error al crear dirección' });
@@ -63,24 +77,23 @@ const updateAddress = async (req, res) => {
   try {
     const { id } = req.params;
     const user_id = req.user.userId || req.user.id;
-    const { street, city, postal_code, reference } = req.body;
+    const d = leerDireccion(req.body);
+    if (d.error) return res.status(400).json({ error: d.error });
 
     const result = await pool.query(
       `UPDATE addresses
-       SET street = $1, city = $2, postal_code = $3, reference = $4, updated_at = NOW()
-       WHERE id = $5 AND user_id = $6
+       SET street = $1, city = $2, postal_code = $3, reference = $4, is_default = COALESCE($5, is_default)
+       WHERE id = $6 AND user_id = $7
        RETURNING *`,
-      [street, city, postal_code, reference, id, user_id]
+      [d.street, d.city, d.postal_code, d.reference, req.body.is_default === false ? false : null, id, user_id]
     );
 
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Dirección no encontrada' });
     }
 
-    res.json({
-      success: true,
-      address: result.rows[0]
-    });
+    const address = req.body.is_default === true ? await hacerPredeterminada(id, user_id) : result.rows[0];
+    res.json({ success: true, address });
   } catch (error) {
     console.error('❌ [Addresses] Error:', error.message);
     res.status(500).json({ error: 'Error al actualizar dirección' });
@@ -93,29 +106,12 @@ const setDefaultAddress = async (req, res) => {
     const { id } = req.params;
     const user_id = req.user.userId || req.user.id;
 
-    // Quitar predeterminada de todas
-    await pool.query(
-      'UPDATE addresses SET is_default = false WHERE user_id = $1',
-      [user_id]
-    );
-
-    // Marcar esta como predeterminada
-    const result = await pool.query(
-      `UPDATE addresses
-       SET is_default = true
-       WHERE id = $1 AND user_id = $2
-       RETURNING *`,
-      [id, user_id]
-    );
-
-    if (result.rows.length === 0) {
+    const address = await hacerPredeterminada(id, user_id);
+    if (!address) {
       return res.status(404).json({ error: 'Dirección no encontrada' });
     }
 
-    res.json({
-      success: true,
-      address: result.rows[0]
-    });
+    res.json({ success: true, address });
   } catch (error) {
     console.error('❌ [Addresses] Error:', error.message);
     res.status(500).json({ error: 'Error al establecer dirección predeterminada' });

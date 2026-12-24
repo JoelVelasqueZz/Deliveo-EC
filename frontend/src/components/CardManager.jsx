@@ -67,7 +67,7 @@ const CardManager = () => {
       loadCards();
     } catch (error) {
       console.error('Error guardando tarjeta:', error);
-      alert('Error al guardar tarjeta');
+      alert(error.response?.data?.error || 'Error al guardar tarjeta');
     }
   };
 
@@ -79,7 +79,7 @@ const CardManager = () => {
       loadCards();
     } catch (error) {
       console.error('Error:', error);
-      alert('Error al actualizar tarjeta');
+      alert(error.response?.data?.error || 'Error al actualizar tarjeta');
     }
   };
 
@@ -93,7 +93,7 @@ const CardManager = () => {
       loadCards();
     } catch (error) {
       console.error('Error:', error);
-      alert('Error al eliminar tarjeta');
+      alert(error.response?.data?.error || 'Error al eliminar tarjeta');
     }
   };
 
@@ -161,7 +161,7 @@ const CardManager = () => {
                 onChange={handleInputChange}
                 placeholder="1234"
                 maxLength="4"
-                pattern="\d{4}"
+                pattern="[0-9]{4}"
                 required
               />
             </div>

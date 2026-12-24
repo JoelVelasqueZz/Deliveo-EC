@@ -1,5 +1,8 @@
 const pool = require('../config/database');
 
+// Lo que un cliente puede ver y pedir: ni productos agotados ni de categorías desactivadas
+const EN_VENTA = 'p.is_available = true AND COALESCE(c.is_active, true)';
+
 // ============================================
 // OBTENER TODAS LAS CATEGORÍAS
 // ============================================
@@ -62,7 +65,7 @@ const getProducts = async (req, res) => {
              c.id as category_id, c.name as category_name
       FROM products p
       LEFT JOIN categories c ON p.category_id = c.id
-      WHERE p.is_available = true
+      WHERE ${EN_VENTA}
     `;
     const values = [];
     let paramCount = 1;
@@ -103,7 +106,7 @@ const getProductById = async (req, res) => {
               c.id as category_id, c.name as category_name
        FROM products p
        LEFT JOIN categories c ON p.category_id = c.id
-       WHERE p.id = $1`,
+       WHERE p.id = $1 AND ${EN_VENTA}`,
       [id]
     );
 
@@ -143,7 +146,8 @@ const getProductsByCategory = async (req, res) => {
       `SELECT p.id, p.name, p.description, p.price, p.image_url, 
               p.is_available, p.preparation_time, p.calories
        FROM products p
-       WHERE p.category_id = $1 AND p.is_available = true
+       LEFT JOIN categories c ON p.category_id = c.id
+       WHERE p.category_id = $1 AND ${EN_VENTA}
        ORDER BY p.name ASC`,
       [categoryId]
     );
@@ -172,7 +176,7 @@ const searchProducts = async (req, res) => {
       });
     }
 
-    const searchTerm = `%${q.toLowerCase()}%`;
+    const searchTerm = `%${q.trim().toLowerCase()}%`;
 
     const result = await pool.query(
       `SELECT p.id, p.name, p.description, p.price, p.image_url, 
@@ -181,7 +185,7 @@ const searchProducts = async (req, res) => {
        FROM products p
        LEFT JOIN categories c ON p.category_id = c.id
        WHERE (LOWER(p.name) LIKE $1 OR LOWER(p.description) LIKE $1)
-       AND p.is_available = true
+       AND ${EN_VENTA}
        ORDER BY p.name ASC
        LIMIT 20`,
       [searchTerm]
@@ -336,7 +340,7 @@ const createProduct = async (req, res) => {
       return res.status(400).json({ error: 'El nombre es requerido' });
     }
 
-    if (!price || parseFloat(price) <= 0) {
+    if (!(parseFloat(price) > 0)) {
       return res.status(400).json({ error: 'El precio debe ser mayor a 0' });
     }
 
@@ -384,7 +388,7 @@ const updateProduct = async (req, res) => {
       return res.status(400).json({ error: 'El nombre es requerido' });
     }
 
-    if (!price || parseFloat(price) <= 0) {
+    if (!(parseFloat(price) > 0)) {
       return res.status(400).json({ error: 'El precio debe ser mayor a 0' });
     }
 
@@ -566,7 +570,7 @@ const createExtra = async (req, res) => {
       return res.status(400).json({ error: 'El nombre es requerido' });
     }
 
-    if (!price || parseFloat(price) < 0) {
+    if (!(parseFloat(price) >= 0)) {
       return res.status(400).json({ error: 'El precio debe ser mayor o igual a 0' });
     }
 
@@ -600,7 +604,7 @@ const updateExtra = async (req, res) => {
       return res.status(400).json({ error: 'El nombre es requerido' });
     }
 
-    if (!price || parseFloat(price) < 0) {
+    if (!(parseFloat(price) >= 0)) {
       return res.status(400).json({ error: 'El precio debe ser mayor o igual a 0' });
     }
 

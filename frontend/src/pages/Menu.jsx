@@ -53,13 +53,10 @@ function Menu() {
       setError(''); // Limpiar errores previos
       let data;
       if (categoryId) {
-        console.log('🏷️ Cargando productos de categoría:', categoryId);
         data = await menuService.getProductsByCategory(categoryId);
       } else {
-        console.log('📦 Cargando todos los productos');
         data = await menuService.getProducts();
       }
-      console.log('✅ Productos recibidos:', data.products?.length || 0);
       setProducts(data.products || []);
     } catch (err) {
       setError('Error al cargar productos');
@@ -80,12 +77,17 @@ function Menu() {
   };
 
   const handleSearch = async () => {
+    if (!searchTerm.trim()) {
+      handleShowAll();
+      return;
+    }
     if (searchTerm.trim().length < 2) {
       setError('Escribe al menos 2 caracteres para buscar');
       return;
     }
     try {
       setLoading(true);
+      setError('');
       const data = await menuService.searchProducts(searchTerm);
       setProducts(data.products);
       setSelectedCategory(null);
@@ -158,7 +160,7 @@ function Menu() {
               placeholder="Buscar productos..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
+              onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
               className="input input-lg"
             />
             <button onClick={handleSearch} className="btn btn-primary hover-lift">
@@ -226,7 +228,7 @@ function Menu() {
                 <Link to={`/product/${product.id}`} className="product-link">
                   <div className="product-image-container">
                     <img
-                      src={product.image_url || 'https://via.placeholder.com/200'}
+                      src={product.image_url || '/logo.svg'}
                       alt={product.name}
                       className="product-image"
                     />

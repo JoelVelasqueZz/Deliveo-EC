@@ -3,97 +3,46 @@ import { useNavigate } from 'react-router-dom';
 import couponService from '../services/couponService';
 import './Promociones.css';
 
+// Cuándo se podrá usar un cupón que hoy no está disponible
+const getNextAvailableText = (coupon) => {
+  if (coupon.is_available_today) return null;
+  const today = new Date().getDay();
+  const daysUntil = (day) => ((day - today + 7) % 7) || 7;
+  const inDays = (n) => `en ${n} ${n === 1 ? 'día' : 'días'}`;
+
+  if (coupon.day_of_week !== null) {
+    const days = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+    return `Próximo ${days[coupon.day_of_week]}: ${inDays(daysUntil(coupon.day_of_week))}`;
+  }
+  return coupon.is_weekend_only ? `Próximo fin de semana: ${inDays(daysUntil(6))}` : null;
+};
+
 function Promociones() {
   const navigate = useNavigate();
   const [coupons, setCoupons] = useState([]);
   const [loading, setLoading] = useState(true);
   const [copiedCode, setCopiedCode] = useState(null);
+  const [error, setError] = useState('');
 
   useEffect(() => {
+    const loadCoupons = async () => {
+      try {
+        // Ya viene categorizado del backend con is_available_today y is_exhausted
+        const data = await couponService.getAvailableCoupons();
+        setCoupons((data.coupons || []).map((coupon) => ({
+          ...coupon,
+          nextAvailableText: getNextAvailableText(coupon)
+        })));
+      } catch (error) {
+        console.error('❌ Error al cargar cupones:', error?.message);
+        setError('No se pudieron cargar las promociones. Recarga la página para intentarlo de nuevo');
+      } finally {
+        setLoading(false);
+      }
+    };
+
     loadCoupons();
   }, []);
-
-  const loadCoupons = async () => {
-    try {
-      setLoading(true);
-      const data = await couponService.getAvailableCoupons();
-
-      // Ya viene categorizado del backend con is_available_today y is_exhausted
-      const categorized = (data.coupons || []).map(coupon => ({
-        ...coupon,
-        nextAvailableText: getNextAvailableText(coupon, new Date().getDay())
-      }));
-
-      // Ordenar: disponibles hoy primero, luego no agotados, luego agotados
-      categorized.sort((a, b) => {
-        if (a.is_exhausted && !b.is_exhausted) return 1;
-        if (!a.is_exhausted && b.is_exhausted) return -1;
-        if (a.is_available_today && !b.is_available_today) return -1;
-        if (!a.is_available_today && b.is_available_today) return 1;
-        return 0;
-      });
-
-      setCoupons(categorized);
-    } catch (error) {
-      console.error('❌ Error al cargar cupones:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const isAvailableToday = (coupon, today, isWeekend) => {
-    // Cupones sin restricción de día
-    if (!coupon.day_of_week && !coupon.is_weekend_only && !coupon.trigger_type) {
-      return true;
-    }
-
-    // Cupones de primera compra (depende del usuario, asumimos disponible)
-    if (coupon.trigger_type === 'first_purchase') {
-      return true;
-    }
-
-    // Cupones manuales sin restricción de día
-    if (coupon.trigger_type === 'manual' && !coupon.day_of_week && !coupon.is_weekend_only) {
-      return true;
-    }
-
-    // Cupones de día específico
-    if (coupon.day_of_week !== null) {
-      return coupon.day_of_week === today;
-    }
-
-    // Cupones de fin de semana
-    if (coupon.is_weekend_only) {
-      return isWeekend;
-    }
-
-    return true;
-  };
-
-  const getNextAvailableText = (coupon, today, isWeekend) => {
-    // Si está disponible hoy, no mostrar texto
-    if (isAvailableToday(coupon, today, isWeekend)) {
-      return null;
-    }
-
-    // Cupones de día específico
-    if (coupon.day_of_week !== null) {
-      const days = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-      let daysUntil = coupon.day_of_week - today;
-      if (daysUntil <= 0) daysUntil += 7;
-
-      return `Próximo ${days[coupon.day_of_week]}: en ${daysUntil} ${daysUntil === 1 ? 'día' : 'días'}`;
-    }
-
-    // Cupones de fin de semana
-    if (coupon.is_weekend_only) {
-      let daysUntil = 6 - today; // Días hasta sábado
-      if (daysUntil <= 0) daysUntil += 7;
-      return `Próximo fin de semana: en ${daysUntil} ${daysUntil === 1 ? 'día' : 'días'}`;
-    }
-
-    return null;
-  };
 
   const copyCode = (code) => {
     navigator.clipboard.writeText(code);
@@ -147,7 +96,7 @@ function Promociones() {
 
         {coupons.length === 0 ? (
           <div className="no-coupons">
-            <p>No hay promociones disponibles en este momento</p>
+            <p>{error || 'No hay promociones disponibles en este momento'}</p>
           </div>
         ) : (
           <>
@@ -268,7 +217,7 @@ function Promociones() {
                       </div>
 
                       <div className="upcoming-notice">
-                        No disponible hoy - {coupon.nextAvailableText}
+                        No disponible hoy{coupon.nextAvailableText && ` - ${coupon.nextAvailableText}`}
                       </div>
                     </div>
                   ))}

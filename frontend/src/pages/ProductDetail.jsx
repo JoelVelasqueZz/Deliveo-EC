@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { menuService } from '../services/menuService';
-import { useCart } from '../context/CartContext';
+import { useCart, MAX_POR_PRODUCTO } from '../context/CartContext';
 import './ProductDetail.css';
 
 function ProductDetail() {
@@ -23,8 +23,8 @@ function ProductDetail() {
         const data = await menuService.getProductById(id);
         setProduct(data.product);
       } catch (err) {
-        setError('Error al cargar el producto');
-        console.error(err);
+        setError(err.response?.status === 404 ? 'Este producto ya no está disponible' : 'Error al cargar el producto');
+        console.error('Error al cargar el producto:', err?.message);
       } finally {
         setLoading(false);
       }
@@ -127,7 +127,7 @@ function ProductDetail() {
           <div className="product-image-section">
             <div className="image-wrapper card card-elevated">
               <img
-                src={product.image_url || 'https://via.placeholder.com/400'}
+                src={product.image_url || '/logo.svg'}
                 alt={product.name}
                 className="product-image"
               />
@@ -196,6 +196,7 @@ function ProductDetail() {
                   <span className="quantity-display">{quantity}</span>
                   <button
                     onClick={() => setQuantity(quantity + 1)}
+                    disabled={quantity >= MAX_POR_PRODUCTO}
                     className="quantity-btn btn-gradient hover-lift"
                   >
                     +

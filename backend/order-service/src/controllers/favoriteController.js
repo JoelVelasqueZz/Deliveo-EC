@@ -10,9 +10,10 @@ const getUserFavorites = async (req, res) => {
         f.id as favorite_id,
         f.created_at,
         p.*,
-        p.image_url as image  
+        (p.is_available AND COALESCE(c.is_active, true)) as is_available
        FROM favorites f
        INNER JOIN products p ON f.product_id = p.id
+       LEFT JOIN categories c ON p.category_id = c.id
        WHERE f.user_id = $1
        ORDER BY f.created_at DESC`,
       [user_id]
