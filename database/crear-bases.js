@@ -7,8 +7,6 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { Writable } = require('stream');
-const readline = require('readline');
 const C = require('./comun');
 
 const opcion = (nombre) => process.argv.includes(`--${nombre}`);
@@ -16,20 +14,14 @@ const USUARIO_PRUEBAS = 'deliveo_pruebas';
 const ENV_PRUEBAS = path.join(C.RAIZ, 'pruebas/.env');
 const nuevaClave = () => crypto.randomBytes(32).toString('base64url');
 
-const preguntar = (texto, { oculto = false } = {}) => new Promise((ok) => {
-  const salida = new Writable({ write(trozo, _, listo) { if (!salida.muda) process.stdout.write(trozo); listo(); } });
-  const rl = readline.createInterface({ input: process.stdin, output: salida, terminal: true });
-  rl.question(texto, (respuesta) => { rl.close(); if (oculto) process.stdout.write('\n'); ok(respuesta.trim()); });
-  salida.muda = oculto;
-});
-
 async function urlAdmin() {
   if (process.env.ADMIN_DATABASE_URL) return new URL(process.env.ADMIN_DATABASE_URL);
   const url = new URL('postgresql://localhost:5432/postgres');
-  url.hostname = await preguntar('Servidor PostgreSQL [localhost]: ') || 'localhost';
-  url.port = await preguntar('Puerto [5432]: ') || '5432';
-  url.username = await preguntar('Usuario administrador [postgres]: ') || 'postgres';
-  url.password = encodeURIComponent(await preguntar('Contraseña (no se muestra ni se guarda): ', { oculto: true }));
+  url.hostname = await C.preguntar('Servidor PostgreSQL [localhost]: ') || 'localhost';
+  url.port = await C.preguntar('Puerto [5432]: ') || '5432';
+  url.username = await C.preguntar('Usuario administrador [postgres]: ') || 'postgres';
+  url.password = encodeURIComponent(await C.preguntar('Contraseña (no se muestra ni se guarda): ', { oculto: true }));
+  C.dejarDePreguntar();
   return url;
 }
 

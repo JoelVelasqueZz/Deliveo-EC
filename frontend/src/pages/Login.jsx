@@ -44,6 +44,8 @@ function Login() {
     const googleError = searchParams.get('error');
     if (googleError === 'google_auth_failed') {
       setError('Error al autenticar con Google. Por favor, intenta nuevamente.');
+    } else if (googleError === 'google_no_configurado') {
+      setError('Entrar con Google no está configurado. Usa tu correo y contraseña.');
     } else if (googleError === 'google_callback_error') {
       setError('Error en el proceso de autenticación con Google. Intenta de nuevo.');
     }

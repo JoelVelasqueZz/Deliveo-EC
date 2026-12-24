@@ -2,6 +2,8 @@
 // cómo se conectan y cómo se leen y escriben los .env. Nunca muestra una clave.
 const fs = require('fs');
 const path = require('path');
+const readline = require('readline');
+const { Writable } = require('stream');
 
 const RAIZ = path.resolve(__dirname, '..');
 const { Client, Pool } = require(path.join(RAIZ, 'backend/auth-service/node_modules/pg'));
@@ -69,4 +71,21 @@ const aplicarEsquema = async (cliente, parte) => {
   try { await cliente.query(sql); await cliente.query('COMMIT'); } catch (error) { await cliente.query('ROLLBACK'); throw error; }
 };
 
-module.exports = { RAIZ, PREFIJO, REPARTO, PARTES, SERVICIOS, Client, Pool, nombreBase, rutaEnv, leerVariable, ponerVariables, urlDeParte, conectar, aplicarEsquema };
+// Preguntas por la terminal. También acepta las respuestas por una tubería, una por línea.
+let entrada;
+const preguntar = async (texto, { oculto = false } = {}) => {
+  if (!entrada) {
+    const salida = new Writable({ write(trozo, _, listo) { if (!salida.muda) process.stdout.write(trozo); listo(); } });
+    const rl = readline.createInterface({ input: process.stdin, output: salida, terminal: process.stdin.isTTY });
+    entrada = { salida, rl, lineas: rl[Symbol.asyncIterator]() };
+  }
+  process.stdout.write(texto);
+  entrada.salida.muda = oculto;
+  const { value = '' } = await entrada.lineas.next();
+  entrada.salida.muda = false;
+  if (oculto) process.stdout.write('\n');
+  return value.trim();
+};
+const dejarDePreguntar = () => { entrada?.rl.close(); entrada = null; };
+
+module.exports = { RAIZ, PREFIJO, REPARTO, PARTES, SERVICIOS, Client, Pool, nombreBase, rutaEnv, leerVariable, ponerVariables, urlDeParte, conectar, aplicarEsquema, preguntar, dejarDePreguntar };

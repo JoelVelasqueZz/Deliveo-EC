@@ -51,6 +51,12 @@ router.get('/admin/users', authMiddleware, isAdmin, authController.getAllUsers);
 // Obtener conteo de usuarios (para admin)
 router.get('/admin/users-count', authMiddleware, isAdmin, authController.getUsersCount);
 
+// Sin credenciales de Google se vuelve al inicio de sesión con un aviso
+router.use('/google', (req, res, next) => {
+  if (passport.googleActivo || req.method !== 'GET') return next();
+  res.redirect(`${process.env.FRONTEND_URL}/login?error=google_no_configurado`);
+});
+
 // Ruta para iniciar autenticación con Google
 router.get(
   '/google',

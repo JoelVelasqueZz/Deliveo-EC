@@ -30,7 +30,9 @@ const estadoEnCookie = {
   }
 };
 
-passport.use(
+// Sin credenciales la librería no arranca: el servicio funciona igual, sin el botón de Google.
+passport.googleActivo = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+if (passport.googleActivo) passport.use(
   new GoogleStrategy(
     {
       clientID: process.env.GOOGLE_CLIENT_ID,
