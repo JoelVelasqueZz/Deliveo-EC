@@ -15,14 +15,18 @@ if (!/^deliveo_[a-z0-9_]*$/.test(PREFIJO)) throw new Error('DELIVEO_PREFIJO debe
 // Cada servicio con datos tiene su base y un usuario con el mismo nombre.
 const REPARTO = {
   autenticacion: { servicio: 'ms1-autenticacion', tablas: ['users', 'refresh_tokens', 'password_reset_tokens', 'two_factor_codes'] },
-  menu: { servicio: 'ms2-menu', tablas: ['restaurants', 'categories', 'products', 'product_extras', 'favorites'] },
+  menu: { servicio: 'ms2-menu', tablas: ['restaurants', 'restaurant_hours', 'categories', 'products', 'product_extras', 'favorites'] },
   pedidos: {
     servicio: 'ms3-pedidos',
-    tablas: ['addresses', 'coupons', 'orders', 'order_items', 'order_item_extras', 'order_status_history', 'coupon_usage', 'notifications', 'pending_events'],
+    tablas: ['addresses', 'coupons', 'orders', 'order_items', 'order_item_extras', 'order_status_history', 'coupon_usage', 'notifications', 'pending_events',
+      'courier_cash_receipts', 'settlements', 'reviews', 'review_products', 'order_issues', 'order_events', 'courier_locations'],
   },
   pagos: { servicio: 'ms4-pagos', tablas: ['payments', 'saved_cards', 'pending_events'] },
 };
 const PARTES = Object.keys(REPARTO);
+// Las que no existían en la base antigua, cuando todo estaba junto: migrar.js no las busca allí.
+const TABLAS_NUEVAS = ['restaurants', 'restaurant_hours', 'pending_events', 'courier_cash_receipts', 'settlements', 'reviews',
+  'review_products', 'order_issues', 'order_events', 'courier_locations'];
 const nombreBase = (parte) => PREFIJO + parte;
 const SERVICIOS = ['ms0-api-gateway', ...PARTES.map((p) => REPARTO[p].servicio)];
 
@@ -57,18 +61,28 @@ const urlDeParte = (parte) => {
   return url;
 };
 
+// Las fechas son de Ecuador en cualquier computadora
+const ZONA = 'America/Guayaquil';
 const conectar = async (url, { soloLectura = false } = {}) => {
-  const cliente = new Client({ connectionString: url, ...(soloLectura && { options: '-c default_transaction_read_only=on' }) });
+  const cliente = new Client({ connectionString: url, options: `-c TimeZone=${ZONA}${soloLectura ? ' -c default_transaction_read_only=on' : ''}` });
   cliente.on('error', () => {});
   await cliente.connect();
   return cliente;
 };
 
-/** Crea las tablas de una base vacía. */
-const aplicarEsquema = async (cliente, parte) => {
-  const sql = fs.readFileSync(path.join(__dirname, `${parte}.sql`), 'utf8');
+// El esquema de una base es su archivo inicial más los cambios posteriores, en orden.
+// Una instalación nueva y una actualizada pasan por los mismos archivos: así terminan iguales.
+const CAMBIOS = path.join(__dirname, 'cambios');
+const leerSql = (...ruta) => fs.readFileSync(path.join(...ruta), 'utf8');
+const leerCambio = (cambio, parte) => leerSql(CAMBIOS, cambio, `${parte}.sql`);
+
+/** Crea las tablas de una base vacía. Con cambios = [] queda como antes de la sesión 5. */
+const aplicarEsquema = async (cliente, parte, cambios = fs.readdirSync(CAMBIOS).sort()) => {
   await cliente.query('BEGIN');
-  try { await cliente.query(sql); await cliente.query('COMMIT'); } catch (error) { await cliente.query('ROLLBACK'); throw error; }
+  try {
+    for (const sql of [leerSql(__dirname, `${parte}.sql`), ...cambios.map((c) => leerCambio(c, parte))]) await cliente.query(sql);
+    await cliente.query('COMMIT');
+  } catch (error) { await cliente.query('ROLLBACK'); throw error; }
 };
 
 // Preguntas por la terminal. También acepta las respuestas por una tubería, una por línea.
@@ -88,4 +102,4 @@ const preguntar = async (texto, { oculto = false } = {}) => {
 };
 const dejarDePreguntar = () => { entrada?.rl.close(); entrada = null; };
 
-module.exports = { RAIZ, PREFIJO, REPARTO, PARTES, SERVICIOS, Client, Pool, nombreBase, rutaEnv, leerVariable, ponerVariables, urlDeParte, conectar, aplicarEsquema, preguntar, dejarDePreguntar };
+module.exports = { RAIZ, PREFIJO, ZONA, REPARTO, PARTES, TABLAS_NUEVAS, leerCambio, SERVICIOS, Client, Pool, nombreBase, rutaEnv, leerVariable, ponerVariables, urlDeParte, conectar, aplicarEsquema, preguntar, dejarDePreguntar };

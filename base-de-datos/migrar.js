@@ -9,7 +9,7 @@ const C = require('./comun');
 
 const NOMBRE_RESTAURANTE = 'Restaurante principal';
 const MAPA = Object.fromEntries(C.PARTES.flatMap((parte) => C.REPARTO[parte].tablas
-  .filter((t) => !['restaurants', 'pending_events'].includes(t)).map((t) => [t, parte])));
+  .filter((t) => !C.TABLAS_NUEVAS.includes(t)).map((t) => [t, parte])));
 const NO_SE_COPIAN = { orders: ['payment_token'] }; // sin uso y vacía
 const SUMAS = {
   orders: ['subtotal', 'delivery_fee', 'tax', 'discount_amount', 'total'],
@@ -143,7 +143,7 @@ async function comprobarQueSePuedeVaciar(datos, destinos) {
     if (url && new URL(url).pathname === new URL(C.urlDeParte(parte)).pathname) {
       throw new Error(`${C.REPARTO[parte].servicio} ya usa la base nueva: rehacer la copia borraría lo hecho desde entonces`);
     }
-    for (const tabla of C.REPARTO[parte].tablas.filter((t) => t !== 'restaurants')) {
+    for (const tabla of C.REPARTO[parte].tablas.filter((t) => !['restaurants', 'restaurant_hours'].includes(t))) {
       const conocidas = new Set((datos[tabla] || []).map((f) => f.id));
       const propias = (await leer(destinos[parte], tabla)).filter((f) => !conocidas.has(f.id));
       if (propias.length) throw new Error(`${C.nombreBase(parte)}.${tabla} tiene ${propias.length} filas que no están en la base antigua. No se borra nada`);

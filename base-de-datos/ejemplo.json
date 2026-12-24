@@ -1,305 +1,781 @@
 {
-  "restaurante": "Restaurante principal",
-  "categorias": [
+  "restaurantes": [
     {
-      "name": "Hamburguesas",
-      "description": "Deliciosas hamburguesas artesanales con ingredientes frescos y de la mejor calidad",
+      "name": "La Esquina Naranja",
+      "description": "Hamburguesas, pollo frito y pizzas a cualquier hora",
+      "cuisine": "Comida rápida",
       "image_url": "/imagenes/categorias/hamburguesas.png",
-      "productos": [
+      "address": "Av. de Ejemplo 100 y Calle Primera",
+      "city": "Guayaquil",
+      "min_order": 0,
+      "prep_minutes": 20,
+      "horarios": [
+        { "dias": [0, 1, 2, 3, 4, 5, 6], "abre": "00:00", "cierra": "00:00" }
+      ],
+      "categorias": [
         {
-          "name": "Burger BBQ",
-          "description": "Carne de res 200g, queso ahumado, aros de cebolla, tocino, salsa BBQ",
-          "price": 8.75,
-          "image_url": "/imagenes/productos/hamburguesa-bbq.png",
-          "preparation_time": 16,
-          "calories": 820,
-          "extras": []
-        },
-        {
-          "name": "Burger Clásica",
-          "description": "Carne de res 200g, lechuga, tomate, cebolla, queso cheddar, salsa especial",
-          "price": 3.5,
-          "image_url": "/imagenes/productos/hamburguesa-clasica.png",
-          "preparation_time": 10,
-          "calories": 650,
-          "extras": [
-            { "name": "Extra Carne", "price": 1.5 },
-            { "name": "Extra Queso", "price": 1 },
-            { "name": "Extra tocino", "price": 1 }
+          "name": "Hamburguesas",
+          "description": "Deliciosas hamburguesas artesanales con ingredientes frescos y de la mejor calidad",
+          "image_url": "/imagenes/categorias/hamburguesas.png",
+          "productos": [
+            {
+              "name": "Burger BBQ",
+              "description": "Carne de res 200g, queso ahumado, aros de cebolla, tocino, salsa BBQ",
+              "price": 8.75,
+              "image_url": "/imagenes/productos/hamburguesa-bbq.png",
+              "preparation_time": 16,
+              "calories": 820,
+              "extras": []
+            },
+            {
+              "name": "Burger Clásica",
+              "description": "Carne de res 200g, lechuga, tomate, cebolla, queso cheddar, salsa especial",
+              "price": 3.5,
+              "image_url": "/imagenes/productos/hamburguesa-clasica.png",
+              "preparation_time": 10,
+              "calories": 650,
+              "extras": [
+                { "name": "Extra Carne", "price": 1.5 },
+                { "name": "Extra Queso", "price": 1 },
+                { "name": "Extra tocino", "price": 1 }
+              ]
+            },
+            {
+              "name": "Burger Doble",
+              "description": "Doble carne de res 200g cada una, doble queso, tocino, cebolla caramelizada",
+              "price": 7,
+              "image_url": "/imagenes/productos/hamburguesa-doble.png",
+              "preparation_time": 15,
+              "calories": 980,
+              "extras": []
+            },
+            {
+              "name": "Burger Vegetariana",
+              "description": "Hamburguesa de lentejas y quinoa, aguacate, lechuga, tomate, mayonesa vegana",
+              "price": 9.25,
+              "image_url": "/imagenes/productos/hamburguesa-vegetariana.png",
+              "preparation_time": 14,
+              "calories": 450,
+              "extras": []
+            }
           ]
         },
         {
-          "name": "Burger Doble",
-          "description": "Doble carne de res 200g cada una, doble queso, tocino, cebolla caramelizada",
-          "price": 7,
-          "image_url": "/imagenes/productos/hamburguesa-doble.png",
-          "preparation_time": 15,
-          "calories": 980,
-          "extras": []
+          "name": "Pollo Frito",
+          "description": "Pollo crujiente por fuera, jugoso por dentro. Receta secreta de especias",
+          "image_url": "/imagenes/categorias/pollo-frito.png",
+          "productos": [
+            {
+              "name": "Alitas Picantes (12 unidades)",
+              "description": "Alitas de pollo crujientes con salsa picante, apio y aderezo ranch",
+              "price": 10.99,
+              "image_url": "/imagenes/productos/alitas-picantes.png",
+              "preparation_time": 18,
+              "calories": 850,
+              "extras": [
+                { "name": "6 Alitas Extra", "price": 5 },
+                { "name": "Papas Fritas", "price": 1.5 },
+                { "name": "Apio Extra", "price": 0.75 },
+                { "name": "Salsa Extra (Buffalo, BBQ, Ranch)", "price": 0.5 }
+              ]
+            },
+            {
+              "name": "Bucket Individual",
+              "description": "4 piezas de pollo, papas medianas, pan, bebida",
+              "price": 9.99,
+              "image_url": "/imagenes/productos/bucket-individual.png",
+              "preparation_time": 15,
+              "calories": 950,
+              "extras": [
+                { "name": "2 Piezas de Pollo Extra", "price": 3.5 },
+                { "name": "Ensalada de Col", "price": 1.25 },
+                { "name": "Salsa Extra", "price": 0.5 },
+                { "name": "Upgrade a Papas Grandes", "price": 1 }
+              ]
+            },
+            {
+              "name": "Combo Familiar",
+              "description": "8 piezas de pollo, papas grandes, ensalada de col, 4 bebidas",
+              "price": 24.99,
+              "image_url": "/imagenes/productos/combo-familiar.png",
+              "preparation_time": 25,
+              "calories": 2400,
+              "extras": [
+                { "name": "Porción Extra de Papas", "price": 2 },
+                { "name": "Salsa Extra", "price": 0.5 }
+              ]
+            },
+            {
+              "name": "Nuggets",
+              "description": "Nuggets de pechuga de pollo empanizados, con salsa a elección",
+              "price": 6.99,
+              "image_url": "/imagenes/productos/nuggets.png",
+              "preparation_time": 11,
+              "calories": 480,
+              "extras": [
+                { "name": "5 Nuggets Extra", "price": 2.5 },
+                { "name": "Papas Fritas", "price": 2 },
+                { "name": "Salsa Extra (BBQ, Ranch, Miel Mostaza, Agridulce)", "price": 0.5 }
+              ]
+            }
+          ]
         },
         {
-          "name": "Burger Vegetariana",
-          "description": "Hamburguesa de lentejas y quinoa, aguacate, lechuga, tomate, mayonesa vegana",
-          "price": 9.25,
-          "image_url": "/imagenes/productos/hamburguesa-vegetariana.png",
-          "preparation_time": 14,
-          "calories": 450,
-          "extras": []
+          "name": "Pizzas",
+          "description": "Pizzas artesanales con masa fresca y los mejores ingredientes italianos",
+          "image_url": "/imagenes/categorias/pizzas.png",
+          "productos": [
+            {
+              "name": "Pizza Cuatro Quesos",
+              "description": "Mozzarella, parmesano, gorgonzola, provolone, sin salsa de tomate",
+              "price": 15.99,
+              "image_url": "/imagenes/productos/pizza-cuatro-quesos.png",
+              "preparation_time": 22,
+              "calories": 1050,
+              "extras": [
+                { "name": "Borde Relleno de Queso", "price": 2 },
+                { "name": "Miel de Trufa", "price": 2.5 },
+                { "name": "Nueces", "price": 1 },
+                { "name": "Rúcula Fresca", "price": 1.25 }
+              ]
+            },
+            {
+              "name": "Pizza Hawaiana",
+              "description": "Salsa de tomate, mozzarella, jamón, piña, orégano",
+              "price": 14.99,
+              "image_url": "/imagenes/productos/pizza-hawaiana.png",
+              "preparation_time": 20,
+              "calories": 850,
+              "extras": [
+                { "name": "Borde Relleno de Queso", "price": 2 },
+                { "name": "Extra Jamón", "price": 1.5 },
+                { "name": "Extra Piña", "price": 1.25 },
+                { "name": "Tocino", "price": 1.5 }
+              ]
+            },
+            {
+              "name": "Pizza Margarita",
+              "description": "Salsa de tomate, mozzarella fresca, albahaca, aceite de oliva",
+              "price": 11.99,
+              "image_url": "/imagenes/productos/pizza-margarita.png",
+              "preparation_time": 20,
+              "calories": 780,
+              "extras": [
+                { "name": "Aceitunas", "price": 1.25 },
+                { "name": "Borde Relleno de Queso", "price": 2 },
+                { "name": "Champiñones", "price": 1 },
+                { "name": "Extra Mozzarella", "price": 1.75 },
+                { "name": "Tomate Cherry", "price": 1.5 }
+              ]
+            },
+            {
+              "name": "Pizza Pepperoni",
+              "description": "Salsa de tomate, mozzarella, pepperoni premium, orégano",
+              "price": 13.99,
+              "image_url": "/imagenes/productos/pizza-pepperoni.png",
+              "preparation_time": 20,
+              "calories": 920,
+              "extras": [
+                { "name": "Borde Relleno de Queso", "price": 2 },
+                { "name": "Extra Pepperoni", "price": 2 },
+                { "name": "Extra Queso", "price": 1.5 },
+                { "name": "Jalapeños", "price": 1 }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Bebidas",
+          "description": "Bebidas frías, calientes y refrescantes para acompañar tu comida",
+          "image_url": "/imagenes/categorias/bebidas.webp",
+          "productos": [
+            {
+              "name": "Agua 600ml",
+              "description": "Agua mineral natural sin gas",
+              "price": 0.5,
+              "image_url": "/imagenes/productos/agua-mineral.png",
+              "preparation_time": 2,
+              "extras": [
+                { "name": "Mineral", "price": 0 }
+              ]
+            },
+            {
+              "name": "Coca Cola 500ml",
+              "description": "Bebida gaseosa refrescante",
+              "price": 1,
+              "image_url": "/imagenes/productos/coca-cola.png",
+              "preparation_time": 15,
+              "calories": 210,
+              "extras": [
+                { "name": "Hielo Extra", "price": 0 },
+                { "name": "Upgrade a 1 Litro", "price": 1 }
+              ]
+            },
+            {
+              "name": "Jugo Natural de Naranja",
+              "description": "Jugo de naranja recién exprimido, sin azúcar añadida",
+              "price": 2.5,
+              "image_url": "/imagenes/productos/jugo-naranja.png",
+              "preparation_time": 3,
+              "calories": 120,
+              "extras": [
+                { "name": "Endulzante Natural (Miel/Stevia)", "price": 0.5 },
+                { "name": "Hielo Frappe", "price": 0.5 },
+                { "name": "Upgrade a Tamaño Grande", "price": 1.25 }
+              ]
+            },
+            {
+              "name": "Limonada Frozen",
+              "description": "Limonada helada con hielo frappe, menta y limón",
+              "price": 2.5,
+              "image_url": "/imagenes/productos/limonada.png",
+              "preparation_time": 5,
+              "calories": 180,
+              "extras": [
+                { "name": "Extra Menta", "price": 0.25 },
+                { "name": "Shot de Jengibre", "price": 0.5 },
+                { "name": "Upgrade a Tamaño Grande", "price": 1 }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Postres",
+          "description": "Endulza tu día con nuestros deliciosos postres caseros",
+          "image_url": "/imagenes/categorias/postres.webp",
+          "productos": [
+            {
+              "name": "Helado de Vainilla",
+              "description": "Copa de helado artesanal de vainilla con topping de chocolate",
+              "price": 2.5,
+              "image_url": "/imagenes/productos/helado-vainilla.png",
+              "preparation_time": 5,
+              "calories": 280,
+              "extras": []
+            }
+          ]
+        }
+      ],
+      "cupones": [
+        {
+          "code": "FINDE20",
+          "name": "Fin de Semana",
+          "description": "20% OFF sábados y domingos",
+          "type": "percentage",
+          "value": 20,
+          "min_amount": 30,
+          "is_weekend_only": true,
+          "trigger_type": "weekend",
+          "max_uses_per_user": 8
+        },
+        {
+          "code": "JUEVES15",
+          "name": "Jueves al Máximo",
+          "description": "15% OFF todos los jueves",
+          "type": "percentage",
+          "value": 15,
+          "min_amount": 25,
+          "day_of_week": 4,
+          "trigger_type": "day_of_week",
+          "max_uses_per_user": 4
+        },
+        {
+          "code": "LUNES15",
+          "name": "Lunes Feliz",
+          "description": "15% OFF todos los lunes",
+          "type": "percentage",
+          "value": 15,
+          "min_amount": 25,
+          "day_of_week": 1,
+          "trigger_type": "day_of_week",
+          "max_uses_per_user": 4
+        },
+        {
+          "code": "MARTES15",
+          "name": "Martes Especial",
+          "description": "15% OFF todos los martes",
+          "type": "percentage",
+          "value": 15,
+          "min_amount": 25,
+          "day_of_week": 2,
+          "trigger_type": "day_of_week",
+          "max_uses_per_user": 4
+        },
+        {
+          "code": "MIERCOLES15",
+          "name": "Miércoles de Ofertas",
+          "description": "15% OFF todos los miércoles",
+          "type": "percentage",
+          "value": 15,
+          "min_amount": 25,
+          "day_of_week": 3,
+          "trigger_type": "day_of_week",
+          "max_uses_per_user": 4
         }
       ]
     },
     {
-      "name": "Pollo Frito",
-      "description": "Pollo crujiente por fuera, jugoso por dentro. Receta secreta de especias",
-      "image_url": "/imagenes/categorias/pollo-frito.png",
-      "productos": [
+      "name": "Palillo Cometa",
+      "description": "Arroces, tallarines y rollitos salteados al momento",
+      "cuisine": "Asiática",
+      "image_url": null,
+      "address": "Av. de Ejemplo 215",
+      "city": "Guayaquil",
+      "min_order": 5,
+      "prep_minutes": 25,
+      "horarios": [
+        { "dias": [0, 1, 2, 3, 4, 5, 6], "abre": "00:00", "cierra": "00:00" }
+      ],
+      "categorias": [
         {
-          "name": "Alitas Picantes (12 unidades)",
-          "description": "Alitas de pollo crujientes con salsa picante, apio y aderezo ranch",
-          "price": 10.99,
-          "image_url": "/imagenes/productos/alitas-picantes.png",
-          "preparation_time": 18,
-          "calories": 850,
-          "extras": [
-            { "name": "6 Alitas Extra", "price": 5 },
-            { "name": "Papas Fritas", "price": 1.5 },
-            { "name": "Apio Extra", "price": 0.75 },
-            { "name": "Salsa Extra (Buffalo, BBQ, Ranch)", "price": 0.5 }
+          "name": "Arroces y tallarines",
+          "description": "Salteados a fuego alto",
+          "image_url": null,
+          "productos": [
+            {
+              "name": "Chaulafán de pollo",
+              "description": "Arroz salteado con pollo, huevo, cebollita y salsa de soya",
+              "price": 5.5,
+              "image_url": null,
+              "preparation_time": 14,
+              "calories": 720,
+              "extras": [
+                { "name": "Huevo frito", "price": 0.75 },
+                { "name": "Porción extra de pollo", "price": 1.5 }
+              ]
+            },
+            {
+              "name": "Tallarín salteado mixto",
+              "description": "Tallarines con pollo, res, camarón y verduras crujientes",
+              "price": 6.9,
+              "image_url": null,
+              "preparation_time": 16,
+              "calories": 780,
+              "extras": [
+                { "name": "Camarón extra", "price": 2 },
+                { "name": "Sin picante", "price": 0 }
+              ]
+            },
+            {
+              "name": "Arroz con verduras al wok",
+              "description": "Brócoli, zanahoria, pimiento y ajonjolí tostado",
+              "price": 4.75,
+              "image_url": null,
+              "preparation_time": 12,
+              "calories": 510,
+              "extras": [
+                { "name": "Tofu dorado", "price": 1.25 }
+              ]
+            }
           ]
         },
         {
-          "name": "Bucket Individual",
-          "description": "4 piezas de pollo, papas medianas, pan, bebida",
-          "price": 9.99,
-          "image_url": "/imagenes/productos/bucket-individual.png",
-          "preparation_time": 15,
-          "calories": 950,
-          "extras": [
-            { "name": "2 Piezas de Pollo Extra", "price": 3.5 },
-            { "name": "Ensalada de Col", "price": 1.25 },
-            { "name": "Salsa Extra", "price": 0.5 },
-            { "name": "Upgrade a Papas Grandes", "price": 1 }
+          "name": "Entradas",
+          "description": "Para compartir",
+          "image_url": null,
+          "productos": [
+            {
+              "name": "Rollitos primavera (4 unidades)",
+              "description": "Masa crujiente rellena de verduras, con salsa agridulce",
+              "price": 3.25,
+              "image_url": null,
+              "preparation_time": 10,
+              "calories": 340,
+              "extras": [
+                { "name": "Salsa agridulce extra", "price": 0.4 }
+              ]
+            },
+            {
+              "name": "Wantán frito (8 unidades)",
+              "description": "Relleno de cerdo y cebollita, con salsa de tamarindo",
+              "price": 3.75,
+              "image_url": null,
+              "preparation_time": 10,
+              "calories": 420,
+              "extras": []
+            }
           ]
         },
         {
-          "name": "Combo Familiar",
-          "description": "8 piezas de pollo, papas grandes, ensalada de col, 4 bebidas",
-          "price": 24.99,
-          "image_url": "/imagenes/productos/combo-familiar.png",
-          "preparation_time": 25,
-          "calories": 2400,
-          "extras": [
-            { "name": "Porción Extra de Papas", "price": 2 },
-            { "name": "Salsa Extra", "price": 0.5 }
+          "name": "Bebidas",
+          "description": "Para acompañar",
+          "image_url": "/imagenes/categorias/bebidas.webp",
+          "productos": [
+            {
+              "name": "Té frío de jazmín",
+              "description": "Té verde con jazmín, poco dulce",
+              "price": 1.75,
+              "image_url": null,
+              "preparation_time": 3,
+              "calories": 60,
+              "extras": []
+            },
+            {
+              "name": "Agua mineral",
+              "description": "Botella de 500 ml",
+              "price": 1,
+              "image_url": "/imagenes/productos/agua-mineral.png",
+              "preparation_time": 1,
+              "calories": 0,
+              "extras": []
+            }
           ]
-        },
+        }
+      ],
+      "cupones": [
         {
-          "name": "Nuggets",
-          "description": "Nuggets de pechuga de pollo empanizados, con salsa a elección",
-          "price": 6.99,
-          "image_url": "/imagenes/productos/nuggets.png",
-          "preparation_time": 11,
-          "calories": 480,
-          "extras": [
-            { "name": "5 Nuggets Extra", "price": 2.5 },
-            { "name": "Papas Fritas", "price": 2 },
-            { "name": "Salsa Extra (BBQ, Ranch, Miel Mostaza, Agridulce)", "price": 0.5 }
-          ]
+          "code": "COMETA10",
+          "name": "Bienvenida Cometa",
+          "description": "10% OFF en pedidos desde $10",
+          "type": "percentage",
+          "value": 10,
+          "min_amount": 10,
+          "max_discount": 5,
+          "max_uses_per_user": 3
         }
       ]
     },
     {
-      "name": "Pizzas",
-      "description": "Pizzas artesanales con masa fresca y los mejores ingredientes italianos",
-      "image_url": "/imagenes/categorias/pizzas.png",
-      "productos": [
+      "name": "Brote Contento",
+      "description": "Ensaladas, bowls y jugos con ingredientes frescos",
+      "cuisine": "Saludable",
+      "image_url": "/imagenes/productos/hamburguesa-vegetariana.png",
+      "address": "Calle Inventada 45",
+      "city": "Guayaquil",
+      "min_order": 6,
+      "prep_minutes": 15,
+      "horarios": [
+        { "dias": [0, 1, 2, 3, 4, 5, 6], "abre": "07:00", "cierra": "21:00" }
+      ],
+      "categorias": [
         {
-          "name": "Pizza Cuatro Quesos",
-          "description": "Mozzarella, parmesano, gorgonzola, provolone, sin salsa de tomate",
-          "price": 15.99,
-          "image_url": "/imagenes/productos/pizza-cuatro-quesos.png",
-          "preparation_time": 22,
-          "calories": 1050,
-          "extras": [
-            { "name": "Borde Relleno de Queso", "price": 2 },
-            { "name": "Miel de Trufa", "price": 2.5 },
-            { "name": "Nueces", "price": 1 },
-            { "name": "Rúcula Fresca", "price": 1.25 }
+          "name": "Bowls",
+          "description": "Platos completos en un solo tazón",
+          "image_url": null,
+          "productos": [
+            {
+              "name": "Bowl de quinoa y aguacate",
+              "description": "Quinoa, aguacate, garbanzo crocante, tomate y limón",
+              "price": 6.5,
+              "image_url": null,
+              "preparation_time": 10,
+              "calories": 480,
+              "extras": [
+                { "name": "Huevo duro", "price": 0.75 },
+                { "name": "Aguacate extra", "price": 1.25 }
+              ]
+            },
+            {
+              "name": "Bowl de pollo a la plancha",
+              "description": "Arroz integral, pollo, brócoli y salsa de yogur",
+              "price": 7.25,
+              "image_url": null,
+              "preparation_time": 12,
+              "calories": 560,
+              "extras": [
+                { "name": "Doble pollo", "price": 2 }
+              ]
+            },
+            {
+              "name": "Hamburguesa de lenteja",
+              "description": "Pan integral, lenteja, lechuga y mayonesa vegetal",
+              "price": 6.75,
+              "image_url": "/imagenes/productos/hamburguesa-vegetariana.png",
+              "preparation_time": 14,
+              "calories": 450,
+              "extras": [
+                { "name": "Camote al horno", "price": 1.5 }
+              ]
+            }
           ]
         },
         {
-          "name": "Pizza Hawaiana",
-          "description": "Salsa de tomate, mozzarella, jamón, piña, orégano",
-          "price": 14.99,
-          "image_url": "/imagenes/productos/pizza-hawaiana.png",
-          "preparation_time": 20,
-          "calories": 850,
-          "extras": [
-            { "name": "Borde Relleno de Queso", "price": 2 },
-            { "name": "Extra Jamón", "price": 1.5 },
-            { "name": "Extra Piña", "price": 1.25 },
-            { "name": "Tocino", "price": 1.5 }
+          "name": "Ensaladas",
+          "description": "Verdes y crujientes",
+          "image_url": null,
+          "productos": [
+            {
+              "name": "Ensalada de la huerta",
+              "description": "Hojas verdes, pepino, zanahoria, semillas y vinagreta",
+              "price": 4.95,
+              "image_url": null,
+              "preparation_time": 7,
+              "calories": 260,
+              "extras": [
+                { "name": "Queso fresco", "price": 0.9 }
+              ]
+            },
+            {
+              "name": "Ensalada tibia de vegetales",
+              "description": "Zucchini, pimiento y berenjena asados",
+              "price": 5.4,
+              "image_url": null,
+              "preparation_time": 10,
+              "calories": 300,
+              "extras": []
+            }
           ]
         },
         {
-          "name": "Pizza Margarita",
-          "description": "Salsa de tomate, mozzarella fresca, albahaca, aceite de oliva",
-          "price": 11.99,
-          "image_url": "/imagenes/productos/pizza-margarita.png",
-          "preparation_time": 20,
-          "calories": 780,
-          "extras": [
-            { "name": "Aceitunas", "price": 1.25 },
-            { "name": "Borde Relleno de Queso", "price": 2 },
-            { "name": "Champiñones", "price": 1 },
-            { "name": "Extra Mozzarella", "price": 1.75 },
-            { "name": "Tomate Cherry", "price": 1.5 }
+          "name": "Jugos",
+          "description": "Recién hechos",
+          "image_url": "/imagenes/categorias/bebidas.webp",
+          "productos": [
+            {
+              "name": "Jugo de naranja",
+              "description": "Exprimido al momento, sin azúcar",
+              "price": 2.25,
+              "image_url": "/imagenes/productos/jugo-naranja.png",
+              "preparation_time": 4,
+              "calories": 110,
+              "extras": []
+            },
+            {
+              "name": "Limonada con hierbabuena",
+              "description": "Limón, hierbabuena y poca azúcar",
+              "price": 1.95,
+              "image_url": "/imagenes/productos/limonada.png",
+              "preparation_time": 4,
+              "calories": 90,
+              "extras": []
+            }
           ]
-        },
+        }
+      ],
+      "cupones": [
         {
-          "name": "Pizza Pepperoni",
-          "description": "Salsa de tomate, mozzarella, pepperoni premium, orégano",
-          "price": 13.99,
-          "image_url": "/imagenes/productos/pizza-pepperoni.png",
-          "preparation_time": 20,
-          "calories": 920,
-          "extras": [
-            { "name": "Borde Relleno de Queso", "price": 2 },
-            { "name": "Extra Pepperoni", "price": 2 },
-            { "name": "Extra Queso", "price": 1.5 },
-            { "name": "Jalapeños", "price": 1 }
-          ]
+          "code": "BROTE2",
+          "name": "Día verde",
+          "description": "$2 de descuento desde $12",
+          "type": "fixed",
+          "value": 2,
+          "min_amount": 12,
+          "max_uses_per_user": 4
         }
       ]
     },
     {
-      "name": "Bebidas",
-      "description": "Bebidas frías, calientes y refrescantes para acompañar tu comida",
-      "image_url": "/imagenes/categorias/bebidas.webp",
-      "productos": [
+      "name": "Limón Marinero",
+      "description": "Ceviches y arroces marineros del día",
+      "cuisine": "Mariscos",
+      "image_url": null,
+      "address": "Malecón Imaginario 12",
+      "city": "Guayaquil",
+      "min_order": 8,
+      "prep_minutes": 20,
+      "horarios": [
+        { "dias": [0, 1, 2, 3, 4, 5, 6], "abre": "08:00", "cierra": "15:00" }
+      ],
+      "categorias": [
         {
-          "name": "Agua 600ml",
-          "description": "Agua mineral natural sin gas",
-          "price": 0.5,
-          "image_url": "/imagenes/productos/agua-mineral.png",
-          "preparation_time": 2,
-          "extras": [
-            { "name": "Mineral", "price": 0 }
+          "name": "Ceviches",
+          "description": "Con chifle y canguil",
+          "image_url": null,
+          "productos": [
+            {
+              "name": "Ceviche de camarón",
+              "description": "Camarón, cebolla, tomate, limón y cilantro",
+              "price": 8.5,
+              "image_url": null,
+              "preparation_time": 10,
+              "calories": 320,
+              "extras": [
+                { "name": "Chifle extra", "price": 0.75 },
+                { "name": "Porción de arroz", "price": 1 }
+              ]
+            },
+            {
+              "name": "Ceviche mixto",
+              "description": "Camarón, pescado y calamar",
+              "price": 9.75,
+              "image_url": null,
+              "preparation_time": 12,
+              "calories": 380,
+              "extras": [
+                { "name": "Chifle extra", "price": 0.75 },
+                { "name": "Porción de arroz", "price": 1 }
+              ]
+            },
+            {
+              "name": "Ceviche de pescado",
+              "description": "Pescado blanco curtido en limón",
+              "price": 7.5,
+              "image_url": null,
+              "preparation_time": 10,
+              "calories": 290,
+              "extras": [
+                { "name": "Chifle extra", "price": 0.75 }
+              ]
+            }
           ]
         },
         {
-          "name": "Coca Cola 500ml",
-          "description": "Bebida gaseosa refrescante",
-          "price": 1,
-          "image_url": "/imagenes/productos/coca-cola.png",
-          "preparation_time": 15,
-          "calories": 210,
-          "extras": [
-            { "name": "Hielo Extra", "price": 0 },
-            { "name": "Upgrade a 1 Litro", "price": 1 }
+          "name": "Platos fuertes",
+          "description": "Recién salidos de la cocina",
+          "image_url": null,
+          "productos": [
+            {
+              "name": "Arroz marinero",
+              "description": "Arroz con camarón, calamar y mejillón",
+              "price": 9.9,
+              "image_url": null,
+              "preparation_time": 20,
+              "calories": 760,
+              "extras": [
+                { "name": "Maduro frito", "price": 1.25 }
+              ]
+            },
+            {
+              "name": "Encebollado",
+              "description": "Caldo de albacora con yuca y cebolla curtida",
+              "price": 4.5,
+              "image_url": null,
+              "preparation_time": 8,
+              "calories": 430,
+              "extras": [
+                { "name": "Pan", "price": 0.35 },
+                { "name": "Chifle extra", "price": 0.75 }
+              ]
+            }
           ]
         },
         {
-          "name": "Jugo Natural de Naranja",
-          "description": "Jugo de naranja recién exprimido, sin azúcar añadida",
-          "price": 2.5,
-          "image_url": "/imagenes/productos/jugo-naranja.png",
-          "preparation_time": 3,
-          "calories": 120,
-          "extras": [
-            { "name": "Endulzante Natural (Miel/Stevia)", "price": 0.5 },
-            { "name": "Hielo Frappe", "price": 0.5 },
-            { "name": "Upgrade a Tamaño Grande", "price": 1.25 }
+          "name": "Bebidas",
+          "description": "Bien frías",
+          "image_url": "/imagenes/categorias/bebidas.webp",
+          "productos": [
+            {
+              "name": "Limonada",
+              "description": "Limón exprimido y hielo",
+              "price": 1.75,
+              "image_url": "/imagenes/productos/limonada.png",
+              "preparation_time": 3,
+              "calories": 100,
+              "extras": []
+            }
           ]
-        },
+        }
+      ],
+      "cupones": [
         {
-          "name": "Limonada Frozen",
-          "description": "Limonada helada con hielo frappe, menta y limón",
-          "price": 2.5,
-          "image_url": "/imagenes/productos/limonada.png",
-          "preparation_time": 5,
-          "calories": 180,
-          "extras": [
-            { "name": "Extra Menta", "price": 0.25 },
-            { "name": "Shot de Jengibre", "price": 0.5 },
-            { "name": "Upgrade a Tamaño Grande", "price": 1 }
-          ]
+          "code": "MARINO15",
+          "name": "Marea baja",
+          "description": "15% OFF desde $20",
+          "type": "percentage",
+          "value": 15,
+          "min_amount": 20,
+          "max_discount": 6,
+          "max_uses_per_user": 2
         }
       ]
     },
     {
-      "name": "Postres",
-      "description": "Endulza tu día con nuestros deliciosos postres caseros",
+      "name": "Dulce Trasnoche",
+      "description": "Postres y café para el antojo de la noche",
+      "cuisine": "Postres y café",
       "image_url": "/imagenes/categorias/postres.webp",
-      "productos": [
+      "address": "Pasaje Ficticio 7",
+      "city": "Guayaquil",
+      "min_order": 4,
+      "prep_minutes": 15,
+      "horarios": [
+        { "dias": [0, 1, 2, 3, 4, 5, 6], "abre": "18:00", "cierra": "23:00" }
+      ],
+      "categorias": [
         {
-          "name": "Helado de Vainilla",
-          "description": "Copa de helado artesanal de vainilla con topping de chocolate",
-          "price": 2.5,
-          "image_url": "/imagenes/productos/helado-vainilla.png",
-          "preparation_time": 5,
-          "calories": 280,
-          "extras": []
+          "name": "Postres",
+          "description": "Hechos en casa",
+          "image_url": "/imagenes/categorias/postres.webp",
+          "productos": [
+            {
+              "name": "Torta húmeda de chocolate",
+              "description": "Porción con cobertura de cacao",
+              "price": 3.75,
+              "image_url": null,
+              "preparation_time": 5,
+              "calories": 460,
+              "extras": [
+                { "name": "Bola de helado", "price": 1.25 }
+              ]
+            },
+            {
+              "name": "Tres leches",
+              "description": "Bizcocho empapado con canela",
+              "price": 3.5,
+              "image_url": null,
+              "preparation_time": 5,
+              "calories": 410,
+              "extras": []
+            },
+            {
+              "name": "Helado de vainilla",
+              "description": "Copa de dos bolas",
+              "price": 2.75,
+              "image_url": "/imagenes/productos/helado-vainilla.png",
+              "preparation_time": 4,
+              "calories": 280,
+              "extras": [
+                { "name": "Salsa de chocolate", "price": 0.5 },
+                { "name": "Nueces", "price": 0.75 }
+              ]
+            },
+            {
+              "name": "Waffle con frutas",
+              "description": "Frutilla, banano y miel",
+              "price": 4.95,
+              "image_url": null,
+              "preparation_time": 12,
+              "calories": 520,
+              "extras": [
+                { "name": "Bola de helado", "price": 1.25 }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Café",
+          "description": "De origen ecuatoriano",
+          "image_url": null,
+          "productos": [
+            {
+              "name": "Café pasado",
+              "description": "Taza de 250 ml",
+              "price": 1.5,
+              "image_url": null,
+              "preparation_time": 5,
+              "calories": 5,
+              "extras": [
+                { "name": "Leche", "price": 0.3 }
+              ]
+            },
+            {
+              "name": "Capuchino",
+              "description": "Espresso con leche espumada",
+              "price": 2.5,
+              "image_url": null,
+              "preparation_time": 6,
+              "calories": 120,
+              "extras": [
+                { "name": "Canela", "price": 0 }
+              ]
+            }
+          ]
+        }
+      ],
+      "cupones": [
+        {
+          "code": "TRASNOCHE",
+          "name": "Envío dulce",
+          "description": "Envío gratis desde $10",
+          "type": "free_shipping",
+          "value": 0,
+          "min_amount": 10,
+          "max_uses_per_user": 2
         }
       ]
     }
   ],
   "cupones": [
-    {
-      "code": "FINDE20",
-      "name": "Fin de Semana",
-      "description": "20% OFF sábados y domingos",
-      "type": "percentage",
-      "value": 20,
-      "min_amount": 30,
-      "is_weekend_only": true,
-      "trigger_type": "weekend",
-      "max_uses_per_user": 8
-    },
-    {
-      "code": "JUEVES15",
-      "name": "Jueves al Máximo",
-      "description": "15% OFF todos los jueves",
-      "type": "percentage",
-      "value": 15,
-      "min_amount": 25,
-      "day_of_week": 4,
-      "trigger_type": "day_of_week",
-      "max_uses_per_user": 4
-    },
-    {
-      "code": "LUNES15",
-      "name": "Lunes Feliz",
-      "description": "15% OFF todos los lunes",
-      "type": "percentage",
-      "value": 15,
-      "min_amount": 25,
-      "day_of_week": 1,
-      "trigger_type": "day_of_week",
-      "max_uses_per_user": 4
-    },
-    {
-      "code": "MARTES15",
-      "name": "Martes Especial",
-      "description": "15% OFF todos los martes",
-      "type": "percentage",
-      "value": 15,
-      "min_amount": 25,
-      "day_of_week": 2,
-      "trigger_type": "day_of_week",
-      "max_uses_per_user": 4
-    },
-    {
-      "code": "MIERCOLES15",
-      "name": "Miércoles de Ofertas",
-      "description": "15% OFF todos los miércoles",
-      "type": "percentage",
-      "value": 15,
-      "min_amount": 25,
-      "day_of_week": 3,
-      "trigger_type": "day_of_week",
-      "max_uses_per_user": 4
-    },
     {
       "code": "PRIMERA20",
       "name": "Primera Compra",
