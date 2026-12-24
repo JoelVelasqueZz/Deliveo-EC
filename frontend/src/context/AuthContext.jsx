@@ -17,31 +17,25 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     // Cargar usuario del localStorage
-    console.log('🔄 AuthContext - Inicializando...');
     const currentUser = authService.getCurrentUser();
-    console.log('👤 AuthContext - Usuario desde localStorage:', currentUser);
 
     if (currentUser) {
-      console.log('✅ AuthContext - Usuario cargado:', {
-        id: currentUser.id,
-        name: currentUser.name,
-        email: currentUser.email,
-        role: currentUser.role
-      });
       setUser(currentUser);
-    } else {
-      console.log('⚠️ AuthContext - No hay usuario en localStorage');
     }
 
     setLoading(false);
   }, []);
 
   const login = async (email, password) => {
-    console.log('🔐 AuthContext - Login iniciado');
     const data = await authService.login({ email, password });
-    console.log('✅ AuthContext - Login exitoso, guardando usuario:', data.user);
-    setUser(data.user);
+    if (data.user) setUser(data.user); // con dos pasos todavía no hay sesión
     return data;
+  };
+
+  // Abre la sesión que devuelven los dos pasos o Google
+  const completeLogin = (data) => {
+    authService.guardarSesion(data);
+    setUser(data.user);
   };
 
   const register = async (userData) => {
@@ -56,7 +50,6 @@ export const AuthProvider = ({ children }) => {
   };
 
   const updateUser = (userData) => {
-    console.log('✅ AuthContext - updateUser llamado con:', userData);
     setUser(userData);
     localStorage.setItem('user', JSON.stringify(userData));
   };
@@ -65,6 +58,7 @@ export const AuthProvider = ({ children }) => {
     user,
     loading,
     login,
+    completeLogin,
     register,
     logout,
     updateUser,

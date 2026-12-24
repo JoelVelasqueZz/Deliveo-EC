@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, Link, useSearchParams } from 'react-router-dom';
+import { useNavigate, useLocation, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import twoFactorService from '../services/twoFactorService';
 import totpService from '../services/totpService';
@@ -13,19 +13,20 @@ function Login() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // 2FA states
-  const [showTwoFactorForm, setShowTwoFactorForm] = useState(false);
-  const [twoFactorCode, setTwoFactorCode] = useState('');
-  const [userId, setUserId] = useState(null);
-  const [userEmail, setUserEmail] = useState('');
-  const [userName, setUserName] = useState('');
-  const [attemptsLeft, setAttemptsLeft] = useState(3);
-  const [resendCooldown, setResendCooldown] = useState(0);
-  const [twoFactorMethod, setTwoFactorMethod] = useState('email');
-
-  const { login, setAuthData } = useAuth();
+  const { login, completeLogin } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  // Si se entró con Google y la cuenta usa dos pasos, GoogleAuthSuccess deja aquí el desafío
+  const googleChallenge = useLocation().state?.twoFactor;
+
+  // 2FA states
+  const [showTwoFactorForm, setShowTwoFactorForm] = useState(!!googleChallenge);
+  const [twoFactorCode, setTwoFactorCode] = useState('');
+  const [challengeId, setChallengeId] = useState(googleChallenge?.challengeId || null);
+  const [userEmail, setUserEmail] = useState(googleChallenge?.email || '');
+  const [attemptsLeft, setAttemptsLeft] = useState(3);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [twoFactorMethod, setTwoFactorMethod] = useState(googleChallenge?.twoFactorMethod || 'email');
 
   // Cooldown timer effect
   useEffect(() => {
@@ -60,47 +61,25 @@ function Login() {
     setLoading(true);
 
     try {
-      console.log('🔐 [Login] Intentando login con email:', email);
       const response = await login(email, password);
 
       // Check if 2FA is required
       if (response?.requiresTwoFactor) {
-        console.log('🔐 [Login] 2FA requerido para usuario:', response.userId);
-        console.log('📊 [Login] Método 2FA:', response.twoFactorMethod);
-
         setShowTwoFactorForm(true);
-        setUserId(response.userId);
+        setChallengeId(response.challengeId);
         setUserEmail(response.email);
-        setUserName(response.name || 'Usuario');
         setTwoFactorMethod(response.twoFactorMethod);
-
-        // Si es Email 2FA, generar y enviar código
+        setAttemptsLeft(3);
+        // Si es Email, el servidor ya envió el código. Si es TOTP, el usuario usa su app.
         if (response.twoFactorMethod === 'email') {
-          try {
-            const codeResponse = await twoFactorService.generateCode(response.userId, response.email);
-            console.log('📧 [Login] Código 2FA generado');
-
-            await twoFactorService.sendCodeByEmail(
-              response.email,
-              codeResponse.code,
-              response.name || 'Usuario'
-            );
-            console.log('✅ [Login] Código enviado por email');
-            setResendCooldown(60);
-          } catch (emailError) {
-            console.error('❌ [Login] Error enviando código:', emailError);
-            setError('Error al enviar el código de verificación. Intenta nuevamente.');
-            setShowTwoFactorForm(false);
-          }
+          setResendCooldown(60);
         }
-        // Si es TOTP, no hacer nada (el usuario usa su app)
       } else {
         // Normal login without 2FA
-        console.log('✅ [Login] Login exitoso sin 2FA');
         navigate('/menu');
       }
     } catch (err) {
-      console.error('❌ [Login] Error en login:', err);
+      console.error('❌ [Login] Error en login:', err.message);
       setError(err.response?.data?.error || 'Error al iniciar sesión');
     } finally {
       setLoading(false);
@@ -114,30 +93,14 @@ function Login() {
     setLoading(true);
 
     try {
-      console.log('🔍 [Login] Verificando código con método:', twoFactorMethod);
+      const session = twoFactorMethod === 'totp'
+        ? await totpService.verifyTotp(challengeId, twoFactorCode)
+        : await twoFactorService.verifyCode(challengeId, twoFactorCode);
 
-      let verifyResponse;
-
-      // Verificar según el método
-      if (twoFactorMethod === 'totp') {
-        verifyResponse = await totpService.verifyTotp(userId, twoFactorCode);
-      } else {
-        verifyResponse = await twoFactorService.verifyCode(userId, twoFactorCode);
-      }
-
-      if (verifyResponse.success) {
-        console.log('✅ [Login] Código verificado correctamente');
-
-        console.log('🔐 [Login] Completando login para obtener tokens...');
-        const loginResponse = await login(email, password);
-
-        console.log('✅ [Login] Login completado exitosamente');
-        console.log('🏠 [Login] Redirigiendo a menu...');
-
-        navigate('/menu');
-      }
+      completeLogin(session);
+      navigate('/menu');
     } catch (err) {
-      console.error('❌ [Login] Error:', err);
+      console.error('❌ [Login] Error:', err.message);
       const errorMessage = err.response?.data?.error || 'Código inválido';
 
       setError(errorMessage);
@@ -146,7 +109,9 @@ function Login() {
       setAttemptsLeft(newAttempts);
 
       if (newAttempts === 0) {
-        setError('Has excedido el número de intentos. Por favor, solicita un nuevo código.');
+        setError(twoFactorMethod === 'totp'
+          ? 'Has excedido el número de intentos. Vuelve a iniciar sesión.'
+          : 'Has excedido el número de intentos. Por favor, solicita un nuevo código.');
         setTwoFactorCode('');
       }
     } finally {
@@ -162,23 +127,14 @@ function Login() {
     setLoading(true);
 
     try {
-      console.log('📧 [Login] Reenviando código 2FA');
-      const codeResponse = await twoFactorService.generateCode(userId, userEmail);
-
-      await twoFactorService.sendCodeByEmail(
-        userEmail,
-        codeResponse.code,
-        userName
-      );
-
-      console.log('✅ [Login] Código reenviado exitosamente');
+      await twoFactorService.resendCode(challengeId);
       setResendCooldown(60);
       setAttemptsLeft(3);
       setTwoFactorCode('');
       setError('');
     } catch (err) {
-      console.error('❌ [Login] Error reenviando código:', err);
-      setError('Error al reenviar el código. Intenta nuevamente.');
+      console.error('❌ [Login] Error reenviando código:', err.message);
+      setError(err.response?.data?.error || 'Error al reenviar el código. Intenta nuevamente.');
     } finally {
       setLoading(false);
     }
@@ -188,9 +144,8 @@ function Login() {
   const handleBackToLogin = () => {
     setShowTwoFactorForm(false);
     setTwoFactorCode('');
-    setUserId(null);
+    setChallengeId(null);
     setUserEmail('');
-    setUserName('');
     setAttemptsLeft(3);
     setResendCooldown(0);
     setError('');

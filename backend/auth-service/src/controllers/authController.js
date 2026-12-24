@@ -1,39 +1,14 @@
 const bcrypt = require('bcrypt');
-const jwt = require('jsonwebtoken');
 const pool = require('../config/database');
-const crypto = require('crypto');
+const dosPasos = require('../servicios/dosPasos');
+const crearLimite = require('../servicios/limites');
+const { abrirSesion, generateAccessToken, datosPublicos } = require('../servicios/sesiones');
+const { responderError } = require('../servicios/errorApi');
 
-// ============================================
-// FUNCIONES AUXILIARES PARA TOKENS
-// ============================================
-const generateAccessToken = (user) => {
-  return jwt.sign(
-    {
-      userId: user.id,
-      email: user.email,
-      role: user.role
-    },
-    process.env.JWT_SECRET,
-    { expiresIn: '15m' } // Access token expira en 15 minutos
-  );
-};
-
-const generateRefreshToken = () => {
-  return crypto.randomBytes(64).toString('hex');
-};
-
-const saveRefreshToken = async (userId, refreshToken, deviceInfo, ipAddress) => {
-  const expiresAt = new Date();
-  expiresAt.setDate(expiresAt.getDate() + 7); // Refresh token expira en 7 días
-
-  await pool.query(
-    `INSERT INTO refresh_tokens (user_id, token, expires_at, device_info, ip_address)
-     VALUES ($1, $2, $3, $4, $5)`,
-    [userId, refreshToken, expiresAt, deviceInfo, ipAddress]
-  );
-
-  return expiresAt;
-};
+// Contraseñas fallidas por cuenta e IP, para que un atacante no bloquee a la víctima.
+const loginsFallidos = crearLimite(10, 15);
+// Se compara contra esto cuando la cuenta no existe, para que la respuesta tarde lo mismo.
+const HASH_FICTICIO = bcrypt.hashSync('sin-cuenta', 10);
 
 // ============================================
 // REGISTRO DE USUARIO
@@ -43,7 +18,7 @@ const register = async (req, res) => {
     const { email, password, name, phone } = req.body;
 
     // Validaciones
-    if (!email || !password || !name) {
+    if (![email, password, name].every((v) => typeof v === 'string' && v)) {
       return res.status(400).json({ 
         error: 'Email, contraseña y nombre son obligatorios' 
       });
@@ -88,36 +63,13 @@ const register = async (req, res) => {
 
     const user = result.rows[0];
 
-    // Generar access token y refresh token
-    const accessToken = generateAccessToken(user);
-    const refreshToken = generateRefreshToken();
-
-    // Obtener info del dispositivo y IP
-    const deviceInfo = req.headers['user-agent'] || 'Unknown';
-    const ipAddress = req.ip || req.connection.remoteAddress || 'Unknown';
-
-    // Guardar refresh token en BD
-    await saveRefreshToken(user.id, refreshToken, deviceInfo, ipAddress);
-
-    console.log('✅ Registro exitoso - Token generado para:', user.email);
-
     res.status(201).json({
-      success: true,
-      message: 'Usuario registrado exitosamente',
-      token: accessToken, // Alias para compatibilidad
-      accessToken,
-      refreshToken,
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        phone: user.phone,
-        role: user.role
-      }
+      ...(await abrirSesion(user, req)),
+      message: 'Usuario registrado exitosamente'
     });
 
   } catch (error) {
-    console.error('Error en registro:', error);
+    console.error('Error en registro:', error.message);
     res.status(500).json({ error: 'Error al registrar usuario' });
   }
 };
@@ -130,112 +82,42 @@ const login = async (req, res) => {
     const { email, password } = req.body;
 
     // Validaciones
-    if (!email || !password) {
+    if (![email, password].every((v) => typeof v === 'string' && v)) {
       return res.status(400).json({ 
         error: 'Email y contraseña son obligatorios' 
       });
     }
 
-    // Buscar usuario
+    const intento = `${req.ip}|${email.toLowerCase()}`;
+    if (loginsFallidos.superado(intento)) {
+      return res.status(429).json({ error: 'Demasiados intentos. Espera 15 minutos y vuelve a probar.' });
+    }
+    // Se cuenta antes de comparar, para que muchas peticiones a la vez no pasen el límite.
+    loginsFallidos.sumar(intento);
+
     const result = await pool.query(
       'SELECT * FROM users WHERE email = $1 AND is_active = true',
       [email.toLowerCase()]
     );
-
-    if (result.rows.length === 0) {
-      return res.status(401).json({ 
-        error: 'Email o contraseña incorrectos' 
-      });
-    }
-
     const user = result.rows[0];
+    const isValidPassword = await bcrypt.compare(password, user ? user.password_hash : HASH_FICTICIO);
 
-    // Verificar contraseña
-    const isValidPassword = await bcrypt.compare(password, user.password_hash);
-
-    if (!isValidPassword) {
+    if (!user || !isValidPassword) {
       return res.status(401).json({
         error: 'Email o contraseña incorrectos'
       });
     }
+    loginsFallidos.limpiar(intento);
 
-    // Verificar si el usuario tiene 2FA habilitado
-    if (user.two_factor_enabled && user.two_factor_method) {
-      console.log('🔐 [Auth] Usuario tiene 2FA habilitado, verificando códigos recientes...');
-
-      // Verificar si hay un código verificado recientemente (últimos 2 minutos)
-      const recentVerification = await pool.query(
-        `SELECT id, code, created_at
-         FROM two_factor_codes
-         WHERE user_id = $1
-         AND is_used = true
-         AND created_at > NOW() - INTERVAL '30 seconds'
-         ORDER BY created_at DESC
-         LIMIT 1`,
-        [user.id]
-      );
-
-      if (recentVerification.rows.length > 0) {
-        console.log('✅ [Auth] Código 2FA verificado recientemente, permitiendo login directo');
-        console.log('📊 [Auth] Código verificado hace:', recentVerification.rows[0].created_at);
-        console.log('🔐 [Auth] Continuando con login normal sin solicitar 2FA de nuevo...');
-        // NO hacer return, continuar con el login normal (generar tokens)
-      } else {
-        console.log('🔐 [Auth] No hay verificación reciente, solicitando código 2FA');
-        return res.json({
-          requiresTwoFactor: true,
-          userId: user.id,
-          email: user.email,
-          twoFactorMethod: user.two_factor_method,
-          message: 'Se requiere verificación de dos factores'
-        });
-      }
-    } else {
-      // Si NO tiene 2FA, continuar con login normal (generar tokens)
-      console.log('🔐 [Auth] Usuario SIN 2FA, login normal');
+    // Con 2FA la contraseña no basta: la sesión se abre al verificar el código.
+    if (dosPasos.tieneDosPasos(user)) {
+      return res.json(await dosPasos.iniciar(user));
     }
 
-    // Actualizar último login
-    console.log('📝 [Auth] Actualizando último login del usuario...');
-    await pool.query(
-      'UPDATE users SET last_login = CURRENT_TIMESTAMP WHERE id = $1',
-      [user.id]
-    );
-
-    // Generar access token y refresh token
-    console.log('🔑 [Auth] Generando access token y refresh token...');
-    const accessToken = generateAccessToken(user);
-    const refreshToken = generateRefreshToken();
-
-    // Obtener info del dispositivo y IP
-    const deviceInfo = req.headers['user-agent'] || 'Unknown';
-    const ipAddress = req.ip || req.connection.remoteAddress || 'Unknown';
-
-    // Guardar refresh token en BD
-    console.log('💾 [Auth] Guardando refresh token en base de datos...');
-    await saveRefreshToken(user.id, refreshToken, deviceInfo, ipAddress);
-
-    console.log('✅ [Auth] Login exitoso - Tokens generados para:', user.email);
-    console.log('📤 [Auth] Enviando respuesta con tokens al cliente...');
-
-    res.json({
-      success: true,
-      message: 'Login exitoso',
-      token: accessToken, // Alias para compatibilidad
-      accessToken,
-      refreshToken,
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        phone: user.phone,
-        role: user.role
-      }
-    });
+    res.json({ ...(await abrirSesion(user, req)), message: 'Login exitoso' });
 
   } catch (error) {
-    console.error('Error en login:', error);
-    res.status(500).json({ error: 'Error al iniciar sesión' });
+    responderError(res, error, 'Error en login', 'Error al iniciar sesión');
   }
 };
 
@@ -260,7 +142,7 @@ const getProfile = async (req, res) => {
     res.json({ user: result.rows[0] });
 
   } catch (error) {
-    console.error('Error al obtener perfil:', error);
+    console.error('Error al obtener perfil:', error.message);
     res.status(500).json({ error: 'Error al obtener perfil' });
   }
 };
@@ -306,7 +188,7 @@ const updateProfile = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al actualizar perfil:', error);
+    console.error('Error al actualizar perfil:', error.message);
     res.status(500).json({ error: 'Error al actualizar perfil' });
   }
 };
@@ -317,6 +199,11 @@ const updateProfile = async (req, res) => {
 const verifyUser = async (req, res) => {
   try {
     const { userId } = req.params;
+
+    // Cada quien solo puede ver sus datos; el administrador, los de cualquiera.
+    if (req.user.role !== 'admin' && req.user.userId !== userId) {
+      return res.status(404).json({ error: 'Usuario no encontrado' });
+    }
 
     const result = await pool.query(
       'SELECT id, email, name, role FROM users WHERE id = $1 AND is_active = true',
@@ -330,7 +217,7 @@ const verifyUser = async (req, res) => {
     res.json({ user: result.rows[0] });
 
   } catch (error) {
-    console.error('Error al verificar usuario:', error);
+    console.error('Error al verificar usuario:', error.message);
     res.status(500).json({ error: 'Error al verificar usuario' });
   }
 };
@@ -380,17 +267,11 @@ const refreshAccessToken = async (req, res) => {
     res.json({
       message: 'Token renovado exitosamente',
       accessToken: newAccessToken,
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        phone: user.phone,
-        role: user.role
-      }
+      user: datosPublicos(user)
     });
 
   } catch (error) {
-    console.error('Error al renovar token:', error);
+    console.error('Error al renovar token:', error.message);
     res.status(500).json({ error: 'Error al renovar token' });
   }
 };
@@ -415,7 +296,7 @@ const logout = async (req, res) => {
     res.json({ message: 'Logout exitoso' });
 
   } catch (error) {
-    console.error('Error en logout:', error);
+    console.error('Error en logout:', error.message);
     res.status(500).json({ error: 'Error al cerrar sesión' });
   }
 };
@@ -436,7 +317,7 @@ const logoutAll = async (req, res) => {
     res.json({ message: 'Todas las sesiones cerradas exitosamente' });
 
   } catch (error) {
-    console.error('Error en logout all:', error);
+    console.error('Error en logout all:', error.message);
     res.status(500).json({ error: 'Error al cerrar todas las sesiones' });
   }
 };
@@ -446,8 +327,6 @@ const logoutAll = async (req, res) => {
 // ============================================
 const getAllUsers = async (req, res) => {
   try {
-    console.log('👥 Obteniendo todos los usuarios...');
-
     const result = await pool.query(
       `SELECT id, email, name, phone, role, is_active, created_at, last_login
        FROM users
@@ -461,7 +340,7 @@ const getAllUsers = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al obtener usuarios:', error);
+    console.error('Error al obtener usuarios:', error.message);
     res.status(500).json({ error: 'Error al obtener usuarios' });
   }
 };
@@ -481,7 +360,7 @@ const getUsersCount = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al contar usuarios:', error);
+    console.error('Error al contar usuarios:', error.message);
     res.status(500).json({ error: 'Error al contar usuarios' });
   }
 };

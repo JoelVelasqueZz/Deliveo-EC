@@ -23,9 +23,9 @@ const totpService = {
   /**
    * Verifica un código TOTP durante el login
    */
-  verifyTotp: async (userId, code) => {
+  verifyTotp: async (challengeId, code) => {
     const response = await api.post('/auth/totp/verify', {
-      user_id: userId,
+      challengeId,
       code
     });
     return response.data;

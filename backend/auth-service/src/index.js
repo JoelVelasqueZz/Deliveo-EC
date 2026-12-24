@@ -10,6 +10,8 @@ const pool = require('./config/database');
 const passport = require('./config/passport');
 
 const app = express();
+// La IP real del cliente la pone el gateway, que corre en este mismo equipo.
+app.set('trust proxy', 'loopback');
 const PORT = process.env.PORT || 3001;
 // Servicio interno: solo se llega a través del gateway, nunca desde la red.
 const HOST = process.env.HOST || '127.0.0.1';

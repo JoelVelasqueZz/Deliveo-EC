@@ -1,70 +1,36 @@
 import api from './api';
 
+// Guardar tanto 'token' como 'accessToken' para compatibilidad
+const guardarSesion = (data) => {
+  const token = data.accessToken || data.token;
+  if (!token) return; // falta el segundo paso
+  localStorage.setItem('token', token);
+  localStorage.setItem('accessToken', token);
+  localStorage.setItem('refreshToken', data.refreshToken);
+  localStorage.setItem('user', JSON.stringify(data.user));
+};
+
 export const authService = {
+  guardarSesion,
+
   // Registro
   register: async (userData) => {
-    try {
-      console.log('📤 Enviando registro para:', userData.email);
-
-      const response = await api.post('/auth/register', userData);
-
-      console.log('📦 Respuesta registro:', response.data);
-
-      if (response.data.token || response.data.accessToken) {
-        const token = response.data.token || response.data.accessToken;
-
-        console.log('💾 Guardando tokens en localStorage');
-
-        // Guardar tanto 'token' como 'accessToken' para compatibilidad
-        localStorage.setItem('token', token);
-        localStorage.setItem('accessToken', token);
-        localStorage.setItem('refreshToken', response.data.refreshToken);
-        localStorage.setItem('user', JSON.stringify(response.data.user));
-
-        console.log('✅ Token guardado:', localStorage.getItem('token') ? 'SÍ' : 'NO');
-      } else {
-        console.error('❌ No se recibió token en la respuesta');
-      }
-
-      return response.data;
-    } catch (error) {
-      console.error('❌ Error en registro:', error);
-      throw error;
-    }
+    const response = await api.post('/auth/register', userData);
+    guardarSesion(response.data);
+    return response.data;
   },
 
-  // Login
+  // Login. Si la cuenta usa dos pasos, devuelve requiresTwoFactor en vez de la sesión.
   login: async (credentials) => {
-    try {
-      console.log('📤 Enviando login para:', credentials.email);
+    const response = await api.post('/auth/login', credentials);
+    guardarSesion(response.data);
+    return response.data;
+  },
 
-      const response = await api.post('/auth/login', credentials);
-
-      console.log('📦 Respuesta login:', response.data);
-
-      if (response.data.token || response.data.accessToken) {
-        const token = response.data.token || response.data.accessToken;
-
-        console.log('💾 Guardando tokens en localStorage');
-
-        // Guardar tanto 'token' como 'accessToken' para compatibilidad
-        localStorage.setItem('token', token);
-        localStorage.setItem('accessToken', token);
-        localStorage.setItem('refreshToken', response.data.refreshToken);
-        localStorage.setItem('user', JSON.stringify(response.data.user));
-
-        console.log('✅ Token guardado:', localStorage.getItem('token') ? 'SÍ' : 'NO');
-        console.log('✅ AccessToken guardado:', localStorage.getItem('accessToken') ? 'SÍ' : 'NO');
-        console.log('✅ User guardado:', localStorage.getItem('user') ? 'SÍ' : 'NO');
-      } else {
-        console.error('❌ No se recibió token en la respuesta');
-      }
-
-      return response.data;
-    } catch (error) {
-      console.error('❌ Error en login:', error);
-      throw error;
-    }
+  // Canjear el código de un solo uso que deja Google en la URL
+  loginWithGoogle: async (code) => {
+    const response = await api.post('/auth/google/exchange', { code });
+    return response.data;
   },
 
   // Logout
