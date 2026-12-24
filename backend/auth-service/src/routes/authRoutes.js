@@ -4,8 +4,7 @@ const authController = require('../controllers/authController');
 const authMiddleware = require('../middlewares/authMiddleware');
 const passport = require('../config/passport');
 const { isAdmin } = require('../middlewares/roleMiddleware');
-const pool = require('../config/database');
-const jwt = require('jsonwebtoken');
+const googleController = require('../controllers/googleController');
 // ============================================
 // RUTAS PÚBLICAS (sin autenticación)
 // ============================================
@@ -36,7 +35,7 @@ router.patch('/profile', authMiddleware, authController.updateProfile);
 router.post('/logout-all', authMiddleware, authController.logoutAll);
 
 // ============================================
-// RUTAS INTERNAS (para otros microservicios)
+// RUTAS PARA OTROS MICROSERVICIOS (reenvían el token del usuario)
 // ============================================
 
 // Verificar si un usuario existe (usado por otros microservicios)
@@ -67,41 +66,10 @@ router.get(
     session: false,
     failureRedirect: `${process.env.FRONTEND_URL}/login?error=google_auth_failed`,
   }),
-  async (req, res) => {
-    try {
-      const user = req.user;
-
-      // Generar tokens JWT
-      const accessToken = jwt.sign(
-        { userId: user.id, role: user.role },
-        process.env.JWT_SECRET,
-        { expiresIn: '15m' }
-      );
-
-      const refreshToken = jwt.sign(
-        { userId: user.id },
-        process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET,
-        { expiresIn: '7d' }
-      );
-
-      // Guardar refresh token en BD
-      await pool.query(
-        `INSERT INTO refresh_tokens (user_id, token, expires_at, device_info, ip_address)
-         VALUES ($1, $2, NOW() + INTERVAL '7 days', $3, $4)`,
-        [user.id, refreshToken, req.headers['user-agent'] || 'unknown', req.ip || 'unknown']
-      );
-
-      // Redirigir al frontend con tokens en URL
-      const redirectUrl = `${process.env.FRONTEND_URL}/auth/google/success?token=${accessToken}&refreshToken=${refreshToken}`;
-      res.redirect(redirectUrl);
-    } catch (error) {
-      console.error('Error en Google callback:', error);
-      res.redirect(
-        `${process.env.FRONTEND_URL}/login?error=google_callback_error`
-      );
-    }
-  }
+  googleController.callback
 );
 
+// Cambiar el código de un solo uso por la sesión
+router.post('/google/exchange', googleController.exchange);
 
 module.exports = router;

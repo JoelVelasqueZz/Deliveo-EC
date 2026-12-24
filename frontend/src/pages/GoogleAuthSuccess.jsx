@@ -1,65 +1,38 @@
-import { useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/authService';
 
 const GoogleAuthSuccess = () => {
-  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { updateUser } = useAuth();
+  const { completeLogin } = useAuth();
+  const canjeado = useRef(false);
 
   useEffect(() => {
-    const token = searchParams.get('token');
-    const refreshToken = searchParams.get('refreshToken');
+    // El código sirve una sola vez y StrictMode ejecuta los efectos dos veces
+    if (canjeado.current) return;
+    canjeado.current = true;
 
-    console.log('🔍 [GoogleAuth] Procesando callback de Google...');
-    console.log('🔑 [GoogleAuth] Token recibido:', token ? 'Sí' : 'No');
-    console.log('🔄 [GoogleAuth] RefreshToken recibido:', refreshToken ? 'Sí' : 'No');
+    const code = new URLSearchParams(window.location.hash.slice(1)).get('code');
+    // Quitarlo de la barra de direcciones y del historial
+    window.history.replaceState(window.history.state, '', window.location.pathname);
 
-    if (token && refreshToken) {
-      const authenticateWithGoogle = async () => {
-        try {
-          // 1. Guardar tokens en localStorage
-          localStorage.setItem('token', token);
-          localStorage.setItem('refreshToken', refreshToken);
-
-          console.log('✅ [GoogleAuth] Tokens guardados en localStorage');
-
-          // 2. Llamar a /api/auth/profile para obtener datos completos del usuario
-          console.log('📡 [GoogleAuth] Obteniendo datos del usuario...');
-          const userData = await authService.getProfile();
-
-          console.log('✅ [GoogleAuth] Datos del usuario recibidos:', userData);
-
-          // 3. Guardar usuario completo en localStorage
-          localStorage.setItem('user', JSON.stringify(userData));
-
-          // 4. Actualizar contexto de autenticación con el usuario COMPLETO
-          updateUser(userData);
-
-          console.log('✅ [GoogleAuth] Contexto de autenticación actualizado');
-          console.log('🏠 [GoogleAuth] Redirigiendo a /menu...');
-
-          // 5. Redirigir al menú
-          setTimeout(() => {
-            navigate('/menu', { replace: true });
-          }, 500);
-        } catch (error) {
-          console.error('❌ [GoogleAuth] Error procesando autenticación:', error);
-          localStorage.removeItem('token');
-          localStorage.removeItem('refreshToken');
-          localStorage.removeItem('user');
-          navigate('/login?error=google_auth_failed', { replace: true });
+    const entrar = async () => {
+      try {
+        const data = await authService.loginWithGoogle(code);
+        if (data.requiresTwoFactor) {
+          navigate('/login', { replace: true, state: { twoFactor: data } });
+          return;
         }
-      };
-
-      // Ejecutar la función async
-      authenticateWithGoogle();
-    } else {
-      console.error('❌ [GoogleAuth] No se recibieron tokens válidos');
-      navigate('/login?error=google_auth_failed', { replace: true });
-    }
-  }, [searchParams, navigate, updateUser]);
+        completeLogin(data);
+        navigate('/menu', { replace: true });
+      } catch (error) {
+        console.error('❌ [GoogleAuth] Error:', error.response?.data?.error || error.message);
+        navigate('/login?error=google_auth_failed', { replace: true });
+      }
+    };
+    entrar();
+  }, [navigate, completeLogin]);
 
   return (
     <div style={{
