@@ -8,7 +8,7 @@ const net = require('net');
 const http = require('http');
 const path = require('path');
 const crypto = require('crypto');
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 
 const RAIZ = path.resolve(__dirname, '..');
 const modulo = (nombre) => require(path.join(RAIZ, 'backend/auth-service/node_modules', nombre));
@@ -25,7 +25,11 @@ const PUERTOS = { 'api-gateway': P0, 'auth-service': P0 + 1, 'menu-service': P0 
 const PUERTO_GOOGLE = P0 + 90;
 const FRONTEND = 'http://localhost:4173';
 const GW = `http://127.0.0.1:${PUERTOS['api-gateway']}`;
-const SECRETO_PUBLICADO = 'clave-eliminada-del-historial'; // el que estaba escrito en el codigo
+// El secreto que estuvo escrito en el codigo. Se lee del historial para no volver a publicarlo.
+const SECRETO_PUBLICADO = (() => {
+  const viejo = execFileSync('git', ['show', '6b98176:backend/api-gateway/src/index.js'], { cwd: RAIZ, encoding: 'utf8' });
+  return viejo.match(/JWT_SECRET\s*\|\|\s*'([^']+)'/)[1];
+})();
 const CLAVE = 'Clave-De-Prueba-1';
 
 function urlBase() {
