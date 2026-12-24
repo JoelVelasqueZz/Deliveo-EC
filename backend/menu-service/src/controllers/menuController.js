@@ -3,6 +3,10 @@ const pool = require('../config/database');
 // Lo que un cliente puede ver y pedir: ni productos agotados ni de categorías desactivadas
 const EN_VENTA = 'p.is_available = true AND COALESCE(c.is_active, true)';
 
+// El panel todavía es de un solo restaurante: lo nuevo se crea en el primero.
+// Con varios, el restaurante saldrá de la cuenta de quien administra.
+const PRIMER_RESTAURANTE = '(SELECT id FROM restaurants ORDER BY created_at, id LIMIT 1)';
+
 // ============================================
 // OBTENER TODAS LAS CATEGORÍAS
 // ============================================
@@ -215,8 +219,8 @@ const createCategory = async (req, res) => {
     }
 
     const result = await pool.query(
-      `INSERT INTO categories (name, description, image_url, display_order, is_active)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO categories (restaurant_id, name, description, image_url, display_order, is_active)
+       VALUES (${PRIMER_RESTAURANTE}, $1, $2, $3, $4, $5)
        RETURNING *`,
       [name.trim(), description || null, image_url || null, display_order || 0, is_active !== false]
     );
@@ -349,8 +353,8 @@ const createProduct = async (req, res) => {
     }
 
     const result = await pool.query(
-      `INSERT INTO products (name, description, price, category_id, image_url, preparation_time, calories, is_available)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO products (restaurant_id, name, description, price, category_id, image_url, preparation_time, calories, is_available)
+       VALUES (COALESCE((SELECT restaurant_id FROM categories WHERE id = $4), ${PRIMER_RESTAURANTE}), $1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING *`,
       [
         name.trim(),

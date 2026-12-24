@@ -2,6 +2,8 @@ require('./config/entorno');
 const express = require('express');
 
 const menuRoutes = require('./routes/menuRoutes');
+const favoriteRoutes = require('./routes/favoriteRoutes');
+const internoRoutes = require('./routes/internoRoutes');
 const pool = require('./config/database');
 
 const app = express();
@@ -46,6 +48,8 @@ app.get('/health', async (req, res) => {
 // RUTAS
 // ============================================
 app.use('/api/menu', menuRoutes);
+app.use('/api/favorites', favoriteRoutes);
+app.use('/interno', internoRoutes);
 
 // ============================================
 // MANEJO DE ERRORES

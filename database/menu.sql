@@ -10,7 +10,6 @@ $$;
 CREATE TABLE restaurants (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name varchar(255) NOT NULL,
-  is_active boolean NOT NULL DEFAULT true,
   created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

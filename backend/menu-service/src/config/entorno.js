@@ -3,7 +3,7 @@
 require('dotenv').config();
 const crypto = require('crypto');
 
-const OBLIGATORIAS = ['JWT_SECRET', 'DATABASE_URL'];
+const OBLIGATORIAS = ['JWT_SECRET', 'INTERNAL_API_SECRET', 'DATABASE_URL'];
 // Huella SHA-256 de los secretos que estuvieron en el repositorio: siguen en su historial.
 const PUBLICADOS = [
   '9616d29ed4f297c20cb01b6a038fe574d87d776b5f6302b587bf0bce58a55e6f',
@@ -14,6 +14,11 @@ const huella = crypto.createHash('sha256').update(process.env.JWT_SECRET || '').
 const faltan = OBLIGATORIAS.filter((nombre) => !process.env[nombre]);
 if (faltan.length > 0) {
   console.error(`Falta configurar en el .env: ${faltan.join(', ')}. Mira .env.example.`);
+  process.exit(1);
+}
+
+if (process.env.INTERNAL_API_SECRET.length < 32 || process.env.INTERNAL_API_SECRET === process.env.JWT_SECRET) {
+  console.error('INTERNAL_API_SECRET debe ser largo, aleatorio y distinto de JWT_SECRET. El mismo en los servicios.');
   process.exit(1);
 }
 

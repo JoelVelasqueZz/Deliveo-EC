@@ -1,5 +1,5 @@
 const jwt = require('jsonwebtoken');
-const pool = require('../config/database');
+const { pedir, RespuestaInterna } = require('../servicios/interno');
 
 // Cada servicio comprueba el token por su cuenta. No se confia en cabeceras como
 // x-user-id: cualquiera que llegue al puerto podria inventarlas.
@@ -17,17 +17,19 @@ const authMiddleware = async (req, res, next) => {
   }
 
   try {
-    // El rol y el estado se leen de la base: el token puede llevar un rol que ya se quitó.
-    const { rows } = await pool.query('SELECT id, email, role, is_active FROM users WHERE id = $1', [datos.userId]);
-    if (rows.length === 0 || !rows[0].is_active) {
+    // El rol y el estado se preguntan a auth-service cada vez, sin guardarlos:
+    // el token puede llevar un rol que ya se quitó o ser de una cuenta desactivada.
+    const { usuario } = await pedir('auth', `/usuarios/${encodeURIComponent(datos.userId)}`);
+    if (!usuario.is_active) return res.status(401).json({ error: 'Token inválido o expirado' });
+    req.user = { userId: usuario.id, email: usuario.email, role: usuario.role };
+  } catch (error) {
+    if (error instanceof RespuestaInterna && error.estado === 404) {
       return res.status(401).json({ error: 'Token inválido o expirado' });
     }
-    req.user = { userId: rows[0].id, email: rows[0].email, role: rows[0].role };
-    next();
-  } catch (error) {
     console.error('Error al verificar autenticación:', error.message);
-    res.status(500).json({ error: 'Error al verificar autenticación' });
+    return res.status(503).json({ error: 'No se pudo comprobar tu sesión. Inténtalo de nuevo en unos minutos' });
   }
+  next();
 };
 
 module.exports = authMiddleware;
