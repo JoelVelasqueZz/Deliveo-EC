@@ -1,27 +1,10 @@
 const { Pool } = require('pg');
-require('dotenv').config();
+require('./entorno');
 
-console.log('🔄 Intentando conectar a PostgreSQL...');
-
-const pool = new Pool({
-  user: 'postgres',
-  host: 'localhost',
-  database: 'SistemaComida',
-  password: 'clave-eliminada-del-historial',
-  port: 5432,
-});
-
-pool.connect((err, client, release) => {
-  if (err) {
-    console.error('Error al conectar a PostgreSQL:', err.message);
-  } else {
-    console.log('Conectado a PostgreSQL');
-    release();  
-  }
-});
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
 pool.on('error', (err) => {
-  console.error('Error en PostgreSQL:', err);
+  console.error('Error en PostgreSQL:', err.message);
 });
 
 module.exports = pool;
