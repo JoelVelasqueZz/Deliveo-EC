@@ -7,11 +7,11 @@
  */
 
 /* Importar Sistema de Diseño */
-@import './styles/design-system.css';
-@import './styles/components.css';
-@import './styles/animations.css';
+@import './compartido/estilos/sistema-diseno.css';
+@import './compartido/estilos/componentes.css';
+@import './compartido/estilos/animaciones.css';
 
-/* Reset básico (complementa el reset del design-system) */
+/* Reset básico (complementa el reset del sistema de diseño) */
 * {
   margin: 0;
   padding: 0;

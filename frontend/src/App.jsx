@@ -1,37 +1,37 @@
 import { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider, useAuth } from './context/AuthContext';
-import { CartProvider } from './context/CartContext';
-import Navbar from './components/Navbar';
+import { AuthProvider, useAuth } from './compartido/contexto/ContextoAutenticacion';
+import { CartProvider } from './compartido/contexto/ContextoCarrito';
+import BarraNavegacion from './compartido/componentes/BarraNavegacion';
 
 // Importar páginas
-import Home from './pages/Home';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import ForgotPassword from './pages/ForgotPassword';
-import ResetPassword from './pages/ResetPassword';
-import Menu from './pages/Menu';
-import ProductDetail from './pages/ProductDetail';
-import Cart from './pages/Cart';
-import Checkout from './pages/Checkout';
-import Orders from './pages/Orders';
-import OrderDetail from './pages/OrderDetail';
-import Profile from './pages/Profile';
-import Favorites from './pages/Favorites';
-import Promociones from './pages/Promociones';
-import AdminDashboard from './pages/AdminDashboard';
-import AdminOrders from './pages/AdminOrders';
-import MenuManagement from './pages/admin/MenuManagement';
-import UserManagement from './pages/admin/UserManagement';
-import Reports from './pages/admin/Reports';
-import AvailableOrders from './pages/delivery/AvailableOrders';
-import MyDeliveries from './pages/delivery/MyDeliveries';
-import Notifications from './pages/Notifications';
-import GoogleAuthSuccess from './pages/GoogleAuthSuccess';
+import Inicio from './menu/paginas/Inicio';
+import IniciarSesion from './cuenta/paginas/IniciarSesion';
+import Registro from './cuenta/paginas/Registro';
+import OlvideContrasena from './cuenta/paginas/OlvideContrasena';
+import RestablecerContrasena from './cuenta/paginas/RestablecerContrasena';
+import Menu from './menu/paginas/Menu';
+import DetalleProducto from './menu/paginas/DetalleProducto';
+import Carrito from './pago/paginas/Carrito';
+import FinalizarCompra from './pago/paginas/FinalizarCompra';
+import MisPedidos from './pedidos/paginas/MisPedidos';
+import DetallePedido from './pedidos/paginas/DetallePedido';
+import Perfil from './cuenta/paginas/Perfil';
+import Favoritos from './menu/paginas/Favoritos';
+import Promociones from './menu/paginas/Promociones';
+import PanelAdministrador from './administracion/paginas/PanelAdministrador';
+import GestionPedidos from './administracion/paginas/GestionPedidos';
+import GestionMenu from './administracion/paginas/GestionMenu';
+import GestionUsuarios from './administracion/paginas/GestionUsuarios';
+import Reportes from './administracion/paginas/Reportes';
+import PedidosDisponibles from './repartidor/paginas/PedidosDisponibles';
+import MisEntregas from './repartidor/paginas/MisEntregas';
+import Notificaciones from './compartido/paginas/Notificaciones';
+import EntradaGoogle from './cuenta/paginas/EntradaGoogle';
 
 // Importar componentes
-import ProtectedAdminRoute from './components/ProtectedAdminRoute';
-import WelcomeCouponModal from './components/WelcomeCouponModal';
+import RutaAdministrador from './compartido/componentes/RutaAdministrador';
+import ModalCuponBienvenida from './menu/componentes/ModalCuponBienvenida';
 
 // Componente para rutas protegidas
 function ProtectedRoute({ children }) {
@@ -98,23 +98,23 @@ function AppRoutes() {
 
   return (
     <>
-      <Navbar />
-      <WelcomeCouponModal
+      <BarraNavegacion />
+      <ModalCuponBienvenida
         isOpen={showWelcomeModal}
         onClose={handleCloseWelcomeModal}
       />
       <Routes>
         {/* Rutas públicas */}
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<Inicio />} />
         <Route path="/menu" element={<Menu />} />
-        <Route path="/product/:id" element={<ProductDetail />} />
+        <Route path="/product/:id" element={<DetalleProducto />} />
 
         {/* Rutas de autenticación (solo para no autenticados) */}
         <Route 
           path="/login" 
           element={
             <PublicRoute>
-              <Login />
+              <IniciarSesion />
             </PublicRoute>
           } 
         />
@@ -122,7 +122,7 @@ function AppRoutes() {
           path="/register"
           element={
             <PublicRoute>
-              <Register />
+              <Registro />
             </PublicRoute>
           }
         />
@@ -130,7 +130,7 @@ function AppRoutes() {
           path="/forgot-password"
           element={
             <PublicRoute>
-              <ForgotPassword />
+              <OlvideContrasena />
             </PublicRoute>
           }
         />
@@ -138,7 +138,7 @@ function AppRoutes() {
           path="/reset-password"
           element={
             <PublicRoute>
-              <ResetPassword />
+              <RestablecerContrasena />
             </PublicRoute>
           }
         />
@@ -148,7 +148,7 @@ function AppRoutes() {
           path="/auth/google/success"
           element={
             <PublicRoute>
-              <GoogleAuthSuccess />
+              <EntradaGoogle />
             </PublicRoute>
           }
         />
@@ -158,7 +158,7 @@ function AppRoutes() {
           path="/cart" 
           element={
             <ProtectedRoute>
-              <Cart />
+              <Carrito />
             </ProtectedRoute>
           } 
         />
@@ -166,7 +166,7 @@ function AppRoutes() {
           path="/checkout" 
           element={
             <ProtectedRoute>
-              <Checkout />
+              <FinalizarCompra />
             </ProtectedRoute>
           } 
         />
@@ -174,7 +174,7 @@ function AppRoutes() {
           path="/orders"
           element={
             <ProtectedRoute>
-              <Orders />
+              <MisPedidos />
             </ProtectedRoute>
           }
         />
@@ -182,7 +182,7 @@ function AppRoutes() {
           path="/orders/:id"
           element={
             <ProtectedRoute>
-              <OrderDetail />
+              <DetallePedido />
             </ProtectedRoute>
           }
         />
@@ -190,7 +190,7 @@ function AppRoutes() {
           path="/profile"
           element={
             <ProtectedRoute>
-              <Profile />
+              <Perfil />
             </ProtectedRoute>
           }
         />
@@ -198,7 +198,7 @@ function AppRoutes() {
           path="/notifications"
           element={
             <ProtectedRoute>
-              <Notifications />
+              <Notificaciones />
             </ProtectedRoute>
           }
         />
@@ -206,7 +206,7 @@ function AppRoutes() {
           path="/favorites"
           element={
             <ProtectedRoute>
-              <Favorites />
+              <Favoritos />
             </ProtectedRoute>
           }
         />
@@ -223,41 +223,41 @@ function AppRoutes() {
         <Route
           path="/admin/dashboard"
           element={
-            <ProtectedAdminRoute>
-              <AdminDashboard />
-            </ProtectedAdminRoute>
+            <RutaAdministrador>
+              <PanelAdministrador />
+            </RutaAdministrador>
           }
         />
         <Route
           path="/admin/orders"
           element={
-            <ProtectedAdminRoute>
-              <AdminOrders />
-            </ProtectedAdminRoute>
+            <RutaAdministrador>
+              <GestionPedidos />
+            </RutaAdministrador>
           }
         />
         <Route
           path="/admin/menu"
           element={
-            <ProtectedAdminRoute>
-              <MenuManagement />
-            </ProtectedAdminRoute>
+            <RutaAdministrador>
+              <GestionMenu />
+            </RutaAdministrador>
           }
         />
         <Route
           path="/admin/users"
           element={
-            <ProtectedAdminRoute>
-              <UserManagement />
-            </ProtectedAdminRoute>
+            <RutaAdministrador>
+              <GestionUsuarios />
+            </RutaAdministrador>
           }
         />
         <Route
           path="/admin/reports"
           element={
-            <ProtectedAdminRoute>
-              <Reports />
-            </ProtectedAdminRoute>
+            <RutaAdministrador>
+              <Reportes />
+            </RutaAdministrador>
           }
         />
 
@@ -266,7 +266,7 @@ function AppRoutes() {
           path="/delivery/available-orders"
           element={
             <ProtectedDeliveryRoute>
-              <AvailableOrders />
+              <PedidosDisponibles />
             </ProtectedDeliveryRoute>
           }
         />
@@ -274,7 +274,7 @@ function AppRoutes() {
           path="/delivery/my-deliveries"
           element={
             <ProtectedDeliveryRoute>
-              <MyDeliveries />
+              <MisEntregas />
             </ProtectedDeliveryRoute>
           }
         />
