@@ -67,7 +67,6 @@ const RUTAS_PUBLICAS = [
   ['GET', /^\/api\/auth\/google(\/callback)?$/],
   ['POST', /^\/api\/auth\/google\/exchange$/],
   ['GET', /^\/api\/menu\/(?!admin(\/|$))/],
-  ['POST', /^\/api\/orders\/confirm-payment$/],
   ['POST', /^\/api\/payments\/webhook$/]
 ];
 
@@ -131,6 +130,31 @@ const proxyRequest = async (req, res, serviceUrl) => {
   }
 };
 
+// El comprobante de una transferencia es un archivo, no JSON: pasa tal cual en los dos sentidos.
+const reenviarArchivo = async (req, res) => {
+  try {
+    const response = await axios({
+      method: req.method,
+      url: `${SERVICES.orders}/api/orders/${encodeURIComponent(req.params.id)}/receipt`,
+      data: Buffer.isBuffer(req.body) ? req.body : undefined,
+      responseType: 'arraybuffer',
+      timeout: 30000,
+      validateStatus: () => true,
+      headers: {
+        Authorization: req.headers.authorization,
+        ...(req.method === 'PUT' && { 'Content-Type': req.headers['content-type'] || 'application/octet-stream' })
+      }
+    });
+    ['content-type', 'content-disposition', 'content-security-policy', 'cache-control'].forEach((nombre) => {
+      if (response.headers[nombre]) res.setHeader(nombre, response.headers[nombre]);
+    });
+    res.status(response.status).send(Buffer.from(response.data));
+  } catch (error) {
+    console.error('Servicio no disponible:', SERVICES.orders, error.code || error.message);
+    res.status(503).json({ error: 'Servicio no disponible' });
+  }
+};
+
 const reenviar = (prefijo, servicio) => {
   const router = express.Router();
   router.all('*', (req, res) => proxyRequest(req, res, servicio));
@@ -183,6 +207,9 @@ reenviar('/api/users', SERVICES.auth);
 reenviar('/api/menu', SERVICES.menu);
 
 // Order Service
+app.route('/api/orders/:id/receipt')
+  .put(express.raw({ type: () => true, limit: '5mb' }), reenviarArchivo)
+  .get(reenviarArchivo);
 ['/api/admin', '/api/reports', '/api/delivery', '/api/notifications', '/api/addresses',
   '/api/favorites', '/api/cards', '/api/coupons', '/api/orders'
 ].forEach((prefijo) => reenviar(prefijo, SERVICES.orders));
@@ -199,6 +226,7 @@ app.use((req, res) => {
 app.use((err, req, res, next) => {
   console.error('Error:', err.message);
   const estado = err.status || 500;
+  if (estado === 413) return res.status(413).json({ error: 'El archivo es demasiado grande. El máximo es 5 MB' });
   res.status(estado).json({ error: estado < 500 ? 'Petición inválida' : 'Error interno del servidor' });
 });
 

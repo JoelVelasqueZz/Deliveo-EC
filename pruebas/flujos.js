@@ -2,6 +2,7 @@
 // Cada prueba devuelve [funciona, detalle].
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 const T = require('./entorno');
 const { entrarConGoogle } = require('./ataques');
 const { pedir, crearUsuario, crearProducto, crearPedido, crearPago, crearCupon, pedidoDe, PUERTOS, CLAVE } = T;
@@ -29,7 +30,7 @@ function todasLasRutas(backend) {
 const PUBLICAS = [
   /^POST \/api\/auth\/(register|login|refresh-token|logout|google\/exchange)$/, /^GET \/api\/auth\/google(\/callback)?$/,
   /^POST \/api\/auth\/2fa\/(generate|verify)$/, /^POST \/api\/auth\/totp\/verify$/, /^POST \/api\/auth\/password-reset\/(request|verify|reset)$/,
-  /^GET \/api\/menu\/(categories|products)/, /^POST \/api\/orders\/confirm-payment$/, /^POST \/api\/payments\/webhook$/,
+  /^GET \/api\/menu\/(categories|products)/, /^POST \/api\/payments\/webhook$/,
 ];
 const esPublica = (r) => PUBLICAS.some((p) => p.test(`${r.metodo} ${r.ruta}`));
 const soloAdmin = (r) => /^\/api\/(admin|reports|users|menu\/admin|auth\/admin)(\/|$)/.test(r.ruta) || r.ruta.endsWith('/refund');
@@ -202,27 +203,78 @@ const flujos = [
     const v = ok(await pedir('POST', '/api/coupons/validate', { token: u.token, cuerpo: { code: c.code, subtotal: 23, items: [] } }));
     const cuerpo = { ...pedidoDe(p, { couponId: c.id, discountAmount: v.discountAmount }), items: [{ product_id: p.id, quantity: 2, extras: [x.id] }] };
     const { order } = ok(await pedir('POST', '/api/orders', { token: u.token, cuerpo }), 201);
-    // (10 + 1.50) x 2 = 23; -20% = 18.40; impuesto 12% = 2.21; envio 2.50; total 23.11
-    comprobar(order.subtotal === 23 && v.discountAmount === 4.6 && order.tax === 2.21 && order.total === 23.11, `importes: ${JSON.stringify(order)}`);
+    // (10 + 1.50) x 2 = 23; -20% = 18.40; IVA 15% = 2.76; envio 2.50; total 23.66
+    comprobar(order.subtotal === 23 && v.discountAmount === 4.6 && order.tax === 2.76 && order.total === 23.66, `importes: ${JSON.stringify(order)}`);
     ok(await pedir('POST', '/api/payments', { token: u.token, cuerpo: { order_id: order.id, payment_method: 'cash' } }), 201);
     const d = ok(await pedir('GET', `/api/orders/${order.id}`, { token: u.token })).order;
-    comprobar(d.items[0].extras[0].name === 'Queso' && !('payment_token' in d), 'detalle incorrecto');
+    comprobar(d.items[0].extras[0].name === 'Queso' && Number(d.items[0].subtotal) === 23 && !('payment_token' in d), 'detalle incorrecto');
     ok(await pedir('POST', '/api/orders', { token: u.token, cuerpo }), 400);
     const sin = ok(await pedir('POST', '/api/orders', { token: u.token, cuerpo: pedidoDe(p) }), 201).order;
-    comprobar(sin.total === 13.7, `sin cupon: ${sin.total}`);
+    comprobar(sin.total === 14, `sin cupon: ${sin.total}`);
     ok(await pedir('PATCH', `/api/orders/${sin.id}/cancel`, { token: u.token }));
     return [true, `total con cupon $${order.total}, sin cupon $${sin.total}`];
   }],
-  ['F8', 'Pago con tarjeta (simulado) y transferencia con confirmacion', async (e) => {
-    const u = await crearUsuario(e); const p = await crearProducto(e, 10);
+  ['F8', 'Tarjeta (simulada): se aprueba siempre, salvo la de prueba; se reintenta sobre el mismo pedido', async (e) => {
+    const u = await crearUsuario(e); const p = await crearProducto(e, 10); const pagar = (o, mas) => pedir('POST', '/api/payments', { token: u.token, cuerpo: { order_id: o.id, payment_method: 'card', ...mas } });
+    const fila = async (o) => (await e.pool.query('SELECT status, payment_status FROM orders WHERE id=$1', [o.id])).rows[0];
+    for (let i = 0; i < 25; i++) ok(await pagar(await crearPedido(e, u, { payment_method: 'card' }), { last_four: '4242' }), 201);
     const a = ok(await pedir('POST', '/api/orders', { token: u.token, cuerpo: pedidoDe(p, { payment_method: 'card' }) }), 201).order;
-    let r; for (let i = 0; i < 10; i++) { r = await pedir('POST', '/api/payments', { token: u.token, cuerpo: { order_id: a.id, payment_method: 'card' } }); if (r.estado === 201) break; } // la app rechaza el 10% al azar
-    ok(r, 201); ok(await pedir('POST', '/api/payments', { token: u.token, cuerpo: { order_id: a.id, payment_method: 'card' } }), 400);
+    for (let i = 0; i < 5; i++) comprobar(/rechazada/.test(ok(await pagar(a, { last_four: '0002' }), 400).error), 'la tarjeta de prueba no se rechaza');
+    ok(await pagar(a, {}), 400);
+    comprobar((await fila(a)).status === 'pending', 'el rechazo cambio el pedido');
+    await e.pool.query("UPDATE orders SET created_at = NOW() - INTERVAL '1 day' WHERE id=$1", [a.id]); await T.ejecutarTareas(e);
+    comprobar((await fila(a)).status === 'pending', 'se confirmo solo sin pagar');
+    ok(await pagar(a, { last_four: '4242' }), 201);
+    const f = await fila(a); comprobar(f.status === 'confirmed' && f.payment_status === 'completed', `quedo ${f.status}/${f.payment_status}`);
+    ok(await pagar(a, { last_four: '4242' }), 400);
+    // Tarjetas guardadas: valida, la que se rechaza, vencida y ajena
+    const guardar = async (x, num, ano) => (await e.pool.query(`INSERT INTO saved_cards (user_id,card_type,last_four_digits,cardholder_name,expiry_month,expiry_year) VALUES ($1,'visa',$2,'N',1,$3) RETURNING id`, [x.id, num, ano])).rows[0].id;
+    const nuevo = () => crearPedido(e, u, { payment_method: 'card' });
+    ok(await pagar(await nuevo(), { card_id: await guardar(u, '4242', 2040) }), 201);
+    ok(await pagar(await nuevo(), { card_id: await guardar(u, '0002', 2040) }), 400);
+    ok(await pagar(await nuevo(), { card_id: await guardar(await crearUsuario(e), '4242', 2040) }), 400);
+    return [true, '25 de 25 aprobadas'];
+  }],
+  ['F12', 'Transferencia: el cliente sube el comprobante y el administrador lo ve y confirma', async (e) => {
+    const u = await crearUsuario(e); const a = await crearUsuario(e, { role: 'admin' }); const p = await crearProducto(e, 10); const { png, jpg, pdf } = T.ARCHIVOS;
     const b = ok(await pedir('POST', '/api/orders', { token: u.token, cuerpo: pedidoDe(p, { payment_method: 'transfer' }) }), 201);
-    const [orderId, token] = b.confirmationUrl.split('/').slice(-2);
-    ok(await pedir('POST', '/api/orders/confirm-payment', { cuerpo: { orderId, token: 'inventado' } }), 404);
-    comprobar(ok(await pedir('POST', '/api/orders/confirm-payment', { cuerpo: { orderId, token } })).total === 13.7, 'no confirma');
-    return [true, 'no se cobra dos veces'];
+    comprobar(!('confirmationUrl' in b), 'todavia hay enlace de confirmacion');
+    for (const archivo of [pdf, jpg, png]) {
+      ok(await T.subirComprobante(b.order, u, archivo), 201);
+      for (const x of [u, a]) {
+        const r = await fetch(`${T.GW}/api/orders/${b.order.id}/receipt`, { headers: { Authorization: `Bearer ${x.token}` } });
+        comprobar(r.status === 200 && r.headers.get('content-type') === archivo.tipo && r.headers.get('x-content-type-options') === 'nosniff', 'cabeceras incorrectas');
+        comprobar(r.headers.get('content-disposition').startsWith(archivo === pdf ? 'attachment' : 'inline'), 'el PDF se abre dentro de la app');
+        comprobar(Buffer.from(await r.arrayBuffer()).equals(archivo.contenido), 'el archivo llega cambiado');
+      }
+    }
+    comprobar(ok(await pedir('GET', `/api/orders/${b.order.id}`, { token: a.token })).order.has_receipt === true, 'el detalle no dice que hay comprobante');
+    comprobar(ok(await pedir('GET', '/api/notifications', { token: a.token })).notifications.some((n) => n.related_order_id === b.order.id), 'el administrador no recibe aviso');
+    ok(await pedir('POST', `/api/admin/orders/${b.order.id}/confirm-payment`, { token: a.token }));
+    const d = ok(await pedir('GET', `/api/orders/${b.order.id}`, { token: u.token })).order;
+    comprobar(d.status === 'confirmed' && d.payment_status === 'completed', 'no quedo pagado');
+    ok(await pedir('POST', `/api/admin/orders/${b.order.id}/confirm-payment`, { token: a.token }), 400);
+    ok(await pedir('PATCH', `/api/admin/orders/${b.order.id}/status`, { token: a.token, cuerpo: { status: 'preparing' } }));
+    return [true, 'PDF, JPG y PNG'];
+  }],
+  ['F13', 'Cancelar devuelve el cupon y el dinero; el cupon de envio gratis descuenta; el efectivo se paga al entregar', async (e) => {
+    const u = await crearUsuario(e); const a = await crearUsuario(e, { role: 'admin' }); const p = await crearProducto(e, 10); const c = await crearCupon(e); const g = await crearCupon(e, { type: 'free_shipping', value: 0 });
+    const hacer = async (mas) => ok(await pedir('POST', '/api/orders', { token: u.token, cuerpo: pedidoDe(p, mas) }), 201).order;
+    const fila = async (o) => (await e.pool.query('SELECT * FROM orders WHERE id=$1', [o.id])).rows[0];
+    const o = await hacer({ couponId: c.id, payment_method: 'card' });
+    ok(await pedir('POST', '/api/payments', { token: u.token, cuerpo: { order_id: o.id, payment_method: 'card', last_four: '4242' } }), 201);
+    ok(await pedir('PATCH', `/api/orders/${o.id}/cancel`, { token: u.token }));
+    comprobar((await fila(o)).payment_status === 'refunded' && (await e.pool.query('SELECT status FROM payments WHERE order_id=$1', [o.id])).rows[0].status === 'refunded', 'sin reembolso');
+    comprobar((await e.pool.query('SELECT current_uses FROM coupons WHERE id=$1', [c.id])).rows[0].current_uses === 0, 'el cupon sigue gastado');
+    await hacer({ couponId: c.id });
+    const v = ok(await pedir('POST', '/api/coupons/validate', { token: u.token, cuerpo: { code: g.code, subtotal: 10 } })); comprobar(v.freeShipping === true, 'no anuncia el envio gratis');
+    const gratis = await hacer({ couponId: g.id }); comprobar(gratis.delivery_fee === 0 && gratis.total === 11.5, `envio gratis: ${JSON.stringify(gratis)}`);
+    const t = await hacer({ payment_method: 'transfer' }); await T.subirComprobante(t, u); ok(await pedir('POST', `/api/admin/orders/${t.id}/confirm-payment`, { token: a.token }));
+    ok(await pedir('PATCH', `/api/admin/orders/${t.id}/status`, { token: a.token, cuerpo: { status: 'cancelled' } })); comprobar((await fila(t)).payment_status === 'refund_pending', 'no queda por devolver');
+    ok(await pedir('PATCH', `/api/admin/orders/${t.id}/status`, { token: a.token, cuerpo: { status: 'preparing' } }), 400);
+    const f = await crearPedido(e, u, { status: 'delivering' }); ok(await pedir('PATCH', `/api/orders/${f.id}/confirm-delivery`, { token: u.token })); comprobar((await fila(f)).payment_status === 'completed', 'el efectivo no queda pagado');
+    const h = (await e.pool.query('SELECT change_type, changed_by FROM order_status_history WHERE order_id=$1', [f.id])).rows; comprobar(h.length === 1 && h[0].changed_by === u.id, `historial repetido: ${h.length}`);
+    return [true, 'ok'];
   }],
   ['F9', 'Recorrido completo: administrador prepara, repartidor entrega, cliente recibe avisos', async (e) => {
     const u = await crearUsuario(e); const a = await crearUsuario(e, { role: 'admin' }); const d = await crearUsuario(e, { role: 'delivery' }); const p = await crearProducto(e);
@@ -233,8 +285,14 @@ const flujos = [
     ok(await pedir('PATCH', `/api/delivery/mark-delivering/${id}`, { token: d.token }));
     ok(await pedir('PATCH', `/api/delivery/confirm-delivery/${id}`, { token: d.token }));
     comprobar(ok(await pedir('GET', `/api/orders/${id}`, { token: u.token })).order.status === 'delivered', 'no quedo entregado');
-    comprobar(ok(await pedir('GET', '/api/notifications', { token: u.token })).unread_count === 4, 'faltan avisos');
-    return [true, 'ok'];
+    comprobar(ok(await pedir('GET', '/api/notifications', { token: u.token })).unread_count === 6, 'faltan avisos');
+    const correos = await T.correosDe(e, u.email); comprobar(correos.length === 6 && correos.some((m) => m.texto.includes('Total: $14.00') && m.texto.includes(`${T.FRONTEND}/orders/${id}`)), `faltan correos: ${correos.map((m) => m.asunto)}`);
+    // Los cambios automaticos y la tarjeta aprobada tambien avisan, una sola vez
+    const auto = ok(await pedir('POST', '/api/orders', { token: u.token, cuerpo: pedidoDe(p) }), 201).order; await e.pool.query("UPDATE orders SET created_at = NOW() - INTERVAL '1 day' WHERE id=$1", [auto.id]); await T.ejecutarTareas(e);
+    const tarjeta = ok(await pedir('POST', '/api/orders', { token: u.token, cuerpo: pedidoDe(p, { payment_method: 'card' }) }), 201).order;
+    ok(await pedir('POST', '/api/payments', { token: u.token, cuerpo: { order_id: tarjeta.id, payment_method: 'card', last_four: '4242' } }), 201); ok(await pedir('POST', `/api/orders/${tarjeta.id}/card-notice`, { token: u.token }));
+    for (const o of [auto, tarjeta]) { const n = Number((await e.pool.query("SELECT count(*) FROM notifications WHERE related_order_id=$1 AND type='status_changed'", [o.id])).rows[0].count); comprobar(n === 1, `${n} avisos de confirmacion`); }
+    return [true, '6 avisos y 6 correos'];
   }],
   ['F10', 'Panel de administrador: usuarios, pedidos con nombre, reportes y menu', async (e) => {
     const a = await crearUsuario(e, { role: 'admin' }); const u = await crearUsuario(e); await crearPedido(e, u);
@@ -259,6 +317,21 @@ const flujos = [
     ok(await pedir('POST', `/api/favorites/${p.id}`, { token: u.token }), 201); comprobar(ok(await pedir('GET', '/api/favorites', { token: u.token })).favorites.length === 1, 'sin favorito');
     ok(await pedir('GET', '/api/coupons/available', { token: u.token }));
     return [true, 'ok'];
+  }],
+  ['F14', 'Gmail: remitente y clave correctos, y nunca envia a direcciones de prueba', async (e) => {
+    const probar = (servicio, llamada) => JSON.parse(execFileSync(process.execPath, ['-e', `
+      const m = require('nodemailer'); const visto = { enviados: [] };
+      m.createTransport = (o) => { visto.transporte = o; return { sendMail: async (c) => { visto.enviados.push(c); } }; };
+      const c = require(${JSON.stringify(path.join(e.backend, servicio, 'src/servicios/correo.js'))});
+      (async () => { for (const para of ['a@prueba.test', 'a@prueba.invalid', 'a@example.com', 'a@sub.example', 'real@dominio-real.ec']) await ${llamada}; console.log(JSON.stringify(visto)); })();`], {
+      encoding: 'utf8', env: { SystemRoot: process.env.SystemRoot, NODE_PATH: path.join(e.backend, servicio, 'node_modules'), MAIL_MODE: 'gmail', GMAIL_USER: 'deliveo@prueba.test', GMAIL_APP_PASSWORD: 'abcd efgh ijkl mnop' },
+    }));
+    for (const [servicio, llamada] of [['auth-service', "c.enviarCodigo(para, 'N', '123456')"], ['order-service', "c.enviar({ para, asunto: 'A', texto: 'T', html: 'H' })"]]) {
+      const v = probar(servicio, llamada);
+      comprobar(v.enviados.length === 1 && v.enviados[0].to === 'real@dominio-real.ec', `${servicio} envia a direcciones de prueba`);
+      comprobar(v.transporte.service === 'gmail' && v.transporte.auth.pass === 'abcdefghijklmnop' && v.enviados[0].from.address === 'deliveo@prueba.test', `${servicio}: configuracion incorrecta`);
+    }
+    return [true, 'sin enviar nada: el envio esta simulado'];
   }],
 ];
 

@@ -1,6 +1,7 @@
 const pool = require('../config/database');
 const axios = require('axios');
-const notificationController = require('./notificationController');
+const { cambiarEstado, CambioInvalido, responderError, revisarCambioDeAdmin } = require('../servicios/estados');
+const comprobantes = require('../servicios/comprobantes');
 
 // auth-service pide sesión de administrador: se reenvía la de quien hace la petición
 const conSesion = (req) => ({ headers: { Authorization: req.headers.authorization }, timeout: 10000 });
@@ -27,7 +28,7 @@ const getDashboardStats = async (req, res) => {
     const totalRevenueResult = await pool.query(
       `SELECT COALESCE(SUM(total), 0) as revenue
        FROM orders
-       WHERE status IN ('confirmed', 'preparing', 'delivering', 'delivered')`
+       WHERE status IN ('confirmed', 'preparing', 'ready', 'delivering', 'delivered')`
     );
     const totalRevenue = parseFloat(totalRevenueResult.rows[0].revenue);
 
@@ -224,164 +225,61 @@ const getAllOrders = async (req, res) => {
 // ACTUALIZAR ESTADO DE PEDIDO (ADMIN)
 // ============================================
 const updateOrderStatusAdmin = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { status, notes } = req.body;
-    const adminId = req.user.userId;
+  const { status, notes } = req.body;
 
-    // TODOS los estados válidos (incluir 'ready')
-    const validStatuses = ['pending', 'confirmed', 'preparing', 'ready', 'delivering', 'delivered', 'cancelled'];
-
-    if (!validStatuses.includes(status)) {
-      return res.status(400).json({
-        error: 'Estado inválido',
-        validStatuses,
-        received: status
-      });
-    }
-
-    // VALIDACIÓN: Admin NO puede cambiar a estados de repartidor
-    if (status === 'delivering' || status === 'delivered') {
-      return res.status(400).json({
-        error: 'Solo los repartidores pueden marcar pedidos como "en camino" o "entregados"',
-        hint: 'Marca el pedido como "Listo para Recoger" y el repartidor se encargará del resto'
-      });
-    }
-
-    // Determinar qué columna de timestamp actualizar según el estado
-    let timestampColumn = null;
-
-    switch(status) {
-      case 'confirmed':
-        timestampColumn = 'confirmed_at';
-        break;
-      case 'preparing':
-        timestampColumn = 'preparing_at';
-        break;
-      case 'ready':
-        timestampColumn = 'ready_at';
-        break;
-      default:
-        timestampColumn = null;
-    }
-
-    // Construir query dinámicamente
-    let updateQuery;
-    if (timestampColumn) {
-      updateQuery = `
-        UPDATE orders
-        SET status = $1,
-            ${timestampColumn} = NOW(),
-            updated_at = NOW()
-        WHERE id = $2
-        RETURNING *
-      `;
-    } else {
-      updateQuery = `
-        UPDATE orders
-        SET status = $1, updated_at = NOW()
-        WHERE id = $2
-        RETURNING *
-      `;
-    }
-
-    // Actualizar el estado
-    const result = await pool.query(updateQuery, [status, id]);
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Orden no encontrada' });
-    }
-
-
-    // Obtener información completa del pedido con datos del cliente
-    const orderInfoQuery = await pool.query(
-      `SELECT
-        o.*,
-        u_customer.name as customer_name,
-        u_customer.email as customer_email,
-        u_customer.phone as customer_phone,
-        u_delivery.name as delivery_person_name,
-        u_delivery.phone as delivery_person_phone
-       FROM orders o
-       LEFT JOIN users u_customer ON o.user_id = u_customer.id
-       LEFT JOIN users u_delivery ON o.delivery_person_id = u_delivery.id
-       WHERE o.id = $1`,
-      [id]
-    );
-
-    const { payment_token, ...orderData } = orderInfoQuery.rows[0];
-
-    // Crear notificación según el estado
-    const statusMessages = {
-      confirmed: {
-        title: '✅ Pedido Confirmado',
-        message: 'Tu pedido ha sido confirmado y está siendo preparado'
-      },
-      preparing: {
-        title: '👨‍🍳 En Preparación',
-        message: 'Los chefs están preparando tu pedido'
-      },
-      ready: {
-        title: '📦 Listo para Entrega',
-        message: 'Tu pedido está listo, un repartidor lo recogerá pronto'
-      },
-      delivering: {
-        title: '🚚 En Camino',
-        message: 'Tu pedido está en camino, llegará pronto'
-      },
-      delivered: {
-        title: '🎉 Entregado',
-        message: '¡Tu pedido ha sido entregado! Esperamos que lo disfrutes'
-      },
-      cancelled: {
-        title: '❌ Pedido Cancelado',
-        message: 'Tu pedido ha sido cancelado'
-      }
-    };
-
-    const config = statusMessages[status];
-
-    if (config && orderData.user_id) {
-
-      try {
-        const notifResult = await notificationController.createNotification({
-          user_id: orderData.user_id,
-          type: 'status_changed',
-          title: config.title,
-          message: config.message,
-          related_order_id: id,
-          action_url: `/orders/${id}`
-        });
-
-      } catch (notifError) {
-        console.error('❌ [ADMIN] ERROR al crear notificación:', notifError.message);
-      }
-    }
-
-    // Registrar en el historial (si tienes la tabla)
-    try {
-      await pool.query(
-        `INSERT INTO order_status_history (order_id, status, changed_by, change_type, notes)
-         VALUES ($1, $2, $3, 'manual', $4)`,
-        [id, status, adminId, notes || 'Cambio manual por administrador']
-      );
-    } catch (e) {
-      console.warn('⚠️ [ADMIN] No se pudo registrar en historial:', e.message);
-    }
-
-    res.json({
-      message: 'Estado actualizado exitosamente',
-      order: orderData
+  if (['delivering', 'delivered'].includes(status)) {
+    return res.status(400).json({
+      error: 'Solo los repartidores pueden marcar pedidos como "en camino" o "entregados". Márcalo como "Listo para Recoger"'
     });
+  }
+  if (!['confirmed', 'preparing', 'ready', 'cancelled'].includes(status)) {
+    return res.status(400).json({ error: 'Estado inválido' });
+  }
 
+  try {
+    const order = await cambiarEstado(req.params.id, status, {
+      revisar: revisarCambioDeAdmin(status),
+      por: req.user.userId,
+      notas: typeof notes === 'string' && notes.trim() ? notes.slice(0, 1000) : 'Cambio manual por administrador'
+    });
+    res.json({ message: 'Estado actualizado exitosamente', order });
   } catch (error) {
-    console.error('❌ [ADMIN] Error al actualizar estado:', error.message);
-    res.status(500).json({ error: 'Error al actualizar estado' });
+    responderError(res, error, 'Error al actualizar estado');
+  }
+};
+
+// ============================================
+// CONFIRMAR EL PAGO DE UNA TRANSFERENCIA
+// ============================================
+// Es la única forma de que una transferencia quede pagada, y exige que haya comprobante.
+const confirmTransferPayment = async (req, res) => {
+  try {
+    const order = await cambiarEstado(req.params.id, 'confirmed', {
+      revisar: (o) => {
+        if (o.payment_method !== 'transfer') throw new CambioInvalido(400, 'Este pedido no se paga por transferencia');
+        if (o.status !== 'pending' || o.pagado) throw new CambioInvalido(400, 'Este pedido ya no espera un pago');
+        if (!comprobantes.existe(o.id)) throw new CambioInvalido(400, 'El cliente todavía no ha subido el comprobante');
+      },
+      antes: async (client, o) => {
+        await client.query("UPDATE orders SET payment_status = 'completed', payment_confirmed_at = NOW() WHERE id = $1", [o.id]);
+        await client.query(
+          `INSERT INTO payments (order_id, amount, status, payment_method, transaction_id, payment_data)
+           VALUES ($1, $2, 'completed', 'transfer', $3, $4)`,
+          [o.id, o.total, `TRANSFER-${o.id}`, JSON.stringify({ confirmado_por: req.user.userId })]
+        );
+      },
+      por: req.user.userId,
+      notas: 'Transferencia confirmada con el comprobante'
+    });
+    res.json({ message: 'Pago confirmado', order });
+  } catch (error) {
+    responderError(res, error, 'Error al confirmar el pago');
   }
 };
 
 module.exports = {
   getDashboardStats,
   getAllOrders,
-  updateOrderStatusAdmin
+  updateOrderStatusAdmin,
+  confirmTransferPayment
 };

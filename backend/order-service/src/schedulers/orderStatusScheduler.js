@@ -1,38 +1,35 @@
 const pool = require('../config/database');
+const { cambiarEstado, CambioInvalido, SQL_TARJETA_PAGADA } = require('../servicios/estados');
 
 // ============================================
 // SCHEDULER PARA CAMBIOS AUTOMÁTICOS DE ESTADO
 // ============================================
 
+// Entre la consulta y el cambio, alguien puede haber movido el pedido: se vuelve a comprobar ya bloqueado.
+const cambiarSiSigue = async (id, previo, nuevo, notas) => {
+  try {
+    await cambiarEstado(id, nuevo, {
+      revisar: (o) => { if (o.status !== previo) throw new CambioInvalido(409, 'El pedido cambió'); },
+      notas
+    });
+    console.log(`Pedido ${id}: ${previo} -> ${nuevo} (automático)`);
+  } catch (error) {
+    if (!(error instanceof CambioInvalido)) console.error(`Error al pasar el pedido ${id} a ${nuevo}:`, error.message);
+  }
+};
+
 /**
- * Cambia órdenes de 'pending' a 'confirmed' después de 2 minutos
+ * Confirma los pedidos que llevan 2 minutos en 'pending', solo si son en efectivo o ya están pagados.
+ * Una tarjeta rechazada o una transferencia sin revisar se quedan esperando.
  */
 const autoConfirmOrders = async () => {
   try {
-    const result = await pool.query(
-      `UPDATE orders
-       SET status = 'confirmed', updated_at = CURRENT_TIMESTAMP
-       WHERE status = 'pending'
-         AND created_at < NOW() - INTERVAL '2 minutes'
-       RETURNING id`
+    const { rows } = await pool.query(
+      `SELECT id FROM orders
+       WHERE status = 'pending' AND created_at < NOW() - INTERVAL '2 minutes'
+         AND (payment_method IS NULL OR payment_method = 'cash' OR payment_status = 'completed' OR ${SQL_TARJETA_PAGADA})`
     );
-
-    if (result.rows.length > 0) {
-      console.log(`✅ Auto-confirmadas ${result.rows.length} órdenes`);
-
-      // Registrar en historial
-      for (const order of result.rows) {
-        try {
-          await pool.query(
-            `INSERT INTO order_status_history (order_id, status, changed_by, change_type, notes)
-             VALUES ($1, 'confirmed', NULL, 'automatic', 'Confirmación automática después de 2 minutos')`,
-            [order.id]
-          );
-        } catch (e) {
-          console.warn('⚠️ No se pudo registrar en historial:', e.message);
-        }
-      }
-    }
+    for (const { id } of rows) await cambiarSiSigue(id, 'pending', 'confirmed', 'Confirmación automática después de 2 minutos');
   } catch (error) {
     console.error('❌ Error en auto-confirmación:', error.message);
   }
@@ -45,44 +42,17 @@ const autoConfirmOrders = async () => {
  */
 const autoMarkAsReady = async () => {
   try {
-    // Obtener órdenes en 'preparing' con el tiempo máximo de preparación
-    const ordersToUpdate = await pool.query(
-      `SELECT o.id,
-              o.updated_at,
-              MAX(p.preparation_time) as max_prep_time
+    const { rows } = await pool.query(
+      `SELECT o.id, MAX(COALESCE(p.preparation_time, 0)) AS minutos
        FROM orders o
        JOIN order_items oi ON o.id = oi.order_id
-       JOIN products p ON oi.product_id = p.id
+       LEFT JOIN products p ON oi.product_id = p.id
        WHERE o.status = 'preparing'
-       GROUP BY o.id, o.updated_at
-       HAVING o.updated_at < NOW() - (MAX(p.preparation_time) || ' minutes')::INTERVAL`
+       GROUP BY o.id
+       HAVING COALESCE(o.preparing_at, o.updated_at) < NOW() - MAKE_INTERVAL(mins => MAX(COALESCE(p.preparation_time, 0)))`
     );
-
-    for (const order of ordersToUpdate.rows) {
-      // Actualizar a 'ready' (listo para entregar)
-      await pool.query(
-        `UPDATE orders
-         SET status = 'ready', ready_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-         WHERE id = $1`,
-        [order.id]
-      );
-
-      // Registrar en historial
-      try {
-        await pool.query(
-          `INSERT INTO order_status_history (order_id, status, changed_by, change_type, notes)
-           VALUES ($1, 'ready', NULL, 'automatic', $2)`,
-          [order.id, `Pedido listo para entregar después de ${order.max_prep_time} minutos de preparación`]
-        );
-      } catch (e) {
-        console.warn('⚠️ No se pudo registrar en historial:', e.message);
-      }
-
-      console.log(`✅ Orden ${order.id} marcada como 'ready' (tiempo de preparación: ${order.max_prep_time} min)`);
-    }
-
-    if (ordersToUpdate.rows.length > 0) {
-      console.log(`✅ Total: ${ordersToUpdate.rows.length} órdenes marcadas como 'ready'`);
+    for (const { id, minutos } of rows) {
+      await cambiarSiSigue(id, 'preparing', 'ready', `Pedido listo para entregar después de ${minutos} minutos de preparación`);
     }
   } catch (error) {
     console.error('❌ Error en auto-ready:', error.message);

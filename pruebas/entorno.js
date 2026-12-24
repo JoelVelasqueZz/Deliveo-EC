@@ -108,7 +108,7 @@ async function levantar({ backend, secreto }) {
     NODE_ENV: 'development', JWT_SECRET: secreto, JWT_EXPIRES_IN: '7d', DATABASE_URL: urlDe(BD), PRUEBAS_BD: BD,
     AUTH_SERVICE_URL: url('auth-service'), MENU_SERVICE_URL: url('menu-service'), ORDER_SERVICE_URL: url('order-service'), PAYMENT_SERVICE_URL: url('payment-service'),
     FRONTEND_URL: FRONTEND, GOOGLE_CLIENT_ID: 'prueba', GOOGLE_CLIENT_SECRET: 'prueba', GOOGLE_CALLBACK_URL: `${GW}/api/auth/google/callback`,
-    PRUEBAS_GOOGLE: `http://127.0.0.1:${PUERTO_GOOGLE}`, MAIL_MODE: 'archivo', MAIL_DIR: correos,
+    PRUEBAS_GOOGLE: `http://127.0.0.1:${PUERTO_GOOGLE}`, MAIL_MODE: 'archivo', MAIL_DIR: correos, RECEIPTS_DIR: path.join(correos, 'comprobantes'),
   };
   const registro = [];
   const srvGoogle = await levantarGoogle();
@@ -129,11 +129,11 @@ async function levantar({ backend, secreto }) {
 }
 
 // Peticion HTTP sencilla. No sigue redirecciones.
-async function pedir(metodo, url, { token, cuerpo, cabeceras } = {}) {
+async function pedir(metodo, url, { token, cuerpo, cabeceras, archivo } = {}) {
   const r = await fetch(url.startsWith('http') ? url : GW + url, {
     method: metodo, redirect: 'manual', signal: AbortSignal.timeout(15000),
-    headers: { ...(cuerpo !== undefined && { 'Content-Type': 'application/json' }), ...(token && { Authorization: `Bearer ${token}` }), ...cabeceras },
-    body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+    headers: { ...(cuerpo !== undefined && { 'Content-Type': 'application/json' }), ...(archivo && { 'Content-Type': archivo.tipo }), ...(token && { Authorization: `Bearer ${token}` }), ...cabeceras },
+    body: archivo ? archivo.contenido : cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
   });
   const texto = await r.text();
   let datos; try { datos = JSON.parse(texto); } catch { datos = {}; }
@@ -180,8 +180,33 @@ async function crearCupon(e, campos = {}) {
     [c.code, c.type, c.value, c.min_amount, c.max_uses_per_user, c.valid_until, c.active]);
   return r.rows[0];
 }
+// Archivos pequeños pero reales, para los comprobantes.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+const JPG = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9VXVtqeJmBanGQc1tdhbWGkJ6jq62rZ4C8ybqmx5moq6T/2wBDARweHigjKE4rK06kbl1upKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKT/wAARCAAIAAgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAT/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCEAdYf/9k=', 'base64');
+const PDF = (() => {
+  const partes = ['1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n', '2 0 obj\n<</Type/Pages/Kids[3 0 R]/Count 1>>\nendobj\n', '3 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>\nendobj\n'];
+  let texto = '%PDF-1.4\n'; const pos = [];
+  partes.forEach((p) => { pos.push(texto.length); texto += p; });
+  const xref = texto.length;
+  texto += `xref\n0 4\n0000000000 65535 f \n${pos.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<</Size 4/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(texto, 'latin1');
+})();
+const ARCHIVOS = { png: { contenido: PNG, tipo: 'image/png' }, jpg: { contenido: JPG, tipo: 'image/jpeg' }, pdf: { contenido: PDF, tipo: 'application/pdf' } };
+const subirComprobante = (pedido, usuario, archivo = ARCHIVOS.png) => pedir('PUT', `/api/orders/${pedido.id}/receipt`, { token: usuario.token, archivo });
+
 const direccion = { street: 'Calle Falsa 1', city: 'Ciudad' };
 const pedidoDe = (producto, extra = {}) => ({ items: [{ product_id: producto.id, quantity: 1 }], payment_method: 'cash', delivery_address: direccion, ...extra });
+
+// Ejecuta ahora las tareas automaticas del order-service, que en marcha corren cada minuto.
+function ejecutarTareas(e) {
+  return new Promise((ok, mal) => {
+    const p = spawn(process.execPath, ['-e', `const s=require(${JSON.stringify(path.join(e.backend, 'order-service/src/schedulers/orderStatusScheduler.js'))});(async()=>{await s.autoConfirmOrders();await s.autoMarkAsReady();setTimeout(()=>process.exit(0),300)})()`], {
+      cwd: __dirname, env: { SystemRoot: process.env.SystemRoot, PATH: process.env.PATH, NODE_PATH: path.join(RAIZ, 'backend/order-service/node_modules'), ...e.env },
+    });
+    p.stdout.on('data', (d) => e.registro.push(d.toString())); p.stderr.on('data', (d) => e.registro.push(d.toString()));
+    p.on('exit', (c) => (c === 0 ? ok() : mal(new Error(`las tareas automaticas terminaron con ${c}`))));
+  });
+}
 
 async function leerCorreo(e, para, intentos = 20) {
   for (let i = 0; i < intentos; i++) {
@@ -192,4 +217,9 @@ async function leerCorreo(e, para, intentos = 20) {
   return null;
 }
 
-module.exports = { RAIZ, GW, BD, modulo, urlBase, PUERTOS, FRONTEND, CLAVE, SECRETO_PUBLICADO, google, jwt, speakeasy, bcrypt, lanzar, levantar, abierto, pausa, pedir, crearUsuario, crearProducto, crearPedido, crearPago, crearCupon, pedidoDe, direccion, leerCorreo };
+async function correosDe(e, para) {
+  await pausa(200);
+  return fs.readdirSync(e.correos).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(e.correos, f), 'utf8'))).filter((m) => m.para === para);
+}
+
+module.exports = { correosDe, RAIZ, GW, BD, modulo, urlBase, PUERTOS, FRONTEND, CLAVE, SECRETO_PUBLICADO, google, jwt, speakeasy, bcrypt, lanzar, levantar, abierto, pausa, pedir, crearUsuario, crearProducto, crearPedido, crearPago, crearCupon, pedidoDe, direccion, leerCorreo, ARCHIVOS, subirComprobante, ejecutarTareas };

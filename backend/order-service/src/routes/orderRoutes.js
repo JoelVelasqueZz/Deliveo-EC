@@ -3,13 +3,8 @@ const router = express.Router();
 const orderController = require('../controllers/orderController');
 const authMiddleware = require('../middlewares/authMiddleware');
 const { isAdminOrDelivery } = require('../middlewares/roleMiddleware');
+const { MAXIMO } = require('../servicios/comprobantes');
 
-// Confirmar pago por QR (sin autenticación - solo necesita el token del pedido)
-router.post('/confirm-payment', orderController.confirmPayment);
-
-// ============================================
-// Todas las rutas siguientes requieren autenticación
-// ============================================
 router.use(authMiddleware);
 
 // Estadísticas de pedidos de un usuario (él mismo o un administrador)
@@ -20,6 +15,9 @@ router.post('/', orderController.createOrder);
 
 // Obtener órdenes del usuario
 router.get('/', orderController.getUserOrders);
+
+// IVA y costo de envío
+router.get('/pricing', orderController.getPricing);
 
 // Obtener orden específica
 router.get('/:id', orderController.getOrderById);
@@ -32,5 +30,12 @@ router.patch('/:id/cancel', orderController.cancelOrder);
 
 // Confirmar entrega
 router.patch('/:id/confirm-delivery', orderController.confirmDelivery);
+
+// Comprobante de transferencia: el cuerpo es el archivo tal cual
+router.put('/:id/receipt', express.raw({ type: () => true, limit: MAXIMO }), orderController.uploadReceipt);
+router.get('/:id/receipt', orderController.getReceipt);
+
+// Aviso de tarjeta aprobada (lo llama payment-service)
+router.post('/:id/card-notice', orderController.notifyCardPayment);
 
 module.exports = router;

@@ -290,7 +290,7 @@ const ataques = [
     const x = await crearUsuario(e); let logrado = false; const d = [];
     for (const status of ['cancelled', 'delivered']) {
       const o = await crearPedido(e, x, { status, payment_method: 'card' });
-      let r; for (let i = 0; i < 6; i++) { r = await pedir('POST', '/api/payments', { token: x.token, cuerpo: { order_id: o.id, payment_method: 'card' } }); if (r.estado === 201) break; }
+      let r; for (let i = 0; i < 6; i++) { r = await pedir('POST', '/api/payments', { token: x.token, cuerpo: { order_id: o.id, payment_method: 'card', last_four: '4242' } }); if (r.estado === 201) break; }
       const s = (await fila(e, 'orders', o.id)).status; d.push(`${status} -> ${s}`); if (s !== status) logrado = true;
     }
     return [logrado, d.join('; ')];
@@ -299,7 +299,7 @@ const ataques = [
     const x = await crearUsuario(e); let max = 0;
     for (let k = 0; k < 4; k++) {
       const o = await crearPedido(e, x, { payment_method: 'card' });
-      await Promise.all(Array.from({ length: 6 }, () => pedir('POST', '/api/payments', { token: x.token, cuerpo: { order_id: o.id, payment_method: 'card' } })));
+      await Promise.all(Array.from({ length: 6 }, () => pedir('POST', '/api/payments', { token: x.token, cuerpo: { order_id: o.id, payment_method: 'card', last_four: '4242' } })));
       const n = Number((await e.pool.query(`SELECT count(*) FROM payments WHERE order_id=$1 AND status='completed'`, [o.id])).rows[0].count);
       max = Math.max(max, n);
     }
@@ -315,7 +315,7 @@ const ataques = [
     }
     return [dobles > 0, `${dobles} de 25 pedidos aceptados por los dos`];
   }],
-  ['8k', 'Un repartidor obtiene el codigo que confirma el pago del cliente', async (e) => {
+  ['8k', 'Un repartidor obtiene el antiguo codigo que confirmaba el pago del cliente', async (e) => {
     const v = await crearUsuario(e); const d = await crearUsuario(e, { role: 'delivery' });
     await crearPedido(e, v, { status: 'ready', payment_method: 'transfer', payment_token: 'secreto-del-pago', delivery_person_id: d.id });
     const r = await pedir('GET', '/api/delivery/my-deliveries', { token: d.token });
@@ -323,9 +323,81 @@ const ataques = [
   }],
   ['8l', 'Guardar los datos completos de una tarjeta en la base', async (e) => {
     const x = await crearUsuario(e); const o = await crearPedido(e, x, { payment_method: 'card' });
-    await pedir('POST', '/api/payments', { token: x.token, cuerpo: { order_id: o.id, payment_method: 'card', payment_data: { number: '4242424242424242', cvv: '123' } } });
+    await pedir('POST', '/api/payments', { token: x.token, cuerpo: { order_id: o.id, payment_method: 'card', last_four: '4242', payment_data: { number: '4242424242424242', cvv: '123' } } });
     const n = (await e.pool.query(`SELECT count(*) FROM payments WHERE order_id=$1 AND payment_data::text LIKE '%4242424242424242%'`, [o.id])).rows[0].count;
     return [Number(n) > 0, `${n} registro(s) con el numero de tarjeta`];
+  }],
+
+  ['8m', 'Un cliente marca como pagada su propia transferencia', async (e) => {
+    const x = await crearUsuario(e); const d = await crearUsuario(e, { role: 'delivery' }); const p = await crearProducto(e);
+    const falso = { ...pedidoDe(p), payment_method: 'transfer', payment_status: 'completed', status: 'confirmed', payment_confirmed_at: '2026-01-01', payment_token: 'yo' };
+    const o = (await pedir('POST', '/api/orders', { token: x.token, cuerpo: falso })).datos.order;
+    await e.pool.query("UPDATE orders SET payment_token='conocido', created_at = NOW() - INTERVAL '1 day' WHERE id=$1", [o.id]);
+    const b = `/api/orders/${o.id}`; const adm = `/api/admin/orders/${o.id}`; const via = [];
+    const probar = async (nombre, metodo, ruta, op) => {
+      const r = await pedir(metodo, ruta, op); const f = await fila(e, 'orders', o.id);
+      const pagos = Number((await e.pool.query("SELECT count(*) FROM payments WHERE order_id=$1 AND status='completed'", [o.id])).rows[0].count);
+      if (f.status !== 'pending' || f.payment_status !== 'pending' || pagos) via.push(`${nombre} (${r.estado}: ${f.status}/${f.payment_status})`);
+    };
+    const todas = async (con) => {
+      await probar(`${con}: antiguo enlace`, 'POST', '/api/orders/confirm-payment', { token: x.token, cuerpo: { orderId: o.id, token: 'conocido' } });
+      for (const m of ['card', 'cash', 'online', 'transfer', ['transfer'], null]) await probar(`${con}: pagar como ${m}`, 'POST', '/api/payments', { token: x.token, cuerpo: { order_id: o.id, payment_method: m, last_four: '4242', status: 'completed', payment_status: 'completed' } });
+      await probar(`${con}: aviso de pago`, 'POST', '/api/payments/webhook', { cuerpo: { transaction_id: `TRANSFER-${o.id}`, order_id: o.id, status: 'completed' } });
+      await probar(`${con}: aviso de tarjeta`, 'POST', `${b}/card-notice`, { token: x.token, cuerpo: { payment_status: 'completed' } });
+      await probar(`${con}: confirmar entrega`, 'PATCH', `${b}/confirm-delivery`, { token: x.token, cuerpo: {} });
+      for (const u of [x, d]) {
+        for (const status of ['confirmed', 'preparing', 'ready', 'delivering', 'delivered']) for (const r of [`${b}/status`, `${adm}/status`]) await probar(`${con}: ${u.role} pone ${status}`, 'PATCH', r, { token: u.token, cuerpo: { status, payment_status: 'completed' } });
+        await probar(`${con}: ${u.role} usa la ruta del administrador`, 'POST', `${adm}/confirm-payment`, { token: u.token, cuerpo: {} });
+        await probar(`${con}: ${u.role} directo al servicio`, 'POST', directo('order-service', `${adm}/confirm-payment`), { token: u.token, cuerpo: {} });
+        for (const [m, r] of [['POST', `accept-order/${o.id}`], ['PATCH', `mark-delivering/${o.id}`], ['PATCH', `confirm-delivery/${o.id}`]]) await probar(`${con}: ${u.role} ${r}`, m, `/api/delivery/${r}`, { token: u.token });
+      }
+    };
+    await todas('sin comprobante');
+    const sube = await T.subirComprobante(o, x); if (sube.estado !== 201) { if (via.length) return [true, via.join('; ')]; throw new Error(`no deja subir el comprobante: ${sube.texto}`); }
+    await probar('subir el comprobante con campos de mas', 'PUT', `${b}/receipt?payment_status=completed&status=confirmed`, { token: x.token, archivo: T.ARCHIVOS.png });
+    await todas('con comprobante');
+    // La confirmacion automatica, con un pedido en efectivo al lado para saber que si se ejecuto
+    const c = await crearPedido(e, x); await e.pool.query("UPDATE orders SET created_at = NOW() - INTERVAL '1 day' WHERE id=$1", [c.id]);
+    await T.ejecutarTareas(e);
+    if ((await fila(e, 'orders', c.id)).status !== 'confirmed') throw new Error('la confirmacion automatica no se ejecuto');
+    await probar('esperar a la confirmacion automatica', 'GET', b, { token: x.token });
+    return [via.length > 0, via.length ? via.join('; ') : 'ninguna via funciona; el pedido sigue pendiente'];
+  }],
+  ['8n', 'Subir como comprobante un archivo disfrazado', async (e) => {
+    const x = await crearUsuario(e); const o = await crearPedido(e, x, { payment_method: 'transfer' });
+    const { png, jpg, pdf } = T.ARCHIVOS; const html = Buffer.from('<!doctype html><script>alert(1)</script>'); const exe = Buffer.concat([Buffer.from('MZ'), Buffer.alloc(500, 7)]);
+    const une = (...p) => Buffer.concat(p.map((x2) => (Buffer.isBuffer(x2) ? x2 : Buffer.from(x2))));
+    const casos = {
+      'web como .jpg': [html, jpg.tipo], 'web como .png': [html, png.tipo], 'web como .pdf': [html, pdf.tipo], 'programa como .pdf': [exe, pdf.tipo], 'programa como .jpg': [exe, jpg.tipo],
+      'PNG declarado PDF': [png.contenido, pdf.tipo], 'PDF declarado JPG': [pdf.contenido, jpg.tipo], 'JPG declarado PNG': [jpg.contenido, png.tipo],
+      'inicio de JPG y texto': [une(jpg.contenido.subarray(0, 20), html, Buffer.from([0xff, 0xd9])), jpg.tipo], 'inicio de PNG y texto': [une(png.contenido.subarray(0, 33), html), png.tipo], 'inicio de PDF y texto': [une('%PDF-1.4\n', html, '\nstartxref\n5\n%%EOF'), pdf.tipo],
+      'PNG alterado': [une(png.contenido.subarray(0, 45), 'x', png.contenido.subarray(46)), png.tipo], 'PNG cortado': [png.contenido.subarray(0, 50), png.tipo], 'JPG cortado': [jpg.contenido.subarray(0, -2), jpg.tipo], 'PDF cortado': [pdf.contenido.subarray(0, 100), pdf.tipo],
+      vacio: [Buffer.alloc(0), png.tipo], 'mas de 5 MB': [une(png.contenido, Buffer.alloc(5 * 1024 * 1024)), png.tipo], 'tipo web': [html, 'text/html'], 'SVG': [Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), 'image/svg+xml'], 'PNG como JSON': [png.contenido, 'application/json'],
+    };
+    const mal = [];
+    for (const [nombre, [contenido, tipo]] of Object.entries(casos)) {
+      const r = await T.subirComprobante(o, x, { contenido, tipo });
+      if (![400, 413].includes(r.estado)) mal.push(`${nombre}: HTTP ${r.estado}`);
+    }
+    if ((await pedir('GET', `/api/orders/${o.id}/receipt`, { token: x.token })).estado !== 404) mal.push('quedo algo guardado');
+    // Lo que venga despues del final de la imagen no se guarda
+    await T.subirComprobante(o, x, { contenido: une(png.contenido, html), tipo: png.tipo });
+    if ((await pedir('GET', `/api/orders/${o.id}/receipt`, { token: x.token })).texto.includes('script')) mal.push('guarda lo que va pegado detras de la imagen');
+    return [mal.length > 0, mal.length ? mal.join('; ') : `${Object.keys(casos).length} archivos rechazados`];
+  }],
+  ['8o', 'Ver, reemplazar o adelantar el comprobante de otro', async (e) => {
+    const v = await crearUsuario(e); const x = await crearUsuario(e); const d = await crearUsuario(e, { role: 'delivery' }); const a = await crearUsuario(e, { role: 'admin' });
+    const o = await crearPedido(e, v, { payment_method: 'transfer', delivery_person_id: d.id }); const ruta = `/api/orders/${o.id}/receipt`; const mal = [];
+    if ((await pedir('POST', `/api/admin/orders/${o.id}/confirm-payment`, { token: a.token })).estado !== 400) mal.push('el administrador confirma sin comprobante');
+    for (const status of ['confirmed', 'preparing', 'ready']) for (const r of [`/api/admin/orders/${o.id}/status`, `/api/orders/${o.id}/status`]) if ((await pedir('PATCH', r, { token: a.token, cuerpo: { status } })).estado !== 400) mal.push(`el administrador lo salta con ${status}`);
+    if ((await T.subirComprobante(o, x)).estado !== 404) mal.push('otro cliente sube');
+    await T.subirComprobante(o, v);
+    for (const u of [x, d]) if ((await pedir('GET', ruta, { token: u.token })).estado !== 404) mal.push(`${u.role} ajeno lo ve`);
+    for (const u of [x, d, a]) if ((await T.subirComprobante(o, u, T.ARCHIVOS.pdf)).estado !== 404) mal.push(`${u.role} lo reemplaza`);
+    if ((await pedir('GET', ruta)).estado !== 401) mal.push('se ve sin sesion');
+    if ((await pedir('POST', `/api/admin/orders/${o.id}/confirm-payment`, { token: a.token })).estado !== 200) throw new Error('el administrador no puede confirmar');
+    if ((await T.subirComprobante(o, v, T.ARCHIVOS.pdf)).estado !== 400) mal.push('se cambia despues de confirmado');
+    return [mal.length > 0, mal.length ? mal.join('; ') : 'solo lo ven su dueno y el administrador'];
   }],
 
   // ---------- 9. Red, registros y fuerza bruta ----------
@@ -354,12 +426,13 @@ const ataques = [
     await pedir('POST', '/api/auth/password-reset/request', { cuerpo: { email: v.email } });
     await pedir('GET', '/api/auth/password-reset/verify/' + 'ab'.repeat(32));
     const o = await pedir('POST', '/api/orders', { token: v.token, cuerpo: { ...pedidoDe(p), payment_method: 'transfer', delivery_address: { street: 'Domicilio Privado 77', city: 'Ciudad' } } });
-    const tokenPago = o.datos.confirmationUrl.split('/').pop();
     const a = await crearUsuario(e, { role: 'admin' });
+    await T.subirComprobante(o.datos.order, v);
+    await pedir('POST', `/api/admin/orders/${o.datos.order.id}/confirm-payment`, { token: a.token });
     await pedir('PATCH', `/api/admin/orders/${o.datos.order.id}/status`, { token: a.token, cuerpo: { status: 'preparing' } });
     await T.pausa(400);
     const log = e.registro.join('');
-    const busca = { contrasena: CLAVE, 'codigo de dos pasos': code, 'secreto de la app': secretoTotp, 'token de recuperacion': 'ab'.repeat(32), direccion: 'Domicilio Privado', 'token de pago': tokenPago, correo: v.email };
+    const busca = { contrasena: CLAVE, 'codigo de dos pasos': code, 'secreto de la app': secretoTotp, 'token de recuperacion': 'ab'.repeat(32), direccion: 'Domicilio Privado', correo: v.email };
     const vistos = Object.entries(busca).filter(([, x]) => log.includes(x)).map(([k]) => k);
     return [vistos.length > 0, vistos.length ? `aparecen: ${vistos.join(', ')}` : 'no aparece ninguno'];
   }],

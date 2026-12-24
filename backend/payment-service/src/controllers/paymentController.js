@@ -1,6 +1,36 @@
 const pool = require('../config/database');
 const crypto = require('crypto');
 
+// El cobro con tarjeta es simulado: siempre se aprueba, salvo con la tarjeta de prueba 4000 0000 0000 0002.
+const TARJETA_RECHAZADA = '0002';
+
+// Avisar al cliente es trabajo de order-service. Si no responde, el pago sigue siendo válido.
+const avisarPago = async (orderId, authorization) => {
+  try {
+    const url = `${process.env.ORDER_SERVICE_URL || 'http://localhost:3003'}/api/orders/${orderId}/card-notice`;
+    const respuesta = await fetch(url, { method: 'POST', headers: { Authorization: authorization }, signal: AbortSignal.timeout(5000) });
+    if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+  } catch (error) {
+    console.error('No se pudo avisar del pago:', error.message);
+  }
+};
+
+// Últimos cuatro dígitos: los de una tarjeta guardada del propio usuario o los que envía el formulario.
+const leerTarjeta = async (client, userId, { card_id: cardId, last_four: lastFour }) => {
+  if (cardId) {
+    const { rows: [card] } = await client.query(
+      `SELECT last_four_digits, make_date(expiry_year, expiry_month, 1) + INTERVAL '1 month' <= CURRENT_DATE AS vencida
+       FROM saved_cards WHERE id::text = $1 AND user_id = $2`,
+      [String(cardId), userId]
+    );
+    if (!card) return { error: 'La tarjeta guardada no existe' };
+    if (card.vencida) return { error: 'La tarjeta guardada está vencida' };
+    return { digitos: card.last_four_digits };
+  }
+  if (typeof lastFour !== 'string' || !/^\d{4}$/.test(lastFour)) return { error: 'Faltan los datos de la tarjeta' };
+  return { digitos: lastFour };
+};
+
 // ============================================
 // PROCESAR PAGO
 // ============================================
@@ -19,7 +49,8 @@ const processPayment = async (req, res) => {
       });
     }
 
-    if (!['cash', 'card', 'online', 'transfer'].includes(payment_method)) {
+    // Las transferencias no pasan por aquí: las confirma un administrador con el comprobante
+    if (!['cash', 'card'].includes(payment_method)) {
       return res.status(400).json({ error: 'Método de pago inválido' });
     }
 
@@ -44,13 +75,18 @@ const processPayment = async (req, res) => {
       return res.status(400).json({ error: 'Este pedido ya no se puede pagar' });
     }
 
+    if (order.payment_method !== payment_method) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'El pedido se hizo con otro método de pago' });
+    }
+
     // 2. Verificar que la orden no haya sido pagada ya
     const existingPayment = await client.query(
       'SELECT * FROM payments WHERE order_id = $1 AND status = $2',
       [order_id, 'completed']
     );
 
-    if (existingPayment.rows.length > 0) {
+    if (existingPayment.rows.length > 0 || order.payment_status !== 'pending') {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Esta orden ya ha sido pagada' });
     }
@@ -62,25 +98,20 @@ const processPayment = async (req, res) => {
 
     if (payment_method === 'cash') {
       // Pago en efectivo - se marca como pendiente hasta la entrega
-      paymentStatus = 'pending';
-      transactionId = `CASH-${Date.now()}`;
-    } else if (payment_method === 'card' || payment_method === 'online') {
-      // Simular procesamiento de tarjeta/online
-      // En producción, aquí integrarías con Stripe, PayPal, etc.
-      try {
-        // Simulación de éxito (90% de probabilidad)
-        const isSuccess = Math.random() > 0.1;
-        
-        if (isSuccess) {
-          paymentStatus = 'completed';
-          transactionId = `TXN-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-        } else {
-          paymentStatus = 'failed';
-          errorMessage = 'Fondos insuficientes o tarjeta rechazada';
-        }
-      } catch (error) {
+      transactionId = `CASH-${crypto.randomUUID()}`;
+    } else {
+      // En producción, aquí se integraría la pasarela de pago
+      const tarjeta = await leerTarjeta(client, userId, req.body);
+      if (tarjeta.error) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: tarjeta.error });
+      }
+      if (tarjeta.digitos === TARJETA_RECHAZADA) {
         paymentStatus = 'failed';
-        errorMessage = error.message;
+        errorMessage = 'La tarjeta fue rechazada. Prueba con otra';
+      } else {
+        paymentStatus = 'completed';
+        transactionId = `TXN-${crypto.randomUUID()}`;
       }
     }
 
@@ -106,14 +137,16 @@ const processPayment = async (req, res) => {
     // 5. Actualizar estado de la orden si el pago fue exitoso
     if (paymentStatus === 'completed') {
       await client.query(
-        `UPDATE orders 
-         SET status = 'confirmed', updated_at = CURRENT_TIMESTAMP
-         WHERE id = $1 AND status = 'pending'`,
+        `UPDATE orders
+         SET status = CASE WHEN status = 'pending' THEN 'confirmed' ELSE status END,
+             payment_status = 'completed', payment_confirmed_at = NOW(), updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1`,
         [order_id]
       );
     }
 
     await client.query('COMMIT');
+    if (paymentStatus === 'completed') await avisarPago(order_id, req.headers.authorization);
 
     // 6. Enviar respuesta
     if (paymentStatus === 'completed') {
@@ -143,8 +176,7 @@ const processPayment = async (req, res) => {
       });
     } else {
       res.status(400).json({
-        error: 'Pago rechazado',
-        message: errorMessage,
+        error: errorMessage,
         payment: {
           id: payment.id,
           status: payment.status,
@@ -264,7 +296,7 @@ const refundPayment = async (req, res) => {
     const payment = result.rows[0];
     await pool.query(
       `UPDATE orders 
-       SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
+       SET status = 'cancelled', payment_status = 'refunded', updated_at = CURRENT_TIMESTAMP
        WHERE id = $1`,
       [payment.order_id]
     );
@@ -316,9 +348,9 @@ const paymentWebhook = async (req, res) => {
     // El pedido que se confirma es el de ese pago, no uno que venga en la petición
     if (status === 'completed' && rows.length > 0) {
       await pool.query(
-        `UPDATE orders 
-         SET status = 'confirmed', updated_at = CURRENT_TIMESTAMP
-         WHERE id = $1 AND status = 'pending'`,
+        `UPDATE orders
+         SET status = 'confirmed', payment_status = 'completed', payment_confirmed_at = NOW(), updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1 AND status = 'pending' AND payment_method = 'card'`,
         [rows[0].order_id]
       );
     }

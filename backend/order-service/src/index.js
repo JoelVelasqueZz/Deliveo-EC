@@ -60,6 +60,7 @@ app.use((req, res) => {
 app.use((err, req, res, next) => {
   console.error('Error:', err.message);
   const estado = err.status || 500;
+  if (estado === 413) return res.status(413).json({ error: 'El archivo es demasiado grande. El máximo es 5 MB' });
   res.status(estado).json({ error: estado < 500 ? 'Petición inválida' : 'Error interno del servidor' });
 });
 

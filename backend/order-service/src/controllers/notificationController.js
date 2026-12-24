@@ -4,7 +4,7 @@ const pool = require('../config/database');
 const getUserNotifications = async (req, res) => {
   try {
     // CRÍTICO: El token puede tener 'userId' o 'id'
-    const user_id = req.user.userId || req.user.id;
+    const user_id = req.user.userId;
 
     const { limit = 10, offset = 0, unread_only = false } = req.query;
     
@@ -42,7 +42,7 @@ const getUserNotifications = async (req, res) => {
 const markAsRead = async (req, res) => {
   try {
     const { id } = req.params;
-    const user_id = req.user.userId || req.user.id; // ✅ CAMBIO 1
+    const user_id = req.user.userId; // ✅ CAMBIO 1
 
     // Primero verificar si la notificación existe
     const checkResult = await pool.query(
@@ -80,7 +80,7 @@ const markAsRead = async (req, res) => {
 const markAllAsRead = async (req, res) => {
   try {
     // CRÍTICO: Usar userId en lugar de id
-    const user_id = req.user.userId || req.user.id;
+    const user_id = req.user.userId;
 
     await pool.query(
       'UPDATE notifications SET is_read = true WHERE user_id = $1 AND is_read = false',
@@ -94,36 +94,11 @@ const markAllAsRead = async (req, res) => {
   }
 };
 
-// Crear notificación (función interna)
-const createNotification = async (notificationData) => {
-  try {
-
-    const { user_id, type, title, message, related_order_id, action_url } = notificationData;
-
-    if (!user_id) {
-      console.error('❌ [createNotification] user_id es requerido');
-      return null;
-    }
-
-    const result = await pool.query(
-      `INSERT INTO notifications (user_id, type, title, message, related_order_id, action_url)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING *`,
-      [user_id, type, title, message, related_order_id, action_url]
-    );
-
-    return result.rows[0];
-  } catch (error) {
-    console.error('❌ [createNotification] Error completo:', error.message);
-    return null;
-  }
-};
-
 // Eliminar notificación
 const deleteNotification = async (req, res) => {
   try {
     const { id } = req.params;
-    const user_id = req.user.id;
+    const user_id = req.user.userId;
 
     await pool.query(
       'DELETE FROM notifications WHERE id = $1 AND user_id = $2',
@@ -141,6 +116,5 @@ module.exports = {
   getUserNotifications,
   markAsRead,
   markAllAsRead,
-  createNotification,
   deleteNotification
 };

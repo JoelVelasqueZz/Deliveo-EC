@@ -1,5 +1,6 @@
 const pool = require('../config/database');
-const { calcularDescuento, CuponInvalido, centavos } = require('./cuponReglas');
+const { calcularDescuento, CuponInvalido } = require('./cuponReglas');
+const { centavos } = require('../servicios/precios');
 
 const couponController = {
   /**
@@ -127,7 +128,7 @@ const couponController = {
 
       const coupon = couponResult.rows[0];
       // Solo es una vista previa: al crear el pedido se vuelve a calcular con los precios reales.
-      const discountAmount = await calcularDescuento(pool, coupon, userId, subtotal);
+      const { descuento: discountAmount, envioGratis } = await calcularDescuento(pool, coupon, userId, subtotal);
 
       res.json({
         success: true,
@@ -140,6 +141,7 @@ const couponController = {
           value: coupon.value
         },
         discountAmount,
+        freeShipping: envioGratis,
         newTotal: centavos(subtotal - discountAmount)
       });
 

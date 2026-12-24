@@ -1,8 +1,9 @@
 const pool = require('../config/database');
-const axios = require('axios');
-const crypto = require('crypto');
-const notificationController = require('./notificationController');
-const { calcularDescuento, CuponInvalido, centavos } = require('./cuponReglas');
+const { calcularDescuento, CuponInvalido } = require('./cuponReglas');
+const { IVA, ENVIO, centavos, calcularTotales } = require('../servicios/precios');
+const { avisar, avisarComprobante } = require('../servicios/avisos');
+const { cambiarEstado, CambioInvalido, responderError, revisarCambioDeAdmin } = require('../servicios/estados');
+const comprobantes = require('../servicios/comprobantes');
 
 const METODOS_PAGO = ['cash', 'card', 'transfer'];
 const MAX_POR_PRODUCTO = 50;
@@ -33,7 +34,7 @@ const revisarPedido = ({ items, payment_method, special_instructions, delivery_a
   return null;
 };
 
-// El token que confirma una transferencia solo se entrega al crear el pedido
+// Columna antigua, sin uso: no sale en ninguna respuesta
 const sinTokenDePago = ({ payment_token, ...order }) => order;
 
 // ============================================
@@ -61,14 +62,15 @@ const createOrder = async (req, res) => {
     for (const item of items) {
       // Obtener información del producto
       const productResult = await client.query(
-        'SELECT * FROM products WHERE id = $1 AND is_available = true',
+        `SELECT p.* FROM products p LEFT JOIN categories c ON c.id = p.category_id
+         WHERE p.id = $1 AND p.is_available = true AND COALESCE(c.is_active, true)`,
         [item.product_id]
       );
 
       if (productResult.rows.length === 0) {
         await client.query('ROLLBACK');
-        return res.status(400).json({ 
-          error: `Producto ${item.product_id} no disponible` 
+        return res.status(400).json({
+          error: 'Un producto de tu carrito ya no está disponible. Quítalo e inténtalo de nuevo'
         });
       }
 
@@ -112,16 +114,14 @@ const createOrder = async (req, res) => {
 
     // La fila del cupón queda bloqueada hasta el COMMIT: dos pedidos a la vez no pueden gastarlo dos veces
     let discount = 0;
+    let envioGratis = false;
     if (couponId) {
       const couponResult = await client.query('SELECT * FROM coupons WHERE id = $1 FOR UPDATE', [couponId]);
-      discount = await calcularDescuento(client, couponResult.rows[0], userId, subtotal);
+      ({ descuento: discount, envioGratis } = await calcularDescuento(client, couponResult.rows[0], userId, subtotal));
     }
 
     // Calcular totales
-    const deliveryFee = 2.50;
-    const subtotalWithDiscount = centavos(subtotal - discount);
-    const tax = centavos(subtotalWithDiscount * 0.12); // Impuesto sobre subtotal con descuento
-    const total = centavos(subtotalWithDiscount + deliveryFee + tax);
+    const { envio: deliveryFee, iva: tax, total } = calcularTotales(subtotal, discount, envioGratis);
 
     // Crear la orden (con campos de cupón)
     const orderResult = await client.query(
@@ -158,14 +158,12 @@ const createOrder = async (req, res) => {
       [item.product_id]
     );
 
-      const itemSubtotal = item.unit_price * item.quantity;
-
       const orderItemResult = await client.query(
         `INSERT INTO order_items 
         (order_id, product_id, product_name, quantity, unit_price, subtotal)
         VALUES ($1, $2, $3, $4, $5, $6)
         RETURNING id`,
-        [order.id, item.product_id, productInfo.rows[0].name, item.quantity, item.unit_price, itemSubtotal]
+        [order.id, item.product_id, productInfo.rows[0].name, item.quantity, item.unit_price, centavos(item.item_total)]
       );
 
       const orderItemId = orderItemResult.rows[0].id;
@@ -187,7 +185,7 @@ const createOrder = async (req, res) => {
       await client.query(
         `INSERT INTO coupon_usage (coupon_id, user_id, order_id, discount_amount)
          VALUES ($1, $2, $3, $4)`,
-        [couponId, userId, order.id, discount]
+        [couponId, userId, order.id, envioGratis ? ENVIO : discount]
       );
       await client.query('UPDATE coupons SET current_uses = current_uses + 1 WHERE id = $1', [couponId]);
     }
@@ -230,34 +228,7 @@ const createOrder = async (req, res) => {
       console.error('⚠️  [Order] Error al guardar dirección (no crítico):', addressError.message);
     }
 
-    // Crear notificación de pedido creado
-    await notificationController.createNotification({
-      user_id: userId,
-      type: 'order_created',
-      title: '✅ Pedido Creado',
-      message: `Tu pedido #${order.id.substring(0, 8).toUpperCase()} ha sido creado exitosamente`,
-      related_order_id: order.id,
-      action_url: `/orders/${order.id}`
-    });
-
-    // Generar token de confirmación de pago si el método es 'transfer'
-    let confirmationUrl = null;
-    let paymentToken = null;
-
-    if (payment_method === 'transfer') {
-      paymentToken = crypto.randomBytes(32).toString('hex');
-
-      // Actualizar orden con el token
-      await pool.query(
-        'UPDATE orders SET payment_token = $1, payment_status = $2 WHERE id = $3',
-        [paymentToken, 'pending', order.id]
-      );
-
-      // Generar URL de confirmación
-      const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
-      confirmationUrl = `${frontendUrl}/confirm-payment/${order.id}/${paymentToken}`;
-
-    }
+    await avisar(order, 'created');
 
     res.status(201).json({
       message: 'Orden creada exitosamente',
@@ -272,8 +243,7 @@ const createOrder = async (req, res) => {
         street: order.street,
         city: order.city,
         created_at: order.created_at
-      },
-      confirmationUrl
+      }
     });
 
   } catch (error) {
@@ -299,7 +269,7 @@ const getUserOrders = async (req, res) => {
     let query = `
       SELECT
         o.id, o.status, o.subtotal, o.delivery_fee, o.tax, o.total,
-        o.payment_method, o.created_at, o.estimated_delivery,
+        o.payment_method, o.payment_status, o.discount_amount, o.created_at, o.estimated_delivery,
         o.street, o.city, o.postal_code, o.reference,
         o.confirmed_at, o.preparing_at, o.ready_at, o.picked_up_at, o.delivered_at,
         u_delivery.name as delivery_person_name,
@@ -319,9 +289,6 @@ const getUserOrders = async (req, res) => {
     query += ' ORDER BY o.created_at DESC';
 
     const result = await pool.query(query, values);
-
-    if (result.rows.length > 0) {
-    }
 
     res.json({
       orders: result.rows,
@@ -398,6 +365,7 @@ const getOrderById = async (req, res) => {
     );
 
     order.items = itemsResult.rows;
+    if (order.payment_method === 'transfer') order.has_receipt = comprobantes.existe(order.id);
 
     res.json({ order });
 
@@ -410,191 +378,32 @@ const getOrderById = async (req, res) => {
 // ============================================
 // ACTUALIZAR ESTADO DE ORDEN
 // ============================================
+const ESTADO_PREVIO_REPARTO = { delivering: 'ready', delivered: 'delivering' };
+
 const updateOrderStatus = async (req, res) => {
+  const { id } = req.params;
+  const { status, notes } = req.body;
+  const { userId, role } = req.user;
+  const permitidos = role === 'admin' ? ['confirmed', 'preparing', 'ready', 'cancelled'] : Object.keys(ESTADO_PREVIO_REPARTO);
+
+  if (!permitidos.includes(status)) {
+    return res.status(400).json({ error: 'No puedes poner ese estado' });
+  }
+
+  const revisarReparto = (order) => {
+    if (order.delivery_person_id !== userId) throw new CambioInvalido(403, 'Este pedido no está asignado a ti');
+    if (order.status !== ESTADO_PREVIO_REPARTO[status]) throw new CambioInvalido(400, 'El pedido no está en el estado necesario para ese cambio');
+  };
+
   try {
-    const { id } = req.params;
-    const { status, notes } = req.body;
-    const userRole = req.user.role;
-    const userId = req.user.userId || req.user.id; // ✅ CAMBIO 1: Agregar fallback
-
-    const validStatuses = ['pending', 'confirmed', 'preparing', 'ready', 'delivering', 'delivered', 'cancelled'];
-
-    if (!validStatuses.includes(status)) {
-      return res.status(400).json({ error: 'Estado inválido' });
-    }
-
-    // VALIDACIÓN: Admin puede cambiar a todos excepto 'delivering'
-    if (userRole === 'admin') {
-      const adminAllowedStatuses = ['pending', 'confirmed', 'preparing', 'ready', 'delivered', 'cancelled'];
-
-      if (!adminAllowedStatuses.includes(status)) {
-        return res.status(403).json({
-          error: `Los administradores no pueden cambiar pedidos a "${status}"`,
-          hint: 'El estado "En Camino" solo puede ser marcado por el repartidor al recoger el pedido'
-        });
-      }
-
-      // Advertencia si marca como entregado sin repartidor
-      if (status === 'delivered') {
-        const orderCheck = await pool.query(
-          'SELECT delivery_person_id FROM orders WHERE id = $1',
-          [id]
-        );
-
-        if (orderCheck.rows.length > 0 && !orderCheck.rows[0].delivery_person_id) {
-        }
-      }
-    }
-
-    // VALIDACIÓN: Repartidor solo puede cambiar sus propios pedidos asignados
-    if (userRole === 'delivery') {
-      const estadoPrevio = { delivering: 'ready', delivered: 'delivering' }[status];
-      if (!estadoPrevio) {
-        return res.status(403).json({ error: 'Los repartidores solo pueden marcar pedidos en camino o entregados' });
-      }
-
-      const orderCheck = await pool.query(
-        'SELECT delivery_person_id, status FROM orders WHERE id = $1',
-        [id]
-      );
-
-      if (orderCheck.rows.length === 0) {
-        return res.status(404).json({ error: 'Pedido no encontrado' });
-      }
-
-      if (orderCheck.rows[0].delivery_person_id !== userId) {
-        return res.status(403).json({ error: 'Este pedido no está asignado a ti' });
-      }
-
-      if (orderCheck.rows[0].status !== estadoPrevio) {
-        return res.status(400).json({ error: 'El pedido no está en el estado necesario para ese cambio' });
-      }
-    }
-
-    // Determinar qué columna de timestamp actualizar según el estado
-    let timestampColumn = null;
-
-    switch(status) {
-      case 'confirmed':
-        timestampColumn = 'confirmed_at';
-        break;
-      case 'preparing':
-        timestampColumn = 'preparing_at';
-        break;
-      case 'ready':
-        timestampColumn = 'ready_at';
-        break;
-      case 'delivering':
-        timestampColumn = 'picked_up_at';
-        break;
-      case 'delivered':
-        timestampColumn = 'delivered_at';
-        break;
-      default:
-        timestampColumn = null;
-    }
-
-    // Construir query dinámicamente
-    let query;
-    if (timestampColumn) {
-      query = `
-        UPDATE orders
-        SET status = $1,
-            ${timestampColumn} = NOW(),
-            updated_at = NOW()
-        WHERE id = $2
-        RETURNING *
-      `;
-    } else {
-      query = `
-        UPDATE orders
-        SET status = $1, updated_at = NOW()
-        WHERE id = $2
-        RETURNING *
-      `;
-    }
-
-    // Ejecutar la actualización
-    const result = await pool.query(query, [status, id]);
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Orden no encontrada' });
-    }
-
-    // Obtener información completa del pedido con datos del repartidor
-    const orderInfoQuery = await pool.query(
-      `SELECT
-        o.*,
-        u_customer.name as customer_name,
-        u_customer.phone as customer_phone,
-        u_delivery.name as delivery_person_name,
-        u_delivery.phone as delivery_person_phone
-       FROM orders o
-       LEFT JOIN users u_customer ON o.user_id = u_customer.id
-       LEFT JOIN users u_delivery ON o.delivery_person_id = u_delivery.id
-       WHERE o.id = $1`,
-      [id]
-    );
-
-    // Crear notificación según el estado
-    const orderData = orderInfoQuery.rows[0];
-
-    const statusMessages = {
-      confirmed: {
-        title: '✅ Pedido Confirmado',
-        message: 'Tu pedido ha sido confirmado y está siendo preparado'
-      },
-      preparing: {
-        title: '👨‍🍳 En Preparación',
-        message: 'Los chefs están preparando tu pedido'
-      },
-      ready: {
-        title: '📦 Listo para Entrega',
-        message: 'Tu pedido está listo, un repartidor lo recogerá pronto'
-      },
-      delivering: {
-        title: '🚚 En Camino',
-        message: 'Tu pedido está en camino, llegará pronto'
-      },
-      delivered: {
-        title: '🎉 Entregado',
-        message: '¡Tu pedido ha sido entregado! Esperamos que lo disfrutes'
-      },
-      cancelled: {
-        title: '❌ Pedido Cancelado',
-        message: 'Tu pedido ha sido cancelado'
-      }
-    };
-
-    const config = statusMessages[status];
-
-    if (config && orderData.user_id) {
-
-      try {
-        const notifResult = await notificationController.createNotification({
-          user_id: orderData.user_id,
-          type: 'status_changed',
-          title: config.title,
-          message: config.message,
-          related_order_id: id,
-          action_url: `/orders/${id}`
-        });
-
-      } catch (notifError) {
-        console.error(`❌ ERROR al crear notificación:`, notifError.message);
-      }
-    }
-
-    // Log para auditoría
-
-    res.json({
-      message: 'Estado actualizado exitosamente',
-      order: sinTokenDePago(orderInfoQuery.rows[0])
+    const order = await cambiarEstado(id, status, {
+      revisar: role === 'admin' ? revisarCambioDeAdmin(status) : revisarReparto,
+      por: userId,
+      notas: esTexto(notes, 1000) ? notes : null
     });
-
+    res.json({ message: 'Estado actualizado exitosamente', order });
   } catch (error) {
-    console.error('❌ Error al actualizar estado:', error.message);
-    res.status(500).json({ error: 'Error al actualizar estado' });
+    responderError(res, error, 'Error al actualizar estado');
   }
 };
 
@@ -602,33 +411,20 @@ const updateOrderStatus = async (req, res) => {
 // CANCELAR ORDEN
 // ============================================
 const cancelOrder = async (req, res) => {
+  const { userId } = req.user;
   try {
-    const { id } = req.params;
-    const userId = req.user.userId;
-
-    // Solo se pueden cancelar órdenes en estado 'pending' o 'confirmed'
-    const result = await pool.query(
-      `UPDATE orders
-       SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
-       WHERE id = $1 AND user_id = $2 AND status IN ('pending', 'confirmed')
-       RETURNING *`,
-      [id, userId]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(400).json({
-        error: 'No se puede cancelar la orden. Ya está en proceso o no existe.'
-      });
-    }
-
-    res.json({
-      message: 'Orden cancelada exitosamente',
-      order: sinTokenDePago(result.rows[0])
+    const order = await cambiarEstado(req.params.id, 'cancelled', {
+      revisar: (o) => {
+        if (o.user_id !== userId || !['pending', 'confirmed'].includes(o.status)) {
+          throw new CambioInvalido(400, 'No se puede cancelar la orden. Ya está en proceso o no existe.');
+        }
+      },
+      por: userId,
+      notas: 'Cancelado por el cliente'
     });
-
+    res.json({ message: 'Orden cancelada exitosamente', order });
   } catch (error) {
-    console.error('Error al cancelar orden:', error.message);
-    res.status(500).json({ error: 'Error al cancelar orden' });
+    responderError(res, error, 'Error al cancelar orden');
   }
 };
 
@@ -636,44 +432,20 @@ const cancelOrder = async (req, res) => {
 // CONFIRMAR ENTREGA (CLIENTE)
 // ============================================
 const confirmDelivery = async (req, res) => {
+  const { userId } = req.user;
   try {
-    const { id } = req.params;
-    const userId = req.user.userId;
-
-    // Solo se puede confirmar entrega si está en estado 'delivering'
-    const result = await pool.query(
-      `UPDATE orders
-       SET status = 'delivered', updated_at = CURRENT_TIMESTAMP
-       WHERE id = $1 AND user_id = $2 AND status = 'delivering'
-       RETURNING *`,
-      [id, userId]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(400).json({
-        error: 'No se puede confirmar la entrega. El pedido no está en camino o no existe.'
-      });
-    }
-
-    // Registrar en historial
-    try {
-      await pool.query(
-        `INSERT INTO order_status_history (order_id, status, changed_by, change_type, notes)
-         VALUES ($1, 'delivered', $2, 'manual', 'Entrega confirmada por el cliente')`,
-        [id, userId]
-      );
-    } catch (e) {
-      console.warn('⚠️ No se pudo registrar en historial:', e.message);
-    }
-
-    res.json({
-      message: 'Entrega confirmada exitosamente',
-      order: sinTokenDePago(result.rows[0])
+    const order = await cambiarEstado(req.params.id, 'delivered', {
+      revisar: (o) => {
+        if (o.user_id !== userId || o.status !== 'delivering') {
+          throw new CambioInvalido(400, 'No se puede confirmar la entrega. El pedido no está en camino o no existe.');
+        }
+      },
+      por: userId,
+      notas: 'Entrega confirmada por el cliente'
     });
-
+    res.json({ message: 'Entrega confirmada exitosamente', order });
   } catch (error) {
-    console.error('Error al confirmar entrega:', error.message);
-    res.status(500).json({ error: 'Error al confirmar entrega' });
+    responderError(res, error, 'Error al confirmar entrega');
   }
 };
 
@@ -719,78 +491,78 @@ const getUserOrderStats = async (req, res) => {
 };
 
 // ============================================
-// CONFIRMAR PAGO POR QR
+// PRECIOS QUE NO DEPENDEN DEL PRODUCTO
 // ============================================
-const confirmPayment = async (req, res) => {
+const getPricing = (req, res) => res.json({ tax_rate: IVA, delivery_fee: ENVIO });
+
+// ============================================
+// COMPROBANTE DE TRANSFERENCIA
+// ============================================
+// Subirlo no confirma nada: solo lo hace un administrador, en adminController.
+const uploadReceipt = async (req, res) => {
+  const client = await pool.connect();
   try {
-    const { orderId, token } = req.body;
-
-    if (!esUuid(orderId) || typeof token !== 'string' || !token) {
-      return res.status(404).json({
-        success: false,
-        error: 'Orden no encontrada o token inválido'
-      });
-    }
-
-    // Verificar token
-    const result = await pool.query(
-      `SELECT id, status, payment_status, total, payment_method
-       FROM orders
-       WHERE id = $1 AND payment_token = $2`,
-      [orderId, token]
+    await client.query('BEGIN');
+    // El pedido queda bloqueado: no se puede cambiar el archivo mientras se confirma el pago
+    const { rows: [order] } = await client.query(
+      'SELECT * FROM orders WHERE id = $1 AND user_id = $2 FOR UPDATE', [req.params.id, req.user.userId]
     );
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({
-        success: false,
-        error: 'Orden no encontrada o token inválido'
-      });
+    if (!order) throw new CambioInvalido(404, 'Pedido no encontrado');
+    if (order.payment_method !== 'transfer') throw new CambioInvalido(400, 'Este pedido no se paga por transferencia');
+    if (order.status !== 'pending' || order.payment_status !== 'pending') {
+      throw new CambioInvalido(400, 'Este pedido ya no admite comprobantes');
     }
+    const declarado = (req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    const { error, limpio } = comprobantes.revisar(req.body, declarado);
+    if (error) throw new CambioInvalido(400, error);
 
-    const order = result.rows[0];
-
-    if (order.payment_status === 'completed') {
-      return res.json({
-        success: true,
-        message: 'Esta orden ya fue pagada anteriormente',
-        alreadyPaid: true
-      });
-    }
-
-    if (order.status === 'cancelled') {
-      return res.status(400).json({ success: false, error: 'Este pedido está cancelado' });
-    }
-
-    // Validar que sea método de pago transfer
-    if (order.payment_method !== 'transfer') {
-      return res.status(400).json({
-        success: false,
-        error: 'Este método de confirmación solo es válido para pagos por transferencia'
-      });
-    }
-
-    // Marcar como pagada
-    await pool.query(
-      `UPDATE orders
-       SET payment_status = 'completed',
-           payment_confirmed_at = NOW(),
-           updated_at = NOW()
-       WHERE id = $1`,
-      [orderId]
-    );
-
-    res.json({
-      success: true,
-      message: 'Pago confirmado exitosamente',
-      orderId,
-      total: parseFloat(order.total)
-    });
+    comprobantes.guardar(order.id, limpio);
+    await client.query('COMMIT');
+    await avisarComprobante(order);
+    res.status(201).json({ message: 'Comprobante recibido. Te avisaremos cuando confirmemos el pago.' });
   } catch (error) {
-    console.error('Error al confirmar pago:', error.message);
-    res.status(500).json({
-      success: false,
-      error: 'Error al confirmar pago'
+    await client.query('ROLLBACK');
+    responderError(res, error, 'Error al guardar el comprobante');
+  } finally {
+    client.release();
+  }
+};
+
+const getReceipt = async (req, res) => {
+  try {
+    const { rows: [order] } = await pool.query('SELECT id, user_id FROM orders WHERE id = $1', [req.params.id]);
+    const permitido = order && (req.user.role === 'admin' || order.user_id === req.user.userId);
+    const archivo = permitido && comprobantes.leer(order.id);
+    if (!archivo) return res.status(404).json({ error: 'Comprobante no encontrado' });
+    res.set({
+      'Content-Type': archivo.mime,
+      'Content-Disposition': `${archivo.ext === 'pdf' ? 'attachment' : 'inline'}; filename="comprobante-${order.id.slice(0, 8)}.${archivo.ext}"`,
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+      'Cache-Control': 'private, no-store'
     });
+    res.send(archivo.contenido);
+  } catch (error) {
+    responderError(res, error, 'Error al leer el comprobante');
+  }
+};
+
+// ============================================
+// AVISO DE TARJETA APROBADA
+// ============================================
+// Lo llama payment-service con la sesión del cliente. No cambia nada: solo avisa, una vez,
+// de un pago que ya consta en la base.
+const notifyCardPayment = async (req, res) => {
+  try {
+    const { rows: [order] } = await pool.query(
+      `SELECT * FROM orders o WHERE id = $1 AND user_id = $2 AND payment_method = 'card' AND payment_status = 'completed' AND status = 'confirmed'
+         AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.related_order_id = o.id AND n.type = 'status_changed')`,
+      [req.params.id, req.user.userId]
+    );
+    if (order) await avisar(order, 'confirmed');
+    res.json({ success: true });
+  } catch (error) {
+    responderError(res, error, 'Error al avisar del pago');
   }
 };
 
@@ -802,5 +574,8 @@ module.exports = {
   cancelOrder,
   confirmDelivery,
   getUserOrderStats,
-  confirmPayment
+  getPricing,
+  uploadReceipt,
+  getReceipt,
+  notifyCardPayment
 };

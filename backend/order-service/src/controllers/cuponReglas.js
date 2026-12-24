@@ -1,12 +1,13 @@
 // Reglas de los cupones. Las usan la vista previa del carrito y la creación del pedido,
 // así el descuento que se cobra es siempre el que calcula el servidor.
+const { centavos } = require('../servicios/precios');
+
 class CuponInvalido extends Error {}
 
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-const centavos = (valor) => Math.round((valor + Number.EPSILON) * 100) / 100;
 
 /**
- * Comprueba que el usuario puede usar el cupón y devuelve el descuento.
+ * Comprueba que el usuario puede usar el cupón y devuelve { descuento, envioGratis }.
  * @param db pool, o el client de la transacción que tiene bloqueada la fila del cupón
  */
 const calcularDescuento = async (db, coupon, userId, subtotal) => {
@@ -53,7 +54,10 @@ const calcularDescuento = async (db, coupon, userId, subtotal) => {
   } else if (coupon.type === 'fixed') {
     descuento = parseFloat(coupon.value);
   }
-  return centavos(Math.min(Math.max(descuento, 0), subtotal));
+  return {
+    descuento: centavos(Math.min(Math.max(descuento, 0), subtotal)),
+    envioGratis: coupon.type === 'free_shipping'
+  };
 };
 
-module.exports = { calcularDescuento, CuponInvalido, centavos };
+module.exports = { calcularDescuento, CuponInvalido };

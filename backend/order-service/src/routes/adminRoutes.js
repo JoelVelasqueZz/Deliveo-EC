@@ -21,4 +21,7 @@ router.get('/orders', adminController.getAllOrders);
 // Actualizar estado de pedido (admin)
 router.patch('/orders/:id/status', adminController.updateOrderStatusAdmin);
 
+// Confirmar el pago de una transferencia, después de ver el comprobante
+router.post('/orders/:id/confirm-payment', adminController.confirmTransferPayment);
+
 module.exports = router;

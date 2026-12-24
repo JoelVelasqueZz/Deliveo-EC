@@ -1,6 +1,7 @@
 const pool = require('../config/database');
+const { cambiarEstado, CambioInvalido, responderError } = require('../servicios/estados');
 
-// El token que confirma el pago es del cliente: el repartidor no debe verlo
+// Columna antigua, sin uso: no sale en ninguna respuesta
 const sinTokenDePago = ({ payment_token, ...order }) => order;
 
 // Ver pedidos disponibles (estado "ready" sin asignar)
@@ -60,57 +61,23 @@ const acceptOrder = async (req, res) => {
   }
 };
 
-// Marcar pedido como "en camino" (cuando el repartidor lo recoge)
-const markAsDelivering = async (req, res) => {
+// El repartidor recoge el pedido o lo entrega. Solo los suyos y en orden.
+const avanzar = (estado, previo, mensaje) => async (req, res) => {
+  const { userId } = req.user;
   try {
-    const { orderId } = req.params;
-    const deliveryPersonId = req.user.userId;
-
-    const result = await pool.query(
-      `UPDATE orders
-       SET status = 'delivering', picked_up_at = NOW()
-       WHERE id = $1 AND delivery_person_id = $2 AND status = 'ready'
-       RETURNING *`,
-      [orderId, deliveryPersonId]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Pedido no encontrado o no asignado a ti' });
-    }
-
-    console.log(`🚚 Pedido ${orderId} en camino`);
-    res.json({ success: true, order: sinTokenDePago(result.rows[0]) });
+    const order = await cambiarEstado(req.params.orderId, estado, {
+      revisar: (o) => {
+        if (o.delivery_person_id !== userId || o.status !== previo) throw new CambioInvalido(404, mensaje);
+      },
+      por: userId
+    });
+    res.json({ success: true, order });
   } catch (error) {
-    console.error('Error al marcar como en camino:', error.message);
-    res.status(500).json({ error: 'Error al actualizar estado' });
+    responderError(res, error, 'Error al actualizar estado');
   }
 };
-
-// Confirmar entrega del pedido
-const confirmDelivery = async (req, res) => {
-  try {
-    const { orderId } = req.params;
-    const deliveryPersonId = req.user.userId;
-
-    const result = await pool.query(
-      `UPDATE orders
-       SET status = 'delivered', delivered_at = NOW()
-       WHERE id = $1 AND delivery_person_id = $2 AND status = 'delivering'
-       RETURNING *`,
-      [orderId, deliveryPersonId]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Pedido no encontrado o no está en camino' });
-    }
-
-    console.log(`🎉 Pedido ${orderId} entregado`);
-    res.json({ success: true, order: sinTokenDePago(result.rows[0]) });
-  } catch (error) {
-    console.error('Error al confirmar entrega:', error.message);
-    res.status(500).json({ error: 'Error al confirmar entrega' });
-  }
-};
+const markAsDelivering = avanzar('delivering', 'ready', 'Pedido no encontrado o no asignado a ti');
+const confirmDelivery = avanzar('delivered', 'delivering', 'Pedido no encontrado o no está en camino');
 
 // Ver entregas activas del repartidor
 const getMyDeliveries = async (req, res) => {

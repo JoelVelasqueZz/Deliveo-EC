@@ -1,6 +1,7 @@
 // Uso:  node pruebas/ejecutar.js                       -> prueba el codigo actual
 //       node pruebas/ejecutar.js --solo=3,5a           -> solo esas pruebas
 //       node pruebas/ejecutar.js --antes C:/ruta/backend-antiguo   -> prueba otra copia del backend
+//       (si esa copia es posterior a la sesión 1, añadir --secreto-nuevo)
 // Reparte las pruebas en lotes simultaneos; cada lote tiene su base y sus puertos.
 const path = require('path');
 const crypto = require('crypto');
@@ -21,7 +22,7 @@ async function lote() {
   const listas = [[ataques.filter(toca), false], [permisos.filter(toca), true], [flujos.filter(toca), true]];
   if (!listas.some(([l]) => l.length)) return process.send({ salida: [], mal: 0 });
   // El codigo antiguo se prueba con el secreto que tenian los .env (el publicado en GitHub).
-  const e = await T.levantar({ backend: antes || path.join(T.RAIZ, 'backend'), secreto: antes ? T.SECRETO_PUBLICADO : crypto.randomBytes(48).toString('hex') });
+  const e = await T.levantar({ backend: antes || path.join(T.RAIZ, 'backend'), secreto: antes && !args.includes('--secreto-nuevo') ? T.SECRETO_PUBLICADO : crypto.randomBytes(48).toString('hex') });
   const salida = []; let mal = 0;
   try {
     for (const [lista, esperado] of listas) for (const [id, nombre, fn] of lista) {
