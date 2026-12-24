@@ -1,23 +1,32 @@
-const authMiddleware = (req, res, next) => {
+const jwt = require('jsonwebtoken');
+const pool = require('../config/database');
+
+// Cada servicio comprueba el token por su cuenta. No se confia en cabeceras como
+// x-user-id: cualquiera que llegue al puerto podria inventarlas.
+const authMiddleware = async (req, res, next) => {
+  const [tipo, token] = (req.headers.authorization || '').split(' ');
+  if (tipo !== 'Bearer' || !token) {
+    return res.status(401).json({ error: 'No se proporcionó token de autenticación' });
+  }
+
+  let datos;
   try {
-    const userId = req.headers['x-user-id'];
-    const userRole = req.headers['x-user-role'];
+    datos = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+  } catch (error) {
+    return res.status(401).json({ error: 'Token inválido o expirado' });
+  }
 
-    if (!userId) {
-      return res.status(401).json({ 
-        error: 'No se encontró información de autenticación' 
-      });
+  try {
+    // El rol y el estado se leen de la base: el token puede llevar un rol que ya se quitó.
+    const { rows } = await pool.query('SELECT id, email, role, is_active FROM users WHERE id = $1', [datos.userId]);
+    if (rows.length === 0 || !rows[0].is_active) {
+      return res.status(401).json({ error: 'Token inválido o expirado' });
     }
-
-    req.user = {
-      userId,
-      role: userRole
-    };
-
+    req.user = { userId: rows[0].id, email: rows[0].email, role: rows[0].role };
     next();
   } catch (error) {
-    console.error('Error en authMiddleware:', error);
-    return res.status(500).json({ error: 'Error al verificar autenticación' });
+    console.error('Error al verificar autenticación:', error.message);
+    res.status(500).json({ error: 'Error al verificar autenticación' });
   }
 };
 

@@ -1,11 +1,16 @@
+require('./config/entorno');
 const jwt = require('jsonwebtoken');
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
 const axios = require('axios');
-require('dotenv').config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+// Solo este equipo. Para abrir el gateway a la red hay que pedirlo con HOST en el .env.
+const HOST = process.env.HOST || '127.0.0.1';
+const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
 
 // Configuración de servicios
 const SERVICES = {
@@ -15,9 +20,11 @@ const SERVICES = {
   payments: process.env.PAYMENT_SERVICE_URL || 'http://localhost:3004'
 };
 
+app.use(helmet());
+
 // CORS
 app.use(cors({
-  origin: 'http://localhost:5173',
+  origin: FRONTEND_URL,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
@@ -25,368 +32,176 @@ app.use(cors({
 
 app.use(express.json());
 
-// Logging middleware
+// Registro de peticiones: nunca el cuerpo ni la query, que llevan contraseñas y códigos.
+const ocultarTokens = (ruta) => ruta.replace(/[0-9a-f]{32,}/gi, '[oculto]');
 app.use((req, res, next) => {
-  console.log(`[${new Date().toISOString()}] ${req.method} ${req.path}`);
-
-  // Logging detallado para cambios de estado
-  if (req.method === 'PATCH' && req.url.includes('status')) {
-    console.log('════════════════════════════════════════');
-    console.log('🔵 [GATEWAY] PATCH Status recibido:');
-    console.log('   URL completa:', req.url);
-    console.log('   Path:', req.path);
-    console.log('   Method:', req.method);
-    console.log('   Body:', req.body);
-    console.log('   Headers (auth):', req.headers.authorization ? 'Presente' : 'Ausente');
-    console.log('════════════════════════════════════════');
-  }
-
+  console.log(`[${new Date().toISOString()}] ${req.method} ${ocultarTokens(req.path)}`);
   next();
 });
 
-// Middleware para verificar y decodificar JWT
-const authenticateToken = (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  const token = authHeader && authHeader.split(' ')[1];
+// ==========================================
+// LÍMITE DE INTENTOS POR IP
+// ==========================================
+const limite = (minutos, maximo, opciones = {}) => rateLimit({
+  windowMs: minutos * 60 * 1000,
+  limit: maximo,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Demasiados intentos. Espera unos minutos y vuelve a probar.' },
+  ...opciones
+});
+app.use(['/api/auth/login', '/api/auth/2fa/verify', '/api/auth/totp/verify', '/api/auth/google/exchange', '/api/auth/password-reset/verify', '/api/auth/password-reset/reset'],
+  limite(15, 50, { skipSuccessfulRequests: true }));
+app.use(['/api/auth/register', '/api/auth/password-reset/request', '/api/auth/2fa/generate'], limite(15, 30));
 
-  if (!token) {
-    console.log('⚠️  No token provided');
-    return next(); // Continuar sin autenticación para rutas públicas
-  }
+// ==========================================
+// AUTENTICACIÓN
+// ==========================================
+// Todo pide token salvo lo que está en esta lista. Cada servicio lo vuelve a comprobar.
+const RUTAS_PUBLICAS = [
+  ['GET', /^\/health$/],
+  ['POST', /^\/api\/auth\/(login|register|refresh-token|logout)$/],
+  ['POST', /^\/api\/auth\/2fa\/(generate|verify)$/],
+  ['POST', /^\/api\/auth\/totp\/verify$/],
+  ['POST', /^\/api\/auth\/password-reset\/(request|verify|reset)$/],
+  ['GET', /^\/api\/auth\/google(\/callback)?$/],
+  ['POST', /^\/api\/auth\/google\/exchange$/],
+  ['GET', /^\/api\/menu\/(?!admin(\/|$))/],
+  ['POST', /^\/api\/orders\/confirm-payment$/],
+  ['POST', /^\/api\/payments\/webhook$/]
+];
 
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'clave-eliminada-del-historial');
-    console.log('✅ Token válido para usuario:', decoded.userId);
-    
-    // Agregar headers para los microservicios
-    req.headers['x-user-id'] = decoded.userId;
-    req.headers['x-user-role'] = decoded.role;
-    
-    next();
-  } catch (error) {
-    console.error('❌ Token inválido:', error.message);
-    return res.status(401).json({ error: 'Token inválido o expirado' });
-  }
-};
-
-// Aplicar middleware solo a rutas protegidas
 app.use((req, res, next) => {
-  const publicRoutes = [
-    '/health',
-    '/api/auth/login',
-    '/api/auth/register',
-    '/api/auth/refresh-token',
-    '/api/auth/logout',
-    '/api/auth/google',             
-    '/api/auth/google/callback'
-  ];
-  const isMenuRoute = req.path.startsWith('/api/menu');
+  // Estas cabeceras no se usan: se borran para que nadie pueda inventarse una identidad.
+  delete req.headers['x-user-id'];
+  delete req.headers['x-user-role'];
 
-  // Rutas públicas y de menú no requieren autenticación
-  if (publicRoutes.includes(req.path) || isMenuRoute) {
+  const ruta = req.path.length > 1 ? req.path.replace(/\/+$/, '') : req.path;
+  if (RUTAS_PUBLICAS.some(([metodo, patron]) => metodo === req.method && patron.test(ruta))) {
     return next();
   }
 
-  // Rutas protegidas requieren token
-  authenticateToken(req, res, next);
+  const [tipo, token] = (req.headers.authorization || '').split(' ');
+  if (tipo !== 'Bearer' || !token) {
+    return res.status(401).json({ error: 'No se proporcionó token de autenticación' });
+  }
+  try {
+    jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    next();
+  } catch (error) {
+    res.status(401).json({ error: 'Token inválido o expirado' });
+  }
 });
 
 // Health check del gateway
 app.get('/health', (req, res) => {
-  res.json({ 
-    status: 'OK', 
+  res.json({
+    status: 'OK',
     service: 'API Gateway',
-    timestamp: new Date().toISOString() 
+    timestamp: new Date().toISOString()
   });
 });
 
-// Función helper para hacer proxy
+// ==========================================
+// PROXY
+// ==========================================
 const proxyRequest = async (req, res, serviceUrl) => {
   try {
-    // Construir la ruta completa (baseUrl + path)
-    // req.baseUrl tiene el prefijo del router (ej: /api/orders)
-    // req.path tiene el resto de la ruta (ej: / o /:id)
-    const fullPath = req.baseUrl + req.path;
-    const targetUrl = `${serviceUrl}${fullPath}`;
-
-    console.log(`📤 Enviando request a: ${targetUrl}`);
-    console.log(`   Method: ${req.method}`);
-    console.log(`   Query params:`, req.query);
-    console.log(`   Body:`, req.body);
-    console.log(`   Headers:`, req.headers.authorization ? 'Authorization present' : 'No auth');
-
     const response = await axios({
       method: req.method,
-      url: targetUrl,
+      url: `${serviceUrl}${req.baseUrl}${req.path}`,
       data: req.body,
+      params: req.query,
+      timeout: 30000,
       headers: {
         'Content-Type': 'application/json',
-        ...(req.headers.authorization && { 'Authorization': req.headers.authorization }),
-        ...(req.headers['x-user-id'] && { 'x-user-id': req.headers['x-user-id'] }),
-        ...(req.headers['x-user-role'] && { 'x-user-role': req.headers['x-user-role'] })
-      },
-      params: req.query
+        'X-Forwarded-For': req.ip,
+        ...(req.headers['user-agent'] && { 'User-Agent': req.headers['user-agent'] }),
+        ...(req.headers.authorization && { Authorization: req.headers.authorization }),
+        ...(req.headers['x-webhook-secret'] && { 'x-webhook-secret': req.headers['x-webhook-secret'] })
+      }
     });
-
-    console.log(`✅ Respuesta recibida: ${response.status}`);
     res.status(response.status).json(response.data);
-
   } catch (error) {
-    console.error(`❌ Error en proxy:`, error.message);
     if (error.response) {
-      console.error(`   Status: ${error.response.status}`);
-      console.error(`   Data:`, error.response.data);
-      res.status(error.response.status).json(error.response.data);
-    } else {
-      console.error(`   No response from service`);
-      res.status(503).json({
-        error: 'Servicio no disponible',
-        details: error.message
-      });
+      return res.status(error.response.status).json(error.response.data);
     }
+    console.error('Servicio no disponible:', serviceUrl, error.code || error.message);
+    res.status(503).json({ error: 'Servicio no disponible' });
   }
 };
 
-// ==========================================
-// RUTAS DE AUTH SERVICE
-// ==========================================
-// Rutas de 2FA (deben ir ANTES de otras rutas de auth para que coincidan primero)
-const twoFactorRouter = express.Router();
-twoFactorRouter.all('*', (req, res) => {
-  console.log('🔐 [Gateway] 2FA request:', req.method, req.originalUrl);
-  proxyRequest(req, res, SERVICES.auth);
-});
-app.use('/api/auth/2fa', twoFactorRouter);
-
-// Rutas de TOTP (autenticación de dos factores con Google Authenticator)
-const totpRouter = express.Router();
-totpRouter.all('*', (req, res) => {
-  console.log('🔑 [Gateway] TOTP request:', req.method, req.originalUrl);
-  proxyRequest(req, res, SERVICES.auth);
-});
-app.use('/api/auth/totp', totpRouter);
-
-// Rutas de Password Reset (recuperación de contraseña)
-const passwordResetRouter = express.Router();
-passwordResetRouter.all('*', (req, res) => {
-  console.log('🔐 [Gateway] Password Reset request:', req.method, req.originalUrl);
-  proxyRequest(req, res, SERVICES.auth);
-});
-app.use('/api/auth/password-reset', passwordResetRouter);
-
-app.post('/api/auth/register', (req, res) => {
-  console.log('🔵 Register request recibida');
-  proxyRequest(req, res, SERVICES.auth);
-});
-
-app.post('/api/auth/login', (req, res) => {
-  console.log('🔵 Login request recibida');
-  proxyRequest(req, res, SERVICES.auth);
-});
-
-app.post('/api/auth/refresh-token', (req, res) => {
-  console.log('🔵 Refresh token request recibida');
-  proxyRequest(req, res, SERVICES.auth);
-});
-
-app.post('/api/auth/logout', (req, res) => {
-  console.log('🔵 Logout request recibida');
-  proxyRequest(req, res, SERVICES.auth);
-});
-
-app.post('/api/auth/logout-all', (req, res) => {
-  console.log('🔵 Logout all request recibida');
-  proxyRequest(req, res, SERVICES.auth);
-});
-
-app.get('/api/auth/profile', (req, res) => {
-  proxyRequest(req, res, SERVICES.auth);
-});
-
-app.patch('/api/auth/profile', (req, res) => {
-  proxyRequest(req, res, SERVICES.auth);
-});
+const reenviar = (prefijo, servicio) => {
+  const router = express.Router();
+  router.all('*', (req, res) => proxyRequest(req, res, servicio));
+  app.use(prefijo, router);
+};
 
 // ==========================================
-// RUTAS DE USERS (Proxy a Auth Service)
+// GOOGLE OAUTH
 // ==========================================
-const usersRouter = express.Router();
-usersRouter.all('*', (req, res) => {
-  console.log('🔵 Users request recibida:', req.method, req.originalUrl);
-  proxyRequest(req, res, SERVICES.auth);
-});
-app.use('/api/users', usersRouter);
-
-// ==========================================
-// RUTAS DE ADMIN (Proxy a Order Service)
-// IMPORTANTE: Definir ANTES de las rutas de orders para evitar conflictos
-// ==========================================
-// Usar un router para capturar todas las subrutas de /api/admin
-const adminRouter = express.Router();
-
-// Capturar todas las peticiones al router admin
-adminRouter.all('*', (req, res) => {
-  console.log('🔵 Admin request recibida:', req.method, req.originalUrl);
-  // Construir la URL completa manteniendo el path original
-  proxyRequest(req, res, SERVICES.orders);
-});
-
-// Montar el router en /api/admin
-app.use('/api/admin', adminRouter);
-
-// ==========================================
-// RUTAS DE REPORTS (Proxy a Order Service)
-// ==========================================
-const reportsRouter = express.Router();
-reportsRouter.all('*', (req, res) => {
-  console.log('🔵 Reports request recibida:', req.method, req.originalUrl);
-  proxyRequest(req, res, SERVICES.orders);
-});
-app.use('/api/reports', reportsRouter);
-
-// ==========================================
-// RUTAS DE DELIVERY (Repartidores - Proxy a Order Service)
-// ==========================================
-const deliveryRouter = express.Router();
-deliveryRouter.all('*', (req, res) => {
-  console.log('🔵 Delivery request recibida:', req.method, req.originalUrl);
-  proxyRequest(req, res, SERVICES.orders);
-});
-app.use('/api/delivery', deliveryRouter);
-
-// ==========================================
-// RUTAS DE NOTIFICATIONS (Proxy a Order Service)
-// ==========================================
-const notificationsRouter = express.Router();
-notificationsRouter.all('*', (req, res) => {
-  console.log('🔵 Notifications request recibida:', req.method, req.originalUrl);
-  proxyRequest(req, res, SERVICES.orders);
-});
-app.use('/api/notifications', notificationsRouter);
-
-// ==========================================
-// RUTAS DE ADDRESSES (Proxy a Order Service)
-// ==========================================
-const addressesRouter = express.Router();
-addressesRouter.all('*', (req, res) => {
-  console.log('🏠 [Gateway] Address request:', req.method, req.originalUrl);
-  proxyRequest(req, res, SERVICES.orders);
-});
-app.use('/api/addresses', addressesRouter);
-
-// ==========================================
-// RUTAS DE FAVORITES (Proxy a Order Service)
-// ==========================================
-const favoritesRouter = express.Router();
-favoritesRouter.all('*', (req, res) => {
-  console.log('❤️ [Gateway] Favorite request:', req.method, req.originalUrl);
-  proxyRequest(req, res, SERVICES.orders);
-});
-app.use('/api/favorites', favoritesRouter);
-
-// ==========================================
-// RUTAS DE CARDS (Proxy a Order Service)
-// ==========================================
-const cardsRouter = express.Router();
-cardsRouter.all('*', (req, res) => {
-  console.log('💳 [Gateway] Card request:', req.method, req.originalUrl);
-  proxyRequest(req, res, SERVICES.orders);
-});
-app.use('/api/cards', cardsRouter);
-
-// ==========================================
-// RUTAS DE COUPONS (Proxy a Order Service)
-// ==========================================
-const couponsRouter = express.Router();
-couponsRouter.all('*', (req, res) => {
-  console.log('🎟️ [Gateway] Coupon request:', req.method, req.originalUrl);
-  proxyRequest(req, res, SERVICES.orders);
-});
-app.use('/api/coupons', couponsRouter);
-
-// ==========================================
-// RUTAS DE MENU SERVICE
-// ==========================================
-const menuRouter = express.Router();
-menuRouter.all('*', (req, res) => {
-  proxyRequest(req, res, SERVICES.menu);
-});
-app.use('/api/menu', menuRouter);
-
-// ==========================================
-// RUTAS DE ORDER SERVICE
-// ==========================================
-const ordersRouter = express.Router();
-ordersRouter.all('*', (req, res) => {
-  proxyRequest(req, res, SERVICES.orders);
-});
-app.use('/api/orders', ordersRouter);
-
-// ============================================
-// GOOGLE OAUTH ROUTES (sin autenticación)
-// ============================================
-
-// Ruta para iniciar autenticación con Google
-app.get('/api/auth/google', (req, res) => {
-  const targetUrl = `${SERVICES.auth}/api/auth/google`; 
-  console.log(`📤 Redirigiendo a Google OAuth: ${targetUrl}`);
-  res.redirect(targetUrl);
-});
-
-// Callback de Google
-app.get('/api/auth/google/callback', async (req, res) => {
+// El navegador solo habla con el gateway: se copian la redirección y las cookies del
+// auth-service, que son las que atan el inicio de sesión a este navegador.
+const redireccionGoogle = async (req, res) => {
   try {
-    const queryString = req.url.split('/callback')[1] || '';
-    const targetUrl = `${SERVICES.auth}/api/auth/google/callback${queryString}`; 
-    console.log(`📤 Callback de Google: ${targetUrl}`);
-
-    // Hacer request al auth service
-    const response = await axios.get(targetUrl, {
+    const query = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+    const response = await axios.get(`${SERVICES.auth}${req.path}${query}`, {
       maxRedirects: 0,
-      validateStatus: (status) => status === 302 || status === 301,
+      timeout: 30000,
+      validateStatus: (status) => status === 302,
+      headers: {
+        'X-Forwarded-For': req.ip,
+        ...(req.headers['user-agent'] && { 'User-Agent': req.headers['user-agent'] }),
+        ...(req.headers.cookie && { Cookie: req.headers.cookie })
+      }
     });
-
-    // Redirigir al frontend con los parámetros que devuelve el auth service
-    if (response.headers.location) {
-      res.redirect(response.headers.location);
-    } else {
-      throw new Error('No se recibió URL de redirección');
-    }
+    if (response.headers['set-cookie']) res.setHeader('Set-Cookie', response.headers['set-cookie']);
+    res.redirect(response.headers.location);
   } catch (error) {
-    console.error('❌ Error en Google callback:', error.message);
-    res.redirect(`${process.env.FRONTEND_URL || 'http://localhost:5173'}/login?error=google_callback_error`);
+    console.error('Error en el inicio con Google:', error.code || error.message);
+    res.redirect(`${FRONTEND_URL}/login?error=google_callback_error`);
   }
-});
-
+};
+app.get('/api/auth/google', redireccionGoogle);
+app.get('/api/auth/google/callback', redireccionGoogle);
 
 // ==========================================
-// RUTAS DE PAYMENT SERVICE
+// RUTAS
 // ==========================================
-const paymentsRouter = express.Router();
-paymentsRouter.all('*', (req, res) => {
-  proxyRequest(req, res, SERVICES.payments);
+// Auth Service
+reenviar('/api/auth/2fa', SERVICES.auth);
+reenviar('/api/auth/totp', SERVICES.auth);
+reenviar('/api/auth/password-reset', SERVICES.auth);
+['/register', '/login', '/refresh-token', '/logout', '/logout-all', '/google/exchange'].forEach((ruta) => {
+  app.post(`/api/auth${ruta}`, (req, res) => proxyRequest(req, res, SERVICES.auth));
 });
-app.use('/api/payments', paymentsRouter);
+app.get('/api/auth/profile', (req, res) => proxyRequest(req, res, SERVICES.auth));
+app.patch('/api/auth/profile', (req, res) => proxyRequest(req, res, SERVICES.auth));
+reenviar('/api/users', SERVICES.auth);
+
+// Menu Service
+reenviar('/api/menu', SERVICES.menu);
+
+// Order Service
+['/api/admin', '/api/reports', '/api/delivery', '/api/notifications', '/api/addresses',
+  '/api/favorites', '/api/cards', '/api/coupons', '/api/orders'
+].forEach((prefijo) => reenviar(prefijo, SERVICES.orders));
+
+// Payment Service
+reenviar('/api/payments', SERVICES.payments);
 
 // 404 Handler
 app.use((req, res) => {
-  console.log(`❌ Ruta no encontrada: ${req.method} ${req.path}`);
   res.status(404).json({ error: 'Ruta no encontrada' });
 });
 
 // Error handler
 app.use((err, req, res, next) => {
-  console.error('❌ Error:', err);
-  res.status(err.status || 500).json({
-    error: err.message || 'Error interno del servidor'
-  });
+  console.error('Error:', err.message);
+  const estado = err.status || 500;
+  res.status(estado).json({ error: estado < 500 ? 'Petición inválida' : 'Error interno del servidor' });
 });
 
-app.listen(PORT, () => {
-  console.log(`🚀 API Gateway corriendo en http://localhost:${PORT}`);
-  console.log(`📍 Environment: ${process.env.NODE_ENV}`);
-  console.log(`🔗 Auth Service: ${SERVICES.auth}`);
-  console.log(`🔗 Menu Service: ${SERVICES.menu}`);
-  console.log(`🔗 Order Service: ${SERVICES.orders}`);
-  console.log(`🔗 Payment Service: ${SERVICES.payments}`);
+app.listen(PORT, HOST, () => {
+  console.log(`API Gateway corriendo en http://localhost:${PORT} (escucha en ${HOST})`);
 });

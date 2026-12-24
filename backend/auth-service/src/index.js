@@ -1,6 +1,5 @@
-require('dotenv').config();
+require('./config/entorno');
 const express = require('express');
-const cors = require('cors');
 
 const authRoutes = require('./routes/authRoutes');
 const userRoutes = require('./routes/userRoutes');
@@ -12,18 +11,19 @@ const passport = require('./config/passport');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
+// Servicio interno: solo se llega a través del gateway, nunca desde la red.
+const HOST = process.env.HOST || '127.0.0.1';
 
 // ============================================
 // MIDDLEWARES
 // ============================================
-app.use(cors());
 app.use(express.json());
 app.use(passport.initialize());
 app.use(express.urlencoded({ extended: true }));
 
 // Logging de requests
 app.use((req, res, next) => {
-  console.log(`[${new Date().toISOString()}] ${req.method} ${req.path}`);
+  console.log(`[${new Date().toISOString()}] ${req.method} ${req.path.replace(/[0-9a-f]{32,}/gi, '[oculto]')}`);
   next();
 });
 
@@ -44,8 +44,7 @@ app.get('/health', async (req, res) => {
     res.status(503).json({ 
       status: 'ERROR', 
       service: 'Auth Service',
-      database: 'Disconnected',
-      error: error.message 
+      database: 'Disconnected'
     });
   }
 });
@@ -70,10 +69,9 @@ app.use((req, res) => {
 
 // Error handler global
 app.use((err, req, res, next) => {
-  console.error('Error:', err);
-  res.status(err.status || 500).json({
-    error: err.message || 'Error interno del servidor'
-  });
+  console.error('Error:', err.message);
+  const estado = err.status || 500;
+  res.status(estado).json({ error: estado < 500 ? 'Petición inválida' : 'Error interno del servidor' });
 });
 
 // ============================================
@@ -87,14 +85,13 @@ const startServer = async () => {
     console.log('✅ CONECTADO A POSTGRESQL EXITOSAMENTE');
 
     // 2. LUEGO: Iniciar servidor
-    app.listen(PORT, () => {
+    app.listen(PORT, HOST, () => {
       console.log('');
       console.log('════════════════════════════════════════');
       console.log('🚀 AUTH SERVICE INICIADO CORRECTAMENTE');
       console.log('════════════════════════════════════════');
       console.log(`📍 URL: http://localhost:${PORT}`);
       console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
-      console.log(`💾 Database: ${process.env.DATABASE_URL.split('@')[1]}`);
       console.log('════════════════════════════════════════');
       console.log('');
     });

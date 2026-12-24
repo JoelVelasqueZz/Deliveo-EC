@@ -1,6 +1,5 @@
+require('./config/entorno');
 const express = require('express');
-const cors = require('cors');
-require('dotenv').config();
 
 const orderRoutes = require('./routes/orderRoutes');
 const adminRoutes = require('./routes/adminRoutes');
@@ -16,12 +15,13 @@ const { startSchedulers } = require('./schedulers/orderStatusScheduler');
 
 const app = express();
 const PORT = process.env.PORT || 3003;
+// Servicio interno: solo se llega a través del gateway, nunca desde la red.
+const HOST = process.env.HOST || '127.0.0.1';
 
-app.use(cors());
 app.use(express.json());
 
 app.use((req, res, next) => {
-  console.log(`[${new Date().toISOString()}] ${req.method} ${req.path}`);
+  console.log(`[${new Date().toISOString()}] ${req.method} ${req.path.replace(/[0-9a-f]{32,}/gi, '[oculto]')}`);
   next();
 });
 
@@ -38,8 +38,7 @@ app.get('/health', async (req, res) => {
     res.status(503).json({ 
       status: 'ERROR', 
       service: 'Order Service',
-      database: 'Disconnected',
-      error: error.message 
+      database: 'Disconnected'
     });
   }
 });
@@ -59,13 +58,12 @@ app.use((req, res) => {
 });
 
 app.use((err, req, res, next) => {
-  console.error('Error:', err);
-  res.status(err.status || 500).json({
-    error: err.message || 'Error interno del servidor'
-  });
+  console.error('Error:', err.message);
+  const estado = err.status || 500;
+  res.status(estado).json({ error: estado < 500 ? 'Petición inválida' : 'Error interno del servidor' });
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, HOST, () => {
   console.log(`Order Service corriendo en http://localhost:${PORT}`);
   console.log(`Environment: ${process.env.NODE_ENV}`);
 
