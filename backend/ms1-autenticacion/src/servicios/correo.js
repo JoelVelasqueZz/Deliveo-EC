@@ -3,7 +3,7 @@ const path = require('path');
 const nodemailer = require('nodemailer');
 
 // MAIL_MODE=gmail envía de verdad. MAIL_MODE=archivo guarda el correo en una carpeta (desarrollo y pruebas).
-// ms3-pedidos tiene una copia de esta parte: son servicios separados.
+// ms1-autenticacion y ms3-pedidos tienen cada uno su copia, para no depender uno del otro.
 const MODO = process.env.MAIL_MODE || 'gmail';
 const CARPETA = process.env.MAIL_DIR || path.join(__dirname, '../../correos-locales');
 const { GMAIL_USER } = process.env;
@@ -37,20 +37,4 @@ const enviar = async ({ para, asunto, texto, html }) => {
   await gmail.sendMail({ from: { name: 'Deliveo EC', address: GMAIL_USER }, to: para, subject: asunto, text: texto, html });
 };
 
-const USOS = { entrar: 'iniciar sesión', confirmar: 'quitar o cambiar tu verificación en dos pasos' };
-
-const enviarCodigo = (para, nombre, codigo, uso = 'entrar') => enviar({
-  para,
-  asunto: 'Tu código de verificación - DELIVEO EC',
-  texto: `Hola ${nombre}:\n\nTu código para ${USOS[uso]} es ${codigo}. Vence en 10 minutos.\n\nSi no fuiste tú, cambia tu contraseña.`,
-  html: `<p>Hola ${escapar(nombre)}:</p><p>Tu código para ${USOS[uso]} es:</p><p style="font-size:28px;letter-spacing:6px"><strong>${codigo}</strong></p><p>Vence en 10 minutos. Si no fuiste tú, cambia tu contraseña.</p>`
-});
-
-const enviarRecuperacion = (para, nombre, enlace) => enviar({
-  para,
-  asunto: 'Recupera tu contraseña - DELIVEO EC',
-  texto: `Hola ${nombre}:\n\nPara elegir una contraseña nueva abre este enlace (vence en 1 hora):\n${enlace}\n\nSi no lo pediste, ignora este correo.`,
-  html: `<p>Hola ${escapar(nombre)}:</p><p>Para elegir una contraseña nueva abre este enlace (vence en 1 hora):</p><p><a href="${escapar(enlace)}">Cambiar mi contraseña</a></p><p>Si no lo pediste, ignora este correo.</p>`
-});
-
-module.exports = { enviarCodigo, enviarRecuperacion };
+module.exports = { enviar, escapar };

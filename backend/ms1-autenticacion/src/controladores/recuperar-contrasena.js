@@ -1,7 +1,7 @@
 const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 const pool = require('../configuracion/base-de-datos');
-const correo = require('../servicios/correo');
+const correo = require('../servicios/correos-cuenta');
 const crearLimite = require('../servicios/limites');
 
 const solicitudesPorCorreo = crearLimite(3, 15);

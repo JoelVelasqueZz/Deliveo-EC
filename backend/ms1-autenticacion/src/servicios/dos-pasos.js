@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const speakeasy = require('speakeasy');
 const pool = require('../configuracion/base-de-datos');
-const correo = require('./correo');
+const correo = require('./correos-cuenta');
 const crearLimite = require('./limites');
 const { ErrorApi } = require('./error-api');
 

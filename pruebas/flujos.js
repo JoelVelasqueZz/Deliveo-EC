@@ -416,15 +416,15 @@ const flujos = [
     return [true, 'ok'];
   }],
   ['F14', 'Gmail: remitente y clave correctos, y nunca envia a direcciones de prueba', async (e) => {
-    const probar = (servicio, llamada) => JSON.parse(execFileSync(process.execPath, ['-e', `
+    const probar = (servicio, archivo, llamada) => JSON.parse(execFileSync(process.execPath, ['-e', `
       const m = require('nodemailer'); const visto = { enviados: [] };
       m.createTransport = (o) => { visto.transporte = o; return { sendMail: async (c) => { visto.enviados.push(c); } }; };
-      const c = require(${JSON.stringify(path.join(e.backend, servicio, 'src/servicios/correo.js'))});
+      const c = require(${JSON.stringify(path.join(e.backend, servicio, 'src/servicios', archivo))});
       (async () => { for (const para of ['a@prueba.test', 'a@prueba.invalid', 'a@example.com', 'a@sub.example', 'real@dominio-real.ec']) await ${llamada}; console.log(JSON.stringify(visto)); })();`], {
       encoding: 'utf8', env: { SystemRoot: process.env.SystemRoot, NODE_PATH: path.join(e.backend, servicio, 'node_modules'), MAIL_MODE: 'gmail', GMAIL_USER: 'deliveo@prueba.test', GMAIL_APP_PASSWORD: 'abcd efgh ijkl mnop' },
     }));
-    for (const [servicio, llamada] of [['ms1-autenticacion', "c.enviarCodigo(para, 'N', '123456')"], ['ms3-pedidos', "c.enviar({ para, asunto: 'A', texto: 'T', html: 'H' })"]]) {
-      const v = probar(servicio, llamada);
+    for (const [servicio, archivo, llamada] of [['ms1-autenticacion', 'correos-cuenta.js', "c.enviarCodigo(para, 'N', '123456')"], ['ms3-pedidos', 'correo.js', "c.enviar({ para, asunto: 'A', texto: 'T', html: 'H' })"]]) {
+      const v = probar(servicio, archivo, llamada);
       comprobar(v.enviados.length === 1 && v.enviados[0].to === 'real@dominio-real.ec', `${servicio} envia a direcciones de prueba`);
       comprobar(v.transporte.service === 'gmail' && v.transporte.auth.pass === 'abcdefghijklmnop' && v.enviados[0].from.address === 'deliveo@prueba.test', `${servicio}: configuracion incorrecta`);
     }

@@ -202,6 +202,23 @@ const servicios = [
       return [true, 'copia, repite, detecta diferencias y no pisa datos nuevos'];
     } finally { await Promise.all(Object.values(conexiones).map((x) => x.end())); await T.borrarBases(nombres); }
   }],
+  ['S13', 'Las piezas repetidas a proposito son iguales en todos los servicios', async (e) => {
+    // Cada servicio tiene su copia para no depender de otro. Si cambias una, cambia todas.
+    const TODOS = ['ms1-autenticacion', 'ms2-menu', 'ms3-pedidos', 'ms4-pagos'];
+    const COPIAS = {
+      'configuracion/base-de-datos.js': TODOS,
+      'configuracion/entorno.js': TODOS,
+      'servicios/interno.js': TODOS,
+      'intermediarios/verificar-sesion.js': TODOS.slice(1), // ms1 lo comprueba en su propia base
+      'servicios/eventos.js': ['ms3-pedidos', 'ms4-pagos'],
+      'servicios/correo.js': ['ms1-autenticacion', 'ms3-pedidos'],
+    };
+    const leer = (servicio, archivo) => require('fs').readFileSync(path.join(e.backend, servicio, 'src', archivo), 'utf8').replace(/\r\n/g, '\n');
+    for (const [archivo, [primero, ...otros]] of Object.entries(COPIAS)) {
+      for (const otro of otros) comprobar(leer(otro, archivo) === leer(primero, archivo), `${archivo} no es igual en ${primero} y ${otro}`);
+    }
+    return [true, `${Object.keys(COPIAS).length} piezas`];
+  }],
 ];
 
 module.exports = { servicios };

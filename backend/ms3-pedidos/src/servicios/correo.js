@@ -3,7 +3,7 @@ const path = require('path');
 const nodemailer = require('nodemailer');
 
 // MAIL_MODE=gmail envía de verdad. MAIL_MODE=archivo guarda el correo en una carpeta (desarrollo y pruebas).
-// ms1-autenticacion tiene una copia de esta parte: son servicios separados.
+// ms1-autenticacion y ms3-pedidos tienen cada uno su copia, para no depender uno del otro.
 const MODO = process.env.MAIL_MODE || 'gmail';
 const CARPETA = process.env.MAIL_DIR || path.join(__dirname, '../../correos-locales');
 const { GMAIL_USER } = process.env;
