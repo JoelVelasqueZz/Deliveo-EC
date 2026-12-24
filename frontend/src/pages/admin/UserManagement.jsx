@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { userService } from '../../services/userService';
 import './UserManagement.css';
@@ -41,14 +41,6 @@ const UserManagement = () => {
   });
 
   // ============================================
-  // EFECTOS
-  // ============================================
-  useEffect(() => {
-    loadStats();
-    loadUsers();
-  }, [filters, pagination.page]);
-
-  // ============================================
   // CARGAR DATOS
   // ============================================
   const loadStats = async () => {
@@ -60,17 +52,21 @@ const UserManagement = () => {
     }
   };
 
-  const loadUsers = async () => {
+  const { page, limit } = pagination;
+  const lastRequest = useRef(0);
+  const loadUsers = useCallback(async () => {
+    const request = ++lastRequest.current; // solo cuenta la última búsqueda
     try {
       setLoading(true);
       const params = {
         role: filters.role,
         status: filters.status,
         search: filters.search,
-        page: pagination.page,
-        limit: pagination.limit
+        page,
+        limit
       };
       const data = await userService.getAllUsers(params);
+      if (request !== lastRequest.current) return;
       setUsers(data.users);
       setPagination(prev => ({
         ...prev,
@@ -83,7 +79,12 @@ const UserManagement = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [filters, page, limit]);
+
+  useEffect(() => {
+    loadStats();
+    loadUsers();
+  }, [loadUsers]);
 
   // ============================================
   // MANEJO DE FILTROS
@@ -188,6 +189,7 @@ const UserManagement = () => {
   const getRoleBadge = (role) => {
     const badges = {
       admin: { label: 'Admin', color: 'badge-error' },
+      delivery: { label: 'Repartidor', color: 'badge-info' },
       customer: { label: 'Cliente', color: 'badge-primary' }
     };
     const badge = badges[role] || { label: role, color: 'badge-secondary' };
@@ -280,6 +282,7 @@ const UserManagement = () => {
               >
                 <option value="all">Todos</option>
                 <option value="customer">Clientes</option>
+                <option value="delivery">Repartidores</option>
                 <option value="admin">Administradores</option>
               </select>
             </div>
@@ -525,6 +528,7 @@ const UserManagement = () => {
                     onChange={(e) => setRoleForm({ ...roleForm, role: e.target.value })}
                   >
                     <option value="customer">Cliente</option>
+                    <option value="delivery">Repartidor</option>
                     <option value="admin">Administrador</option>
                   </select>
                 </div>

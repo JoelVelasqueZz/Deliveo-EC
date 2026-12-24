@@ -160,15 +160,6 @@ function AdminDashboard() {
           </div>
         </div>
 
-        {/* Coming Soon Notice */}
-        <div className="coming-soon-notice animate-fade-in-up animate-delay-6">
-          <div className="notice-icon">🚧</div>
-          <h3 className="notice-title">En Desarrollo</h3>
-          <p className="notice-description">
-            Las funcionalidades completas de administración estarán disponibles próximamente.
-            Actualmente puedes navegar por las secciones y ver la estructura del dashboard.
-          </p>
-        </div>
       </div>
     </div>
   );

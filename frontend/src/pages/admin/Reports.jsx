@@ -31,6 +31,7 @@ import {
   Legend,
   ResponsiveContainer
 } from 'recharts';
+import { STATUS_LABELS, localDate } from '../../utils/orderStatus';
 import './Reports.css';
 
 const Reports = () => {
@@ -42,21 +43,21 @@ const Reports = () => {
 
   // Filtros para cada tipo de reporte
   const [salesFilters, setSalesFilters] = useState({
-    startDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-    endDate: new Date().toISOString().split('T')[0],
+    startDate: localDate(30),
+    endDate: localDate(),
     groupBy: 'daily'
   });
 
   const [productsFilters, setProductsFilters] = useState({
-    startDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-    endDate: new Date().toISOString().split('T')[0],
+    startDate: localDate(30),
+    endDate: localDate(),
     limit: 10,
     categoryId: ''
   });
 
   const [customersFilters, setCustomersFilters] = useState({
-    startDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-    endDate: new Date().toISOString().split('T')[0],
+    startDate: localDate(30),
+    endDate: localDate(),
     type: 'all'
   });
 
@@ -66,8 +67,8 @@ const Reports = () => {
   });
 
   const [statusFilters, setStatusFilters] = useState({
-    startDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-    endDate: new Date().toISOString().split('T')[0]
+    startDate: localDate(30),
+    endDate: localDate()
   });
 
   // Cargar categorías al montar el componente
@@ -88,7 +89,7 @@ const Reports = () => {
   // GENERACIÓN RÁPIDA DE REPORTES
   // ========================================
   const generateQuickReport = async (type) => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDate();
     let startDate;
 
     switch (type) {
@@ -96,10 +97,10 @@ const Reports = () => {
         startDate = today;
         break;
       case 'week':
-        startDate = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+        startDate = localDate(7);
         break;
       case 'month':
-        startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+        startDate = localDate(30);
         break;
       default:
         return;
@@ -120,8 +121,8 @@ const Reports = () => {
   };
 
   const generateTopProducts = async () => {
-    const today = new Date().toISOString().split('T')[0];
-    const startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    const today = localDate();
+    const startDate = localDate(30);
 
     setLoading(true);
     try {
@@ -252,7 +253,7 @@ const Reports = () => {
         case 'financial':
           generateFinancialReportExcel(reportData.data, reportData.filters);
           break;
-        case 'orders-by-status':
+        case 'status':
           generateOrdersByStatusExcel(reportData.data, reportData.totals, reportData.filters);
           break;
         default:
@@ -271,8 +272,19 @@ const Reports = () => {
     }
 
     try {
-      const fileName = `reporte-${selectedReport}-${new Date().toISOString().split('T')[0]}`;
-      exportToCSV(reportData.data, fileName);
+      const fileName = `reporte-${selectedReport}-${localDate()}`;
+      // El financiero no es una lista: cada método de pago es una fila y el total va al final
+      const rows = selectedReport === 'financial'
+        ? [
+            ...Object.entries(reportData.data.paymentMethods).map(([method, info]) => ({
+              concepto: { cash: 'Efectivo', card: 'Tarjeta', transfer: 'Transferencia' }[method] || method, pedidos: info.count, ingresos: info.revenue
+            })),
+            { concepto: 'Total bruto', pedidos: reportData.data.totalOrders, ingresos: reportData.data.grossRevenue },
+            { concepto: 'IVA', ingresos: reportData.data.taxCollected },
+            { concepto: 'Total neto', ingresos: reportData.data.netRevenue }
+          ]
+        : reportData.data;
+      exportToCSV(rows, fileName);
     } catch (error) {
       console.error('Error al generar CSV:', error);
       alert('Error al generar el archivo CSV');
@@ -522,7 +534,7 @@ const Reports = () => {
       <div className="chart-container">
         <h3>Ingresos por Período</h3>
         <ResponsiveContainer width="100%" height={300}>
-          <LineChart data={reportData.data}>
+          <LineChart data={reportData.data.map((row) => ({ ...row, total_revenue: Number(row.total_revenue) })).reverse()}>
             <CartesianGrid strokeDasharray="3 3" />
             <XAxis dataKey="period" />
             <YAxis />
@@ -582,7 +594,7 @@ const Reports = () => {
       <div className="chart-container">
         <h3>Productos Más Vendidos</h3>
         <ResponsiveContainer width="100%" height={300}>
-          <BarChart data={reportData.data.slice(0, 10)}>
+          <BarChart data={reportData.data.slice(0, 10).map((row) => ({ ...row, total_quantity: Number(row.total_quantity) }))}>
             <CartesianGrid strokeDasharray="3 3" />
             <XAxis dataKey="name" angle={-45} textAnchor="end" height={100} />
             <YAxis />
@@ -724,7 +736,7 @@ const Reports = () => {
             <span>${parseFloat(reportData.data.shippingRevenue || 0).toFixed(2)}</span>
           </div>
           <div className="detail-row">
-            <span>IVA Recaudado (estimado):</span>
+            <span>IVA Recaudado:</span>
             <span>${parseFloat(reportData.data.taxCollected || 0).toFixed(2)}</span>
           </div>
         </div>
@@ -733,13 +745,9 @@ const Reports = () => {
   };
 
   const renderStatusPreview = () => {
-    const COLORS = ['#fbbf24', '#10b981', '#3b82f6', '#8b5cf6', '#ef4444', '#6b7280'];
+    const COLORS = ['#fbbf24', '#10b981', '#3b82f6', '#8b5cf6', '#ef4444', '#6b7280', '#ec4899'];
     const pieData = reportData.data.map(row => ({
-      name: row.status === 'pending' ? 'Pendiente' :
-            row.status === 'confirmed' ? 'Confirmado' :
-            row.status === 'preparing' ? 'Preparando' :
-            row.status === 'delivering' ? 'En Camino' :
-            row.status === 'delivered' ? 'Entregado' : 'Cancelado',
+      name: STATUS_LABELS[row.status] || row.status,
       value: parseInt(row.count)
     }));
 
@@ -871,7 +879,11 @@ const Reports = () => {
               <select
                 className="form-select"
                 value={selectedReport}
-                onChange={(e) => setSelectedReport(e.target.value)}
+                disabled={loading}
+                onChange={(e) => {
+                  setSelectedReport(e.target.value);
+                  setReportData(null); // los datos del reporte anterior no sirven para este
+                }}
               >
                 <option value="">Seleccionar...</option>
                 <option value="sales">Reporte de Ventas</option>

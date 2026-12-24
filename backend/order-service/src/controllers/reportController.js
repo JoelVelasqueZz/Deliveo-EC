@@ -1,16 +1,34 @@
 const pool = require('../config/database');
 
+// Los mismos estados que cuentan como ingreso en el panel principal
+const CON_INGRESO = "status NOT IN ('pending', 'cancelled')";
+// El día final entra completo
+const enRango = (columna) => `${columna} >= $1::date AND ${columna} < $2::date + 1`;
+
+const esFecha = (valor) => /^\d{4}-\d{2}-\d{2}$/.test(valor) && !isNaN(Date.parse(valor))
+  && new Date(valor).toISOString().startsWith(valor);
+
+// Fechas de la petición, o null si ya se respondió con el error
+const leerRango = (req, res) => {
+  const { startDate, endDate } = req.query;
+  let error;
+  if (!startDate || !endDate) error = 'Se requieren fechas de inicio y fin';
+  else if (!esFecha(startDate) || !esFecha(endDate)) error = 'Las fechas no son válidas';
+  else if (startDate > endDate) error = 'La fecha de inicio no puede ser posterior a la de fin';
+  if (!error) return { startDate, endDate };
+  res.status(400).json({ error });
+  return null;
+};
+
 // ============================================
 // REPORTE DE VENTAS
 // ============================================
 const getSalesReport = async (req, res) => {
   try {
-    const { startDate, endDate, groupBy = 'daily' } = req.query;
-
-    // Validaciones
-    if (!startDate || !endDate) {
-      return res.status(400).json({ error: 'startDate y endDate son requeridos' });
-    }
+    const rango = leerRango(req, res);
+    if (!rango) return;
+    const { startDate, endDate } = rango;
+    const { groupBy = 'daily' } = req.query;
 
     // Formato de fecha según agrupación
     const dateFormats = {
@@ -26,18 +44,20 @@ const getSalesReport = async (req, res) => {
       `SELECT
         TO_CHAR(created_at, $3) as period,
         COUNT(*) as total_orders,
-        COALESCE(SUM(total), 0) as total_revenue,
-        COALESCE(AVG(total), 0) as average_order_value,
+        COALESCE(SUM(total) FILTER (WHERE ${CON_INGRESO}), 0) as total_revenue,
+        COALESCE(AVG(total) FILTER (WHERE ${CON_INGRESO}), 0) as average_order_value,
+        COUNT(*) FILTER (WHERE ${CON_INGRESO}) as paid_orders,
         COUNT(CASE WHEN status = 'delivered' THEN 1 END) as delivered_orders,
         COUNT(CASE WHEN status = 'cancelled' THEN 1 END) as cancelled_orders
       FROM orders
-      WHERE created_at BETWEEN $1 AND $2
+      WHERE ${enRango('created_at')}
       GROUP BY TO_CHAR(created_at, $3)
       ORDER BY period DESC`,
       [startDate, endDate, dateFormat]
     );
 
     // Calcular totales generales
+    let conIngreso = 0;
     const totals = {
       totalOrders: 0,
       totalRevenue: 0,
@@ -46,13 +66,14 @@ const getSalesReport = async (req, res) => {
     };
 
     result.rows.forEach(row => {
+      conIngreso += parseInt(row.paid_orders);
       totals.totalOrders += parseInt(row.total_orders);
       totals.totalRevenue += parseFloat(row.total_revenue);
       totals.deliveredOrders += parseInt(row.delivered_orders);
       totals.cancelledOrders += parseInt(row.cancelled_orders);
     });
 
-    totals.averageOrderValue = totals.totalOrders > 0 ? totals.totalRevenue / totals.totalOrders : 0;
+    totals.averageOrderValue = conIngreso > 0 ? totals.totalRevenue / conIngreso : 0;
 
     res.json({
       success: true,
@@ -74,27 +95,30 @@ const getSalesReport = async (req, res) => {
 // ============================================
 const getTopProductsReport = async (req, res) => {
   try {
-    const { startDate, endDate, limit = 10, categoryId } = req.query;
+    const rango = leerRango(req, res);
+    if (!rango) return;
+    const { startDate, endDate } = rango;
+    const { limit = 10, categoryId } = req.query;
 
-    if (!startDate || !endDate) {
-      return res.status(400).json({ error: 'Se requieren fechas de inicio y fin' });
+    if (!(Number(limit) >= 1 && Number(limit) <= 100)) {
+      return res.status(400).json({ error: 'El límite debe estar entre 1 y 100' });
     }
 
     let query = `
       SELECT
         p.id,
-        p.name,
-        c.name as category,
+        COALESCE(p.name, oi.product_name) as name,
+        COALESCE(c.name, 'Sin categoría') as category,
         p.price,
         COALESCE(SUM(oi.quantity), 0) as total_quantity,
         COALESCE(SUM(oi.subtotal), 0) as total_revenue,
         COUNT(DISTINCT oi.order_id) as order_count
       FROM order_items oi
-      JOIN products p ON oi.product_id = p.id
-      JOIN categories c ON p.category_id = c.id
+      LEFT JOIN products p ON oi.product_id = p.id
+      LEFT JOIN categories c ON p.category_id = c.id
       JOIN orders o ON oi.order_id = o.id
       WHERE o.status = 'delivered'
-        AND o.created_at BETWEEN $1 AND $2
+        AND ${enRango('o.created_at')}
     `;
 
     const params = [startDate, endDate];
@@ -107,7 +131,7 @@ const getTopProductsReport = async (req, res) => {
     }
 
     query += `
-      GROUP BY p.id, p.name, c.name, p.price
+      GROUP BY p.id, COALESCE(p.name, oi.product_name), c.name, p.price
       ORDER BY total_quantity DESC
       LIMIT $${paramCount}
     `;
@@ -149,11 +173,10 @@ const getTopProductsReport = async (req, res) => {
 // ============================================
 const getCustomersReport = async (req, res) => {
   try {
-    const { startDate, endDate, type = 'all' } = req.query;
-
-    if (!startDate || !endDate) {
-      return res.status(400).json({ error: 'Se requieren fechas de inicio y fin' });
-    }
+    const rango = leerRango(req, res);
+    if (!rango) return;
+    const { startDate, endDate } = rango;
+    const { type = 'all' } = req.query;
 
     let query = `
       SELECT
@@ -168,7 +191,7 @@ const getCustomersReport = async (req, res) => {
         MAX(o.created_at) as last_order
       FROM users u
       LEFT JOIN orders o ON u.id = o.user_id AND o.status = 'delivered'
-        AND o.created_at BETWEEN $1 AND $2
+        AND ${enRango('o.created_at')}
       WHERE u.role = 'customer'
     `;
 
@@ -181,7 +204,7 @@ const getCustomersReport = async (req, res) => {
                    HAVING COUNT(o.id) >= 3`;
         break;
       case 'new':
-        query += ` AND u.created_at BETWEEN $1 AND $2
+        query += ` AND ${enRango('u.created_at')}
                    GROUP BY u.id, u.name, u.email, u.phone, u.is_active`;
         break;
       case 'inactive':
@@ -223,15 +246,15 @@ const getCustomersReport = async (req, res) => {
 // ============================================
 const getFinancialReport = async (req, res) => {
   try {
-    const { month, year } = req.query;
-
-    if (!month || !year) {
-      return res.status(400).json({ error: 'Se requieren mes y año' });
+    const month = Number(req.query.month);
+    const year = Number(req.query.year);
+    if (!(Number.isInteger(month) && month >= 1 && month <= 12 && Number.isInteger(year) && year >= 2000 && year <= 2100)) {
+      return res.status(400).json({ error: 'El mes o el año no son válidos' });
     }
 
-    const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
-    const lastDay = new Date(year, month, 0).getDate();
-    const endDate = `${year}-${String(month).padStart(2, '0')}-${lastDay}`;
+    const mes = `${year}-${String(month).padStart(2, '0')}`;
+    const startDate = `${mes}-01`;
+    const endDate = `${mes}-${new Date(year, month, 0).getDate()}`;
 
     // Obtener datos financieros
     const query = `
@@ -244,7 +267,7 @@ const getFinancialReport = async (req, res) => {
         COUNT(*) as payment_count
       FROM orders
       WHERE status = 'delivered'
-        AND created_at BETWEEN $1 AND $2
+        AND ${enRango('created_at')}
       GROUP BY payment_method
     `;
 
@@ -269,8 +292,8 @@ const getFinancialReport = async (req, res) => {
       };
     });
 
-    // Calcular ingresos netos (asumiendo que el IVA está incluido en el total)
-    const netRevenue = grossRevenue;
+    // El IVA se cobra al cliente pero no es ingreso del negocio
+    const netRevenue = Math.round((grossRevenue - taxCollected) * 100) / 100;
 
     res.json({
       success: true,
@@ -298,20 +321,18 @@ const getFinancialReport = async (req, res) => {
 // ============================================
 const getOrdersByStatusReport = async (req, res) => {
   try {
-    const { startDate, endDate } = req.query;
-
-    if (!startDate || !endDate) {
-      return res.status(400).json({ error: 'Se requieren fechas de inicio y fin' });
-    }
+    const rango = leerRango(req, res);
+    if (!rango) return;
+    const { startDate, endDate } = rango;
 
     // Obtener conteo por estado
     const countQuery = `
       SELECT
         status,
         COUNT(*) as count,
-        COALESCE(SUM(total), 0) as revenue
+        COALESCE(SUM(total) FILTER (WHERE ${CON_INGRESO}), 0) as revenue
       FROM orders
-      WHERE created_at BETWEEN $1 AND $2
+      WHERE ${enRango('created_at')}
       GROUP BY status
       ORDER BY count DESC
     `;
@@ -321,10 +342,10 @@ const getOrdersByStatusReport = async (req, res) => {
     // Calcular tiempo promedio de entrega
     const avgTimeQuery = `
       SELECT
-        COALESCE(AVG(EXTRACT(EPOCH FROM (updated_at - created_at))/3600), 0) as avg_delivery_hours
+        COALESCE(AVG(EXTRACT(EPOCH FROM (delivered_at - created_at))/3600), 0) as avg_delivery_hours
       FROM orders
       WHERE status = 'delivered'
-        AND created_at BETWEEN $1 AND $2
+        AND ${enRango('created_at')}
     `;
 
     const avgTimeResult = await pool.query(avgTimeQuery, [startDate, endDate]);

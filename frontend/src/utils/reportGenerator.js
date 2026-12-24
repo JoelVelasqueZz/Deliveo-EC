@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { STATUS_LABELS, localDate } from './orderStatus';
 
 // ============================================
 // UTILIDADES COMUNES
@@ -130,7 +131,7 @@ export const generateSalesReportPDF = (data, totals, filters) => {
   addFooter(doc);
 
   // Descargar
-  const fileName = `reporte-ventas-${new Date().toISOString().split('T')[0]}.pdf`;
+  const fileName = `reporte-ventas-${localDate()}.pdf`;
   doc.save(fileName);
 };
 
@@ -194,7 +195,7 @@ export const generateProductsReportPDF = (data, totals, filters) => {
   addFooter(doc);
 
   // Descargar
-  const fileName = `reporte-productos-${new Date().toISOString().split('T')[0]}.pdf`;
+  const fileName = `reporte-productos-${localDate()}.pdf`;
   doc.save(fileName);
 };
 
@@ -257,7 +258,7 @@ export const generateCustomersReportPDF = (data, totals, filters) => {
   addFooter(doc);
 
   // Descargar
-  const fileName = `reporte-clientes-${new Date().toISOString().split('T')[0]}.pdf`;
+  const fileName = `reporte-clientes-${localDate()}.pdf`;
   doc.save(fileName);
 };
 
@@ -278,7 +279,7 @@ export const generateFinancialReportPDF = (data, filters) => {
   const summaryData = [
     ['Ingresos Brutos', `$${parseFloat(data.grossRevenue || 0).toFixed(2)}`],
     ['Costos de Envío Recaudados', `$${parseFloat(data.shippingRevenue || 0).toFixed(2)}`],
-    ['IVA Recaudado (estimado)', `$${parseFloat(data.taxCollected || 0).toFixed(2)}`],
+    ['IVA Recaudado', `$${parseFloat(data.taxCollected || 0).toFixed(2)}`],
     ['Ingresos Netos', `$${parseFloat(data.netRevenue || 0).toFixed(2)}`],
     ['Total de Pedidos', data.totalOrders.toString()]
   ];
@@ -364,17 +365,8 @@ export const generateOrdersByStatusReportPDF = (data, totals, filters) => {
   doc.setFontSize(12);
   doc.text('Detalle por Estado', 14, doc.lastAutoTable.finalY + 15);
 
-  const statusLabels = {
-    pending: 'Pendiente',
-    confirmed: 'Confirmado',
-    preparing: 'Preparando',
-    delivering: 'En Camino',
-    delivered: 'Entregado',
-    cancelled: 'Cancelado'
-  };
-
   const tableData = data.map(row => [
-    statusLabels[row.status] || row.status,
+    STATUS_LABELS[row.status] || row.status,
     row.count.toString(),
     `$${parseFloat(row.revenue || 0).toFixed(2)}`,
     `${row.percentage}%`
@@ -397,6 +389,6 @@ export const generateOrdersByStatusReportPDF = (data, totals, filters) => {
   addFooter(doc);
 
   // Descargar
-  const fileName = `reporte-estados-${new Date().toISOString().split('T')[0]}.pdf`;
+  const fileName = `reporte-estados-${localDate()}.pdf`;
   doc.save(fileName);
 };

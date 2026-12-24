@@ -1,6 +1,7 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { adminService } from '../services/adminService';
+import { paymentMethod, paymentStatusText } from '../utils/orderPayment';
 import './AdminOrders.css';
 
 function AdminOrders() {
@@ -18,19 +19,7 @@ function AdminOrders() {
   const [newStatus, setNewStatus] = useState('');
   const [statusNotes, setStatusNotes] = useState('');
   const [updating, setUpdating] = useState(false);
-
-  // Usar ref para mantener el estado anterior sin causar re-renders
-  const previousOrdersRef = useRef({});
-
-  const statusOptions = [
-    { value: 'pending', label: 'Pendiente', icon: '⏳', color: 'warning' },
-    { value: 'confirmed', label: 'Confirmado', icon: '✅', color: 'info' },
-    { value: 'preparing', label: 'Preparando', icon: '👨‍🍳', color: 'primary' },
-    { value: 'ready', label: 'Listo para Recoger', icon: '📦', color: 'info' },
-    // 'delivering' - Solo repartidores pueden establecer este estado
-    { value: 'delivered', label: 'Entregado', icon: '🎉', color: 'success' },
-    { value: 'cancelled', label: 'Cancelado', icon: '❌', color: 'error' }
-  ];
+  const [modalError, setModalError] = useState('');
 
   // Estados completos para visualización (incluyendo los que solo repartidores pueden establecer)
   const allStatusOptions = [
@@ -43,55 +32,41 @@ function AdminOrders() {
     { value: 'cancelled', label: 'Cancelado', icon: '❌', color: 'error' }
   ];
 
+  // "En camino" y "Entregado" los marca el repartidor; "Pendiente" es solo el estado inicial
+  const statusOptions = allStatusOptions.filter(s => ['confirmed', 'preparing', 'ready', 'cancelled'].includes(s.value));
+  const canChangeStatus = (order) => !['delivering', 'delivered', 'cancelled'].includes(order.status);
+
   useEffect(() => {
+    let vigente = true; // ignora la respuesta de un filtro que ya se cambió
+
+    const loadOrders = async () => {
+      try {
+        const data = await adminService.getAllOrders({
+          ...(filters.status && { status: filters.status }),
+          ...(filters.searchTerm && { search: filters.searchTerm }),
+          ...(filters.dateFrom && { dateFrom: filters.dateFrom }),
+          ...(filters.dateTo && { dateTo: filters.dateTo })
+        });
+        if (!vigente) return;
+        setOrders(data.orders || []);
+        setError('');
+      } catch (err) {
+        console.error('❌ Error al cargar pedidos:', err?.message);
+        if (vigente) setError('Error al cargar los pedidos');
+      } finally {
+        if (vigente) setLoading(false);
+      }
+    };
+
     loadOrders();
 
-    // Polling cada 30 segundos para detectar cambios automáticos de estado
+    // Cada 30 segundos se actualiza sin quitar la lista de la pantalla
     const pollInterval = setInterval(loadOrders, 30000);
-
-    return () => clearInterval(pollInterval);
+    return () => {
+      vigente = false;
+      clearInterval(pollInterval);
+    };
   }, [filters]);
-
-  const loadOrders = async () => {
-    try {
-      setLoading(true);
-      setError('');
-
-      const filterParams = {};
-      if (filters.status) filterParams.status = filters.status;
-      if (filters.searchTerm) filterParams.search = filters.searchTerm;
-      if (filters.dateFrom) filterParams.dateFrom = filters.dateFrom;
-      if (filters.dateTo) filterParams.dateTo = filters.dateTo;
-
-      const data = await adminService.getAllOrders(filterParams);
-
-      // Manejar la respuesta independientemente de si tiene success o no
-      const ordersData = data.orders || data || [];
-
-      // Detectar cambios de estado automáticos y enviar emails
-      detectStatusChanges(ordersData);
-
-      setOrders(ordersData);
-    } catch (err) {
-      console.error('❌ Error al cargar pedidos:', err?.message);
-      setError('Error al cargar los pedidos');
-      setOrders([]); // Asegurar que orders esté vacío en caso de error
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  /**
-   * Detecta cambios de estado automáticos (del scheduler backend)
-   */
-  const detectStatusChanges = (newOrders) => {
-    newOrders.forEach(newOrder => {
-      // Actualizar referencia con el estado actual
-      previousOrdersRef.current[newOrder.id] = {
-        status: newOrder.status
-      };
-    });
-  };
 
   const getStatusInfo = (status) => {
     // Usar allStatusOptions para visualización (incluye estados de repartidor)
@@ -100,8 +75,9 @@ function AdminOrders() {
 
   const handleStatusChange = (order) => {
     setSelectedOrder(order);
-    setNewStatus(order.status);
+    setNewStatus('');
     setStatusNotes('');
+    setModalError('');
     setShowStatusModal(true);
   };
 
@@ -110,9 +86,9 @@ function AdminOrders() {
 
     try {
       setUpdating(true);
-      setError('');
+      setModalError('');
 
-      await adminService.updateOrderStatus(
+      const data = await adminService.updateOrderStatus(
         selectedOrder.id,
         newStatus,
         statusNotes
@@ -121,7 +97,7 @@ function AdminOrders() {
       // Actualizar la orden en la lista
       setOrders(orders.map(order =>
         order.id === selectedOrder.id
-          ? { ...order, status: newStatus }
+          ? { ...order, status: newStatus, payment_status: data.order?.payment_status || order.payment_status }
           : order
       ));
 
@@ -130,7 +106,7 @@ function AdminOrders() {
       setStatusNotes('');
     } catch (err) {
       console.error('Error al actualizar estado:', err?.message);
-      setError('Error al actualizar el estado del pedido');
+      setModalError(err.response?.data?.error || 'Error al actualizar el estado del pedido');
     } finally {
       setUpdating(false);
     }
@@ -225,7 +201,7 @@ function AdminOrders() {
                 type="text"
                 value={filters.searchTerm}
                 onChange={(e) => handleFilterChange('searchTerm', e.target.value)}
-                placeholder="ID, nombre de cliente..."
+                placeholder="ID, nombre o correo..."
                 className="filter-input"
               />
             </div>
@@ -307,7 +283,12 @@ function AdminOrders() {
                           </td>
                           <td className="order-date">{formatDate(order.created_at)}</td>
                           <td className="order-items">{order.item_count || 0} item(s)</td>
-                          <td className="order-total">${orderTotal}</td>
+                          <td className="order-total">
+                            ${orderTotal}
+                            <div className="text-muted" style={{ fontSize: '0.75rem', fontWeight: 400 }}>
+                              {paymentMethod(order).icon} {paymentStatusText(order) || paymentMethod(order).text}
+                            </div>
+                          </td>
                         <td className="order-address">
                           {order.street && order.city ? (
                             <div className="address-info">
@@ -335,7 +316,9 @@ function AdminOrders() {
                             <button
                               onClick={() => handleStatusChange(order)}
                               className="btn-icon btn-icon-sm"
-                              title="Cambiar estado"
+                              title={canChangeStatus(order) ? 'Cambiar estado' : 'Este pedido ya no se puede cambiar desde aquí'}
+                              disabled={!canChangeStatus(order)}
+                              style={canChangeStatus(order) ? undefined : { opacity: 0.4, cursor: 'not-allowed' }}
                             >
                               🔄
                             </button>
@@ -384,7 +367,8 @@ function AdminOrders() {
                     className="form-select"
                     disabled={updating}
                   >
-                    {statusOptions.map(status => (
+                    <option value="" disabled>Selecciona un estado</option>
+                    {statusOptions.filter(status => status.value !== selectedOrder.status).map(status => (
                       <option key={status.value} value={status.value}>
                         {status.icon} {status.label}
                       </option>
@@ -405,6 +389,8 @@ function AdminOrders() {
                 </div>
               </div>
 
+              {modalError && <div className="alert alert-error" role="alert">⚠️ {modalError}</div>}
+
               <div className="modal-footer">
                 <button
                   onClick={() => setShowStatusModal(false)}
@@ -416,7 +402,7 @@ function AdminOrders() {
                 <button
                   onClick={handleUpdateStatus}
                   className="btn btn-primary"
-                  disabled={updating || newStatus === selectedOrder.status}
+                  disabled={updating || !newStatus}
                 >
                   {updating ? (
                     <>

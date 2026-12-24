@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { STATUS_LABELS, localDate } from './orderStatus';
 
 // ============================================
 // UTILIDADES COMUNES
@@ -62,7 +63,7 @@ export const generateSalesReportExcel = (data, totals, filters) => {
   }
 
   // Descargar
-  const fileName = `reporte-ventas-${new Date().toISOString().split('T')[0]}.xlsx`;
+  const fileName = `reporte-ventas-${localDate()}.xlsx`;
   XLSX.writeFile(wb, fileName);
 };
 
@@ -118,7 +119,7 @@ export const generateProductsReportExcel = (data, totals, filters) => {
   }
 
   // Descargar
-  const fileName = `reporte-productos-${new Date().toISOString().split('T')[0]}.xlsx`;
+  const fileName = `reporte-productos-${localDate()}.xlsx`;
   XLSX.writeFile(wb, fileName);
 };
 
@@ -171,7 +172,7 @@ export const generateCustomersReportExcel = (data, totals, filters) => {
   }
 
   // Descargar
-  const fileName = `reporte-clientes-${new Date().toISOString().split('T')[0]}.xlsx`;
+  const fileName = `reporte-clientes-${localDate()}.xlsx`;
   XLSX.writeFile(wb, fileName);
 };
 
@@ -192,7 +193,7 @@ export const generateFinancialReportExcel = (data, filters) => {
     ['RESUMEN FINANCIERO'],
     ['Ingresos Brutos', parseFloat(data.grossRevenue)],
     ['Costos de Envío', parseFloat(data.shippingRevenue)],
-    ['IVA Recaudado (est.)', parseFloat(data.taxCollected)],
+    ['IVA Recaudado', parseFloat(data.taxCollected)],
     ['Ingresos Netos', parseFloat(data.netRevenue)],
     ['Total de Pedidos', data.totalOrders]
   ];
@@ -263,18 +264,8 @@ export const generateOrdersByStatusExcel = (data, totals, filters) => {
   XLSX.utils.book_append_sheet(wb, ws1, 'Resumen');
 
   // Hoja 2: Detalle por Estado
-  const statusLabels = {
-    'pending': 'Pendiente',
-    'confirmed': 'Confirmado',
-    'preparing': 'En Preparación',
-    'ready': 'Listo',
-    'in_transit': 'En Camino',
-    'delivered': 'Entregado',
-    'cancelled': 'Cancelado'
-  };
-
   const detailData = data.map(row => ({
-    'Estado': statusLabels[row.status] || row.status,
+    'Estado': STATUS_LABELS[row.status] || row.status,
     'Cantidad': parseInt(row.count),
     'Porcentaje': `${parseFloat(row.percentage)}%`,
     'Ingresos': parseFloat(row.revenue || 0)
@@ -291,7 +282,7 @@ export const generateOrdersByStatusExcel = (data, totals, filters) => {
   }
 
   // Descargar
-  const fileName = `reporte-pedidos-estado-${new Date().toISOString().split('T')[0]}.xlsx`;
+  const fileName = `reporte-pedidos-estado-${localDate()}.xlsx`;
   XLSX.writeFile(wb, fileName);
 };
 
@@ -300,7 +291,10 @@ export const generateOrdersByStatusExcel = (data, totals, filters) => {
 // ============================================
 export const exportToCSV = (data, filename) => {
   const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.json_to_sheet(data);
+  // Un texto que empieza por = + - @ se ejecutaría como fórmula al abrir el archivo
+  const rows = data.map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) =>
+    [key, typeof value === 'string' && /^[=+\-@]/.test(value) ? `'${value}` : value])));
+  const ws = XLSX.utils.json_to_sheet(rows);
   XLSX.utils.book_append_sheet(wb, ws, 'Datos');
   XLSX.writeFile(wb, `${filename}.csv`, { bookType: 'csv' });
 };

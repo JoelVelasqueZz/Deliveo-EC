@@ -318,6 +318,62 @@ const flujos = [
     ok(await pedir('GET', '/api/coupons/available', { token: u.token }));
     return [true, 'ok'];
   }],
+  ['F15', 'Editar y elegir predeterminada en direcciones y tarjetas; el menu oculta lo que no se vende', async (e) => {
+    const u = await crearUsuario(e); const a = await crearUsuario(e, { role: 'admin' }); const p = await crearProducto(e);
+    const nueva = async (mas) => ok(await pedir('POST', '/api/addresses', { token: u.token, cuerpo: { street: 'A', city: 'B', ...mas } }), 201).address;
+    const d1 = await nueva({ is_default: true }); const d2 = await nueva();
+    const editada = ok(await pedir('PATCH', `/api/addresses/${d2.id}`, { token: u.token, cuerpo: { street: 'Nueva', city: 'Loja', postal_code: '', reference: 'casa', is_default: true } })).address;
+    comprobar(editada.street === 'Nueva' && editada.is_default === true, 'la direccion no se edito');
+    const pred = async (ruta, lista) => ok(await pedir('GET', ruta, { token: u.token }))[lista].filter((x) => x.is_default).map((x) => x.id).join();
+    comprobar(await pred('/api/addresses', 'addresses') === d2.id, 'hay varias predeterminadas');
+    ok(await pedir('PATCH', `/api/addresses/${d1.id}`, { token: u.token, cuerpo: { street: ' ', city: 'B' } }), 400); ok(await pedir('POST', '/api/addresses', { token: u.token, cuerpo: { street: 'x'.repeat(300), city: 'B' } }), 400);
+    ok(await pedir('PATCH', `/api/addresses/${ID}/default`, { token: u.token }), 404); comprobar(await pred('/api/addresses', 'addresses') === d2.id, 'una direccion inexistente borra la predeterminada');
+    const tarjeta = (mas) => pedir('POST', '/api/cards', { token: u.token, cuerpo: { card_type: 'visa', last_four_digits: '4242', cardholder_name: 'N', expiry_month: 1, expiry_year: 2040, ...mas } });
+    const t = ok(await tarjeta(), 201).card; ok(await tarjeta({ card_type: 'mastercard' }), 201); ok(await tarjeta(), 200);
+    const hoy = new Date(); if (hoy.getMonth() > 0) ok(await tarjeta({ last_four_digits: '1111', expiry_month: hoy.getMonth(), expiry_year: hoy.getFullYear() }), 400);
+    ok(await pedir('PATCH', `/api/cards/${ID}/default`, { token: u.token }), 404); comprobar(await pred('/api/cards', 'cards') === t.id, 'una tarjeta inexistente borra la predeterminada');
+    // Una categoria oculta esconde sus productos en listado, busqueda, detalle y favoritos
+    const oculta = ok(await pedir('POST', '/api/menu/admin/categories', { token: a.token, cuerpo: { name: 'Oculta', is_active: false } }), 201).category;
+    const x = ok(await pedir('POST', '/api/menu/admin/products', { token: a.token, cuerpo: { name: 'Zapallo oculto', price: 5, category_id: oculta.id } }), 201).product;
+    for (const ruta of ['products', 'products/search?q=zapallo', `categories/${oculta.id}/products`]) { const r = await pedir('GET', `/api/menu/${ruta}`); comprobar(r.estado === 200 && !r.datos.products.some((y) => y.id === x.id), `se ve en ${ruta} (${r.estado})`); }
+    ok(await pedir('GET', `/api/menu/products/${x.id}`), 404); comprobar(ok(await pedir('GET', `/api/menu/products/${p.id}`)).product.is_available, 'el visible no aparece');
+    for (const id of [x.id, p.id]) ok(await pedir('POST', `/api/favorites/${id}`, { token: u.token }), 201);
+    const fav = ok(await pedir('GET', '/api/favorites', { token: u.token })).favorites; comprobar(fav.find((f) => f.id === x.id).is_available === false && fav.find((f) => f.id === p.id).is_available === true, 'favoritos no distingue lo no disponible');
+    ok(await pedir('POST', `/api/menu/admin/products/${p.id}/extras`, { token: a.token, cuerpo: { name: 'Gratis', price: 0 } }), 201);
+    return [true, 'ok'];
+  }],
+  ['F16', 'Administrador: rol repartidor, eliminar con historial, buscar pedidos por cliente', async (e) => {
+    const a = await crearUsuario(e, { role: 'admin' }); const u = await crearUsuario(e); const d = await crearUsuario(e); const libre = await crearUsuario(e);
+    ok(await pedir('PATCH', `/api/users/${d.id}/role`, { token: a.token, cuerpo: { role: 'delivery' } })); ok(await pedir('PATCH', `/api/users/${d.id}/role`, { token: a.token, cuerpo: { role: 'jefe' } }), 400);
+    comprobar(ok(await pedir('GET', '/api/users?role=delivery', { token: a.token })).users.some((x) => x.id === d.id), 'no se filtra por repartidor');
+    const o = await crearPedido(e, u, { status: 'delivering' }); await e.pool.query('UPDATE orders SET delivery_person_id=$1 WHERE id=$2', [d.id, o.id]);
+    for (const x of [u, d]) { const r = await pedir('DELETE', `/api/users/${x.id}`, { token: a.token }); comprobar(r.estado === 409 && /desact/i.test(r.datos.error), `borrar con pedidos: ${r.estado} ${r.texto}`); }
+    comprobar((await e.pool.query('SELECT user_id FROM orders WHERE id=$1', [o.id])).rows[0].user_id === u.id, 'el pedido perdio a su cliente');
+    ok(await pedir('DELETE', `/api/users/${libre.id}`, { token: a.token }));
+    for (const buscar of [u.email.slice(0, 12), u.email.toUpperCase(), o.id.slice(0, 8)]) {
+      const r = ok(await pedir('GET', `/api/admin/orders?search=${encodeURIComponent(buscar)}`, { token: a.token }));
+      comprobar(r.orders.some((x) => x.id === o.id) && r.pagination.total === r.orders.length, `buscar "${buscar}": ${r.orders.length} de ${JSON.stringify(r.pagination)}`);
+    }
+    comprobar(ok(await pedir('GET', '/api/admin/orders?search=nadie-se-llama-asi', { token: a.token })).orders.length === 0, 'encuentra lo que no existe');
+    comprobar('payment_status' in ok(await pedir('GET', '/api/admin/orders', { token: a.token })).orders[0], 'sin estado de pago');
+    return [true, 'ok'];
+  }],
+  ['F17', 'Reportes: incluyen el ultimo dia, no suman cancelados y el neto descuenta el IVA', async (e) => {
+    const a = await crearUsuario(e, { role: 'admin' }); const u = await crearUsuario(e); const p = await crearProducto(e, 10);
+    // Un mes lejano que ninguna otra prueba usa
+    const hacer = async (status, dia) => { const o = await crearPedido(e, u, { status }); await e.pool.query("UPDATE orders SET created_at=$2, delivered_at=$2::timestamp + INTERVAL '30 min', updated_at=NOW(), subtotal=10, delivery_fee=2.5, tax=1.5, total=14 WHERE id=$1", [o.id, `${dia} 20:00`]); return o; };
+    const o = await hacer('delivered', '2031-05-31'); await hacer('delivered', '2031-05-01'); await hacer('cancelled', '2031-05-31'); await hacer('delivered', '2031-06-01');
+    await e.pool.query("INSERT INTO order_items (order_id, product_id, product_name, quantity, unit_price, subtotal) VALUES ($1,$2,'Rep',2,5,10)", [o.id, p.id]);
+    const pedirR = async (ruta) => ok(await pedir('GET', `/api/reports/${ruta}`, { token: a.token })); const mes = 'startDate=2031-05-01&endDate=2031-05-31';
+    const v = (await pedirR(`sales?${mes}`)).totals; comprobar(v.totalOrders === 3 && v.totalRevenue === 28 && v.averageOrderValue === 14 && v.cancelledOrders === 1, `ventas ${JSON.stringify(v)}`);
+    comprobar((await pedirR('sales?startDate=2031-05-31&endDate=2031-05-31')).totals.totalOrders === 2, 'un solo dia sale vacio');
+    const f = (await pedirR('financial?month=5&year=2031')).data; comprobar(f.grossRevenue === 28 && f.taxCollected === 3 && f.netRevenue === 25, `financiero ${JSON.stringify(f)}`);
+    const s = await pedirR(`orders-by-status?${mes}`); comprobar(s.totals.totalOrders === 3 && s.totals.totalRevenue === 28 && Number(s.totals.avgDeliveryHours) === 0.5, `por estado ${JSON.stringify(s.totals)}`);
+    comprobar((await pedirR(`top-products?${mes}`)).data.some((x) => x.id === p.id && Number(x.total_quantity) === 2), 'productos');
+    comprobar((await pedirR(`customers?${mes}`)).data.find((x) => x.id === u.id).total_orders === '2', 'clientes');
+    for (const mala of ['sales?startDate=ayer&endDate=hoy', 'financial?month=13&year=2031', `top-products?${mes}&limit=x`]) ok(await pedir('GET', `/api/reports/${mala}`, { token: a.token }), 400);
+    return [true, 'ok'];
+  }],
   ['F14', 'Gmail: remitente y clave correctos, y nunca envia a direcciones de prueba', async (e) => {
     const probar = (servicio, llamada) => JSON.parse(execFileSync(process.execPath, ['-e', `
       const m = require('nodemailer'); const visto = { enviados: [] };

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { menuService } from '../../services/menuService';
 import './MenuManagement.css';
@@ -53,17 +53,6 @@ function MenuManagement() {
     is_available: true
   });
 
-  // Cargar datos iniciales
-  useEffect(() => {
-    loadCategories();
-    loadProducts();
-  }, []);
-
-  // Recargar productos cuando cambian los filtros
-  useEffect(() => {
-    loadProducts();
-  }, [productFilters]);
-
   // ============================================
   // FUNCIONES DE CATEGORÍAS
   // ============================================
@@ -89,6 +78,7 @@ function MenuManagement() {
       is_active: true
     });
     setEditingCategory(null);
+    setError('');
     setShowCategoryModal(true);
   };
 
@@ -101,6 +91,7 @@ function MenuManagement() {
       is_active: category.is_active
     });
     setEditingCategory(category);
+    setError('');
     setShowCategoryModal(true);
   };
 
@@ -149,7 +140,7 @@ function MenuManagement() {
   // ============================================
   // FUNCIONES DE PRODUCTOS
   // ============================================
-  const loadProducts = async () => {
+  const loadProducts = useCallback(async () => {
     try {
       setLoading(true);
       const data = await menuService.getAllProductsAdmin(productFilters);
@@ -160,7 +151,16 @@ function MenuManagement() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [productFilters]);
+
+  // Cargar datos iniciales, y los productos cada vez que cambian los filtros
+  useEffect(() => {
+    loadCategories();
+  }, []);
+
+  useEffect(() => {
+    loadProducts();
+  }, [loadProducts]);
 
   const handleCreateProduct = () => {
     setProductForm({
@@ -174,6 +174,7 @@ function MenuManagement() {
       is_available: true
     });
     setEditingProduct(null);
+    setError('');
     setShowProductModal(true);
   };
 
@@ -189,6 +190,7 @@ function MenuManagement() {
       is_available: product.is_available
     });
     setEditingProduct(product);
+    setError('');
     setShowProductModal(true);
   };
 
@@ -248,12 +250,14 @@ function MenuManagement() {
   // ============================================
   const handleManageExtras = async (product) => {
     setSelectedProductForExtras(product);
+    setExtras([]);
+    setError('');
     setShowExtrasModal(true);
     try {
       const data = await menuService.getProductExtras(product.id);
       setExtras(data.extras || []);
     } catch (err) {
-      setError('Error al cargar extras');
+      setError(err.response?.data?.error || 'Error al cargar extras');
     }
   };
 
@@ -543,6 +547,7 @@ function MenuManagement() {
 
               <form onSubmit={handleSaveCategory}>
                 <div className="modal-body">
+                  {error && <div className="alert alert-error" role="alert">⚠️ {error}</div>}
                   <div className="form-group">
                     <label className="form-label">Nombre *</label>
                     <input
@@ -637,6 +642,7 @@ function MenuManagement() {
 
               <form onSubmit={handleSaveProduct}>
                 <div className="modal-body">
+                  {error && <div className="alert alert-error" role="alert">⚠️ {error}</div>}
                   <div className="form-group">
                     <label className="form-label">Nombre *</label>
                     <input
@@ -767,6 +773,7 @@ function MenuManagement() {
               </div>
 
               <div className="modal-body">
+                {error && <div className="alert alert-error" role="alert">⚠️ {error}</div>}
                 <button onClick={handleCreateExtra} className="btn btn-primary btn-sm mb-3">
                   ➕ Agregar Extra
                 </button>

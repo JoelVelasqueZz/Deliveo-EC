@@ -175,7 +175,7 @@ const changeUserRole = async (req, res) => {
     const adminId = req.user.userId;
 
     // Validar que el rol sea válido
-    const validRoles = ['customer', 'admin'];
+    const validRoles = ['customer', 'delivery', 'admin'];
     if (!validRoles.includes(role)) {
       return res.status(400).json({ error: 'Rol inválido' });
     }
@@ -319,6 +319,17 @@ const deleteUser = async (req, res) => {
       }
     }
 
+    // Con pedidos en curso, borrar la cuenta los dejaría sin cliente o sin repartidor
+    const enCurso = await pool.query(
+      `SELECT 1 FROM orders
+       WHERE (user_id = $1 OR delivery_person_id = $1) AND status NOT IN ('delivered', 'cancelled')
+       LIMIT 1`,
+      [id]
+    );
+    if (enCurso.rows.length > 0) {
+      return res.status(409).json({ error: 'No se puede eliminar: tiene pedidos en curso. Puedes desactivar la cuenta' });
+    }
+
     // Eliminar usuario
     await pool.query('DELETE FROM users WHERE id = $1', [id]);
 
@@ -328,6 +339,9 @@ const deleteUser = async (req, res) => {
     });
 
   } catch (error) {
+    if (error.code === '23503') { // entregas o cupones usados que forman parte del historial
+      return res.status(409).json({ error: 'No se puede eliminar: su historial de pedidos o entregas depende de esta cuenta. Puedes desactivarla' });
+    }
     console.error('Error al eliminar usuario:', error.message);
     res.status(500).json({ error: 'Error al eliminar usuario' });
   }

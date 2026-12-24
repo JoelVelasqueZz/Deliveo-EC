@@ -117,7 +117,7 @@ const getAllOrders = async (req, res) => {
     let query = `
       SELECT
         o.id, o.user_id, o.status, o.subtotal, o.delivery_fee, o.tax, o.total,
-        o.payment_method, o.created_at, o.street, o.city, o.postal_code, o.reference,
+        o.payment_method, o.payment_status, o.created_at, o.street, o.city, o.postal_code, o.reference,
         o.confirmed_at, o.preparing_at, o.ready_at, o.picked_up_at, o.delivered_at,
         o.delivery_person_id,
         u_delivery.name as delivery_person_name,
@@ -128,38 +128,30 @@ const getAllOrders = async (req, res) => {
       WHERE 1=1
     `;
 
+    let filtros = '';
     const values = [];
-    let paramCount = 1;
+    const filtrar = (condicion, valor) => {
+      values.push(valor);
+      filtros += ` AND ${condicion.replaceAll('?', `$${values.length}`)}`;
+    };
 
-    // Filtro por estado
-    if (status) {
-      query += ` AND o.status = $${paramCount}`;
-      values.push(status);
-      paramCount++;
+    if (status) filtrar('o.status = ?', status);
+
+    // Búsqueda por número de pedido, nombre o correo del cliente
+    if (search && search.trim()) {
+      const buscado = search.trim().replace(/^#/, '').toLowerCase();
+      const clientes = Object.keys(usersMap).filter((id) =>
+        `${usersMap[id].name} ${usersMap[id].email}`.toLowerCase().includes(buscado));
+      values.push(clientes);
+      filtrar(`(o.id::text ILIKE ? OR o.user_id = ANY($${values.length}::uuid[]))`, `%${buscado}%`);
     }
 
-    // Filtro por búsqueda (ID de orden)
-    if (search) {
-      query += ` AND (o.id::text ILIKE $${paramCount} OR o.user_id::text ILIKE $${paramCount})`;
-      values.push(`%${search}%`);
-      paramCount++;
-    }
+    if (dateFrom) filtrar('o.created_at >= ?::date', dateFrom);
+    if (dateTo) filtrar('o.created_at < ?::date + 1', dateTo);
 
-    // Filtro por fecha desde
-    if (dateFrom) {
-      query += ` AND o.created_at >= $${paramCount}`;
-      values.push(dateFrom);
-      paramCount++;
-    }
+    const countResult = await pool.query(`SELECT COUNT(*) as total FROM orders o WHERE 1=1${filtros}`, values);
 
-    // Filtro por fecha hasta
-    if (dateTo) {
-      query += ` AND o.created_at <= $${paramCount}`;
-      values.push(dateTo + ' 23:59:59');
-      paramCount++;
-    }
-
-    query += ` ORDER BY o.created_at DESC LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
+    query += `${filtros} ORDER BY o.created_at DESC LIMIT $${values.length + 1} OFFSET $${values.length + 2}`;
     values.push(parseInt(limit), parseInt(offset));
 
     const result = await pool.query(query, values);
@@ -174,36 +166,6 @@ const getAllOrders = async (req, res) => {
         item_count: parseInt(order.item_count)
       };
     });
-
-    // Contar total de pedidos para paginación
-    let countQuery = 'SELECT COUNT(*) as total FROM orders WHERE 1=1';
-    const countValues = [];
-    let countParamCount = 1;
-
-    if (status) {
-      countQuery += ` AND status = $${countParamCount}`;
-      countValues.push(status);
-      countParamCount++;
-    }
-
-    if (search) {
-      countQuery += ` AND (id::text ILIKE $${countParamCount} OR user_id::text ILIKE $${countParamCount})`;
-      countValues.push(`%${search}%`);
-      countParamCount++;
-    }
-
-    if (dateFrom) {
-      countQuery += ` AND created_at >= $${countParamCount}`;
-      countValues.push(dateFrom);
-      countParamCount++;
-    }
-
-    if (dateTo) {
-      countQuery += ` AND created_at <= $${countParamCount}`;
-      countValues.push(dateTo + ' 23:59:59');
-    }
-
-    const countResult = await pool.query(countQuery, countValues);
 
     res.json({
       success: true,
