@@ -133,7 +133,7 @@ export const sendOrderConfirmation = async (orderData) => {
     return true;
 
   } catch (error) {
-    console.error('❌ Error al enviar email de confirmación:', error?.message);
+    console.error('❌ Error al enviar email de confirmación:', error?.text || error?.message);
     // No lanzar error, solo loguearlo - el email no debe bloquear la creación del pedido
     return false;
   }
@@ -202,7 +202,7 @@ export const sendStatusUpdate = async (updateData) => {
     return true;
 
   } catch (error) {
-    console.error('❌ Error al enviar email de actualización:', error?.message);
+    console.error('❌ Error al enviar email de actualización:', error?.text || error?.message);
     // No lanzar error, solo loguearlo
     return false;
   }
