@@ -1,4 +1,4 @@
-// Uso:  node database/crear-admin.js
+// Uso:  node base-de-datos/crear-admin.js
 // Pide nombre, correo y contraseña, y crea una cuenta de administrador.
 const path = require('path');
 const C = require('./comun');

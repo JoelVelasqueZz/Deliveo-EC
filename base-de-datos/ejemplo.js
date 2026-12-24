@@ -1,4 +1,4 @@
-// Uso:  node database/ejemplo.js
+// Uso:  node base-de-datos/ejemplo.js
 // Pone en una instalación nueva un restaurante con el menú y los cupones de ejemplo.json.
 // No crea cuentas ni pedidos. Si ya hay un restaurante o cupones, no cambia nada.
 const C = require('./comun');

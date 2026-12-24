@@ -43,11 +43,11 @@ Practicas que garantizan el proceso:
 
 Mecanismos activos en el sistema:
 
-- Validacion de **formato de email** con regex (`authController.js:53-56`)
-- Validacion de **longitud minima de contrasena** (6 caracteres, `authController.js:59-62`)
-- **Manejo de errores** en frontend con mensajes al usuario (`Login.jsx`, `Menu.jsx`, `Checkout.jsx`)
-- **Estados de carga** (spinners) mientras el sistema procesa (`components.css`, `Login.jsx:260`)
-- **Pagina 404** personalizada (`App.jsx:266-285`)
+- Validacion de **formato de email** con regex (`controladores/autenticacion.js`)
+- Validacion de **longitud minima de contrasena** (6 caracteres, `controladores/autenticacion.js`)
+- **Manejo de errores** en frontend con mensajes al usuario (`IniciarSesion.jsx`, `Menu.jsx`, `FinalizarCompra.jsx`)
+- **Estados de carga** (spinners) mientras el sistema procesa (`componentes.css`, `IniciarSesion.jsx`)
+- **Pagina 404** personalizada (`App.jsx`)
 
 > **Brecha:** No hay metricas de cobertura de pruebas, no hay reporte de defectos gestionado, no hay criterio formal de "Definition of Done".
 
@@ -73,7 +73,7 @@ Mecanismos activos en el sistema:
 | Subcaracteristica | Lo que se hizo | Brecha |
 |---|---|---|
 | Disponibilidad | Try-catch en todas las llamadas API | Sin Error Boundary en React → crash total en error runtime |
-| Tolerancia a fallos | Refresco automatico de token con cola de solicitudes (`api.js:55-146`) | — |
+| Tolerancia a fallos | Refresco automatico de token con cola de solicitudes (`api.js`) | — |
 | Recuperabilidad | Redirect a login si el token falla | — |
 
 ---
@@ -95,7 +95,7 @@ Mecanismos activos en el sistema:
 | Subcaracteristica | Lo que se hizo | Brecha |
 |---|---|---|
 | Comportamiento temporal | Vite como bundler (rapido por defecto) | Sin lazy loading, sin code splitting, todos los modulos cargados al inicio |
-| Utilizacion de recursos | Animaciones CSS dedicadas (`animations.css`) | Las animaciones pueden afectar dispositivos de gama baja |
+| Utilizacion de recursos | Animaciones CSS dedicadas (`animaciones.css`) | Las animaciones pueden afectar dispositivos de gama baja |
 | Capacidad | — | Sin rate limiting activo, sin paginacion verificada |
 
 ---
@@ -107,7 +107,7 @@ Mecanismos activos en el sistema:
 | Modularidad | Arquitectura de microservicios, contextos React separados | — |
 | Reutilizabilidad | Middlewares compartidos entre servicios | — |
 | Analizabilidad | ESLint configurado | Sin TypeScript, sin Prettier |
-| Capacidad de prueba | Estructura limpia por capas (controllers, middlewares, routes) | Sin un solo test escrito |
+| Capacidad de prueba | Estructura limpia por capas (controladores, intermediarios, rutas) | Sin un solo test escrito |
 
 ---
 

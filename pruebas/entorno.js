@@ -1,5 +1,5 @@
 // Entorno aislado para las pruebas de seguridad.
-// Crea cuatro bases NUEVAS (una por servicio, con los esquemas de database/) y usuarios inventados,
+// Crea cuatro bases NUEVAS (una por servicio, con los esquemas de base-de-datos/) y usuarios inventados,
 // levanta los cinco servicios en otros puertos y lo borra todo al terminar.
 // Usa el usuario deliveo_pruebas de PostgreSQL, que no puede entrar a las bases reales,
 // y ninguna clave real de Google o Gmail.
@@ -13,7 +13,7 @@ const { spawn, execFileSync } = require('child_process');
 
 const RAIZ = path.resolve(__dirname, '..');
 const modulo = (nombre) => require(path.join(RAIZ, 'backend/ms1-autenticacion/node_modules', nombre));
-const BASES = require('../database/comun');
+const BASES = require('../base-de-datos/comun');
 const { Client, Pool, PARTES, REPARTO } = BASES;
 const bcrypt = modulo('bcrypt');
 const jwt = modulo('jsonwebtoken');
@@ -37,7 +37,7 @@ const CLAVE = 'Clave-De-Prueba-1';
 
 function urlBase() {
   const url = BASES.leerVariable(path.join(__dirname, '.env'), 'PRUEBAS_DATABASE_URL');
-  if (!url) throw new Error('Falta pruebas/.env. Lo crea: node database/crear-bases.js');
+  if (!url) throw new Error('Falta pruebas/.env. Lo crea: node base-de-datos/crear-bases.js');
   if (!['localhost', '127.0.0.1'].includes(new URL(url).hostname)) throw new Error('Las pruebas solo se ejecutan contra un PostgreSQL local');
   return new URL(url);
 }

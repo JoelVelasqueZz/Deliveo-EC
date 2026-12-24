@@ -1,7 +1,7 @@
 // Copia los datos de la base antigua (todo junto) a las cuatro bases nuevas.
-// Uso:  node database/migrar.js              copia y verifica
-//       node database/migrar.js --rehacer    vacía las bases nuevas y copia otra vez
-//       node database/migrar.js --verificar  solo compara, no cambia nada
+// Uso:  node base-de-datos/migrar.js              copia y verifica
+//       node base-de-datos/migrar.js --rehacer    vacía las bases nuevas y copia otra vez
+//       node base-de-datos/migrar.js --verificar  solo compara, no cambia nada
 // La base antigua se abre en modo de solo lectura: no se modifica nunca.
 // Se busca en ORIGEN_DATABASE_URL o, si no está, en los .env que todavía apunten a ella.
 const crypto = require('crypto');

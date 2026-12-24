@@ -11,7 +11,7 @@ Pedidos de comida en línea, con cliente, repartidor y administrador. Proyecto a
 | Pedidos, direcciones, cupones, avisos y reportes | `backend/ms3-pedidos` | 3003 |
 | Pagos y tarjetas guardadas | `backend/ms4-pagos` | 3004 |
 
-Cada servicio con datos tiene su propia base. Más detalles en [database/README.md](database/README.md).
+Cada servicio con datos tiene su propia base. Más detalles en [base-de-datos/README.md](base-de-datos/README.md).
 
 ## Instalación desde cero
 
@@ -36,7 +36,7 @@ foreach ($c in 'backend/ms0-api-gateway','backend/ms1-autenticacion','backend/ms
 Abre PowerShell como administrador para este paso:
 
 ```powershell
-node database/crear-bases.js --accesos
+node base-de-datos/crear-bases.js --accesos
 ```
 
 Pide la contraseña de `postgres`, que solo usa en ese momento y no guarda. Crea las cuatro bases, un usuario para cada una con una clave aleatoria, y los `.env` de los cinco servicios a partir de sus `.env.example`.
@@ -46,7 +46,7 @@ Pide la contraseña de `postgres`, que solo usa en ese momento y no guarda. Crea
 ### 3. Poner el menú de ejemplo
 
 ```powershell
-node database/ejemplo.js
+node base-de-datos/ejemplo.js
 ```
 
 Crea "Restaurante principal" con 5 categorías, 17 productos, sus extras y 6 cupones. No incluye cuentas ni pedidos.
@@ -54,7 +54,7 @@ Crea "Restaurante principal" con 5 categorías, 17 productos, sus extras y 6 cup
 ### 4. Crear el primer administrador
 
 ```powershell
-node database/crear-admin.js
+node base-de-datos/crear-admin.js
 ```
 
 Pide nombre, correo y contraseña. No hay ninguna cuenta por defecto.
@@ -78,6 +78,27 @@ Para apagar todo, cierra esas ventanas.
 - **Entrar con Google.** Crea unas credenciales OAuth en [Google Cloud](https://console.cloud.google.com/apis/credentials), autoriza `http://localhost:3000/api/auth/google/callback` y pon `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en el `.env` de `ms1-autenticacion`. Sin ellas, el resto funciona igual.
 
 Después de cambiar un `.env`, reinicia ese servicio.
+
+## Cómo está organizado
+
+Los cinco servicios tienen las mismas carpetas dentro de `src`; el gateway es el único sin base de datos:
+
+| Carpeta | Qué contiene |
+| --- | --- |
+| `configuracion` | El `.env` y las conexiones |
+| `rutas` | Qué dirección llama a qué función |
+| `intermediarios` | Comprobaciones previas: sesión, rol y límites |
+| `controladores` | Reciben la petición y responden |
+| `servicios` | Reglas del negocio y comunicación con otros servicios |
+
+En `frontend/src` hay una carpeta por área (`cuenta`, `menu`, `pago`, `pedidos`, `administracion` y `repartidor`) con sus páginas, componentes, estilos y llamadas a la API. En `compartido` está lo que usan todas, y no importa nada de ellas.
+
+Reglas para que siga así:
+
+- **Nombres:** en español, en minúsculas, con guiones y sin tildes ni ñ. Los componentes de React van en `MayusculaInicial.jsx`, con su `.css` al lado, y los hooks en `useAlgo.js`, porque React los reconoce así.
+- **Un servicio no importa código de otro.** Algunas piezas están copiadas a propósito, como `servicios/interno.js`. Si cambias una copia, cambia todas: la prueba `S13` avisa si no son iguales.
+
+Las tablas y los scripts de las bases están en `base-de-datos`; la guía de calidad y los planes, en `documentos`.
 
 ## Pruebas
 

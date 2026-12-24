@@ -178,7 +178,7 @@ const servicios = [
     const conexiones = {}; const env = { ...process.env, ORIGEN_DATABASE_URL: T.urlDe(vieja) };
     try {
       const o = conexiones.vieja = await BASES.conectar(T.urlDe(vieja));
-      await o.query(require('fs').readFileSync(path.join(T.RAIZ, 'database/schema.sql'), 'utf8').split('\n').filter((l) => !l.startsWith('\\')).join('\n')); await o.query("SET search_path = public");
+      await o.query(require('fs').readFileSync(path.join(T.RAIZ, 'base-de-datos/esquema-antiguo.sql'), 'utf8').split('\n').filter((l) => !l.startsWith('\\')).join('\n')); await o.query("SET search_path = public");
       const hash = await T.bcrypt.hash('x', 4); const U = Object.fromEntries(['normal', 'invalida', 'google', 'recuperada'].map((n) => [n, crypto.randomUUID()]));
       for (const [n, h, g] of [['normal', hash, null], ['invalida', '$2b$10$corto', null], ['google', hash, 'g1'], ['recuperada', hash, 'g2']]) await o.query('INSERT INTO users (id,email,password_hash,name,google_id) VALUES ($1,$2,$3,$2,$4)', [U[n], `${n}@prueba.invalid`, h, g]);
       await o.query("INSERT INTO password_reset_tokens (user_id,token,expires_at,is_used) VALUES ($1,'a',now(),true), ($2,'b',now(),false)", [U.recuperada, U.google]);
@@ -188,7 +188,7 @@ const servicios = [
       const pagada = await orden('card'); const rechazada = await orden('card'); await o.query("INSERT INTO order_items (order_id,product_id,product_name,quantity,unit_price,subtotal) VALUES ($1,$2,'P',1,9.99,9.99)", [pagada, p]);
       await o.query("INSERT INTO payments (order_id,amount,status,payment_method,payment_data,created_at) VALUES ($1,11.49,'completed','card','{\"a\": 1}','2026-01-02 03:04:05.123456'), ($2,11.49,'failed','card',null,now())", [pagada, rechazada]);
       for (const parte of BASES.PARTES) { env[`${parte.toUpperCase()}_DATABASE_URL`] = T.urlDe(nuevas[parte]); conexiones[parte] = await BASES.conectar(T.urlDe(nuevas[parte])); await BASES.aplicarEsquema(conexiones[parte], parte); }
-      const migrar = (...args) => { const r = spawnSync(process.execPath, [path.join(T.RAIZ, 'database/migrar.js'), ...args], { env, encoding: 'utf8' }); return { codigo: r.status, texto: r.stdout + r.stderr }; };
+      const migrar = (...args) => { const r = spawnSync(process.execPath, [path.join(T.RAIZ, 'base-de-datos/migrar.js'), ...args], { env, encoding: 'utf8' }); return { codigo: r.status, texto: r.stdout + r.stderr }; };
       const r1 = migrar(); comprobar(r1.codigo === 0 && /Todo coincide/.test(r1.texto), r1.texto.slice(-400));
       const claves = Object.fromEntries((await conexiones.autenticacion.query('SELECT id, has_password FROM users')).rows.map((x) => [x.id, x.has_password]));
       comprobar(claves[U.normal] === true && claves[U.invalida] === false && claves[U.google] === null && claves[U.recuperada] === true, JSON.stringify(claves));
@@ -203,7 +203,7 @@ const servicios = [
     } finally { await Promise.all(Object.values(conexiones).map((x) => x.end())); await T.borrarBases(nombres); }
   }],
   ['S12', 'Nombres nuevos en las bases: se aplican, se repiten, se deshacen y respetan lo ajeno', async (e) => {
-    const guion = path.join(T.RAIZ, 'database/actualizar-nombres.js'); const { IMAGENES, NOTAS } = require(guion);
+    const guion = path.join(T.RAIZ, 'base-de-datos/actualizar-nombres.js'); const { IMAGENES, NOTAS } = require(guion);
     const env = { ...process.env, MENU_DATABASE_URL: T.urlDe(T.baseDe('menu')), PEDIDOS_DATABASE_URL: T.urlDe(T.baseDe('pedidos')) };
     const correr = (...args) => { const r = spawnSync(process.execPath, [guion, ...args], { env, encoding: 'utf8' }); comprobar(r.status === 0, r.stderr); return r.stdout.match(/\d+/g).map(Number); };
     const nota = async () => { const x = await BASES.conectar(env.PEDIDOS_DATABASE_URL); try { return (await x.query("SELECT col_description('orders'::regclass, attnum) t FROM pg_attribute WHERE attrelid='orders'::regclass AND attname='payment_status'")).rows[0].t; } finally { await x.end(); } };

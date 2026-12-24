@@ -170,8 +170,9 @@ El sistema Deliveo EC aplica el modelo de calidad ISO/IEC 25010 (SQuaRE) en las 
 ```
 
 **Convenciones de nomenclatura aplicadas:**
-- Archivos de componentes React: `PascalCase.jsx` (ej: `AdminDashboard.jsx`)
-- Archivos de módulos Node.js: `camelCase.js` (ej: `authController.js`)
+- Archivos de componentes React: `PascalCase.jsx` (ej: `PanelAdministrador.jsx`)
+- Hooks de React: `useNombre.js` (ej: `usePrecios.js`)
+- Los demás archivos y carpetas: español, en minúsculas y con guiones (ej: `recuperar-contrasena.js`)
 - Variables y funciones: `camelCase`
 - Constantes globales: `UPPER_SNAKE_CASE`
 - Tablas de base de datos: `snake_case` (ej: `order_items`)
@@ -181,13 +182,14 @@ El sistema Deliveo EC aplica el modelo de calidad ISO/IEC 25010 (SQuaRE) en las 
 
 **Backend (por microservicio):**
 ```
-{service}/
+{servicio}/
 ├── src/
-│   ├── config/       → database.js, passport.js
-│   ├── controllers/  → lógica de negocio
-│   ├── middlewares/  → authMiddleware, roleMiddleware
-│   ├── routes/       → definición de endpoints
-│   └── index.js      → punto de entrada, configuración Express
+│   ├── configuracion/   → entorno.js, base-de-datos.js
+│   ├── rutas/           → definición de endpoints
+│   ├── intermediarios/  → verificar-sesion.js, verificar-rol.js
+│   ├── controladores/   → recibe la petición y responde
+│   ├── servicios/       → reglas del negocio y comunicación entre servicios
+│   └── index.js         → punto de entrada, configuración Express
 ├── package.json
 └── .env
 ```
@@ -196,12 +198,13 @@ El sistema Deliveo EC aplica el modelo de calidad ISO/IEC 25010 (SQuaRE) en las 
 ```
 frontend/
 ├── src/
-│   ├── components/   → componentes reutilizables
-│   ├── context/      → AuthContext, CartContext
-│   ├── pages/
-│   │   ├── admin/    → páginas exclusivas de administrador
-│   │   ├── delivery/ → páginas exclusivas de repartidor
-│   │   └── *.jsx     → páginas generales
+│   ├── cuenta/          → entrar, registro, perfil y seguridad
+│   ├── menu/            → portada, productos, favoritos y promociones
+│   ├── pago/            → carrito, compra y formas de pago
+│   ├── pedidos/         → mis pedidos y detalle
+│   ├── administracion/  → paneles del administrador
+│   ├── repartidor/      → pedidos disponibles y entregas
+│   ├── compartido/      → lo que usan todas las áreas
 │   └── App.jsx
 ├── vite.config.js
 └── package.json
@@ -373,14 +376,14 @@ La complejidad ciclomática mide el número de caminos independientes en el cód
 
 | Módulo | Función más compleja | Complejidad Estimada | Estado |
 |--------|---------------------|---------------------|--------|
-| ms1-autenticacion / authController | `login()` | 8 | Aceptable |
-| ms1-autenticacion / twoFactorController | `verifyCode()` | 7 | Aceptable |
-| ms3-pedidos / orderController | `createOrder()` | 9 | Aceptable |
-| ms4-pagos / paymentController | `processPayment()` | 10 | Límite |
-| ms3-pedidos / couponController | `applyCoupon()` | 7 | Aceptable |
-| ms3-pedidos / reportController | `generateReport()` | 9 | Aceptable |
-| ms2-menu / menuController | `getMenuItems()` | 5 | Bueno |
-| frontend / Checkout.jsx | Flujo de checkout | 11 | Refactorización sugerida |
+| ms1-autenticacion / autenticacion | `login()` | 8 | Aceptable |
+| ms1-autenticacion / dos-pasos | `verifyCode()` | 7 | Aceptable |
+| ms3-pedidos / pedidos | `createOrder()` | 9 | Aceptable |
+| ms4-pagos / pagos | `processPayment()` | 10 | Límite |
+| ms3-pedidos / cupones | `applyCoupon()` | 7 | Aceptable |
+| ms3-pedidos / reportes | `generateReport()` | 9 | Aceptable |
+| ms2-menu / productos | `getMenuItems()` | 5 | Bueno |
+| frontend / FinalizarCompra.jsx | Flujo de checkout | 11 | Refactorización sugerida |
 
 #### 3.1.2 Cobertura de Código
 
@@ -401,7 +404,7 @@ La complejidad ciclomática mide el número de caminos independientes en el cód
 | TD-02 | Migrar tokens de localStorage a httpOnly cookies | Alta | 8 horas |
 | TD-03 | Agregar validación de inputs con Joi/Zod en todos los endpoints | Media | 20 horas |
 | TD-04 | Implementar sistema de logging centralizado (Winston/Pino) | Media | 12 horas |
-| TD-05 | Refactorizar Checkout.jsx en subcomponentes (complejidad alta) | Media | 10 horas |
+| TD-05 | Refactorizar FinalizarCompra.jsx en subcomponentes (complejidad alta) | Media | 10 horas |
 | TD-06 | Agregar caché Redis para consultas frecuentes del menú | Baja | 16 horas |
 | TD-07 | Implementar documentación OpenAPI (Swagger) para la API | Media | 20 horas |
 | TD-08 | Configurar variables de entorno de producción y pipeline CI/CD | Alta | 24 horas |
@@ -629,7 +632,7 @@ El equipo de proyecto Deliveo EC adopta una estructura organizacional plana, bas
 - Documentar endpoints y lógica de negocio implementada
 
 **Entregables:**
-- Código fuente de microservicios (controllers, routes, middlewares)
+- Código fuente de microservicios (controladores, rutas, intermediarios)
 - Scripts de creación y migración de base de datos
 - Pruebas unitarias de controladores (cuando se implementen)
 - Documentación de endpoints entregados

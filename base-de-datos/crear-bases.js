@@ -1,7 +1,7 @@
-// Uso:  node database/crear-bases.js               crea las bases, los usuarios y los .env que falten
-//       node database/crear-bases.js --accesos     además, cada usuario solo podrá conectarse a su base (pg_hba.conf)
-//       node database/crear-bases.js --sin-activar deja la conexión nueva en DATABASE_URL_NUEVA, sin cambiar la actual
-//       node database/crear-bases.js --activar     pasa DATABASE_URL_NUEVA a DATABASE_URL
+// Uso:  node base-de-datos/crear-bases.js               crea las bases, los usuarios y los .env que falten
+//       node base-de-datos/crear-bases.js --accesos     además, cada usuario solo podrá conectarse a su base (pg_hba.conf)
+//       node base-de-datos/crear-bases.js --sin-activar deja la conexión nueva en DATABASE_URL_NUEVA, sin cambiar la actual
+//       node base-de-datos/crear-bases.js --activar     pasa DATABASE_URL_NUEVA a DATABASE_URL
 // Pide la contraseña de un administrador de PostgreSQL, o la lee de ADMIN_DATABASE_URL. No la guarda.
 // Se puede repetir: no borra nada y conserva lo que ya exista.
 const fs = require('fs');

@@ -19,8 +19,9 @@ El usuario `deliveo_pruebas` solo sirve para las pruebas: crea y borra bases `de
 | `crear-bases.js` | Crea las bases, los usuarios y los `.env` que falten. Se puede repetir |
 | `ejemplo.js`, `ejemplo.json` | Menú y cupones de ejemplo, sin datos personales |
 | `crear-admin.js` | Crea una cuenta de administrador |
+| `actualizar-nombres.js` | Cambia las rutas antiguas de las imágenes guardadas en la base por las actuales. Se puede repetir y deshacer |
 | `migrar.js` | Copia los datos de la base antigua a las cuatro nuevas y compara el resultado |
-| `schema.sql` | Esquema de la base antigua, `SistemaComida`. Lo usan las pruebas de `migrar.js` |
+| `esquema-antiguo.sql` | Esquema de la base antigua, `SistemaComida`. Lo usan las pruebas de `migrar.js` |
 
 ## Si un servicio no responde
 
@@ -42,22 +43,28 @@ Solo hace falta si vienes de `SistemaComida`. El script la abre en modo de solo 
 2. Con los `.env` todavía apuntando a la base antigua, crea las nuevas sin activarlas:
 
    ```powershell
-   node database/crear-bases.js --accesos --sin-activar
+   node base-de-datos/crear-bases.js --accesos --sin-activar
    ```
 
 3. Apaga los servicios y copia. No se guarda nada si alguna fila, suma o contenido no coincide:
 
    ```powershell
-   node database/migrar.js
+   node base-de-datos/migrar.js
    ```
 
-4. Activa las bases nuevas y enciende los servicios:
+4. Activa las bases nuevas:
 
    ```powershell
-   node database/crear-bases.js --activar
+   node base-de-datos/crear-bases.js --activar
    ```
 
-`migrar.js --verificar` compara sin cambiar nada. `migrar.js --rehacer` vacía las bases nuevas y copia otra vez, pero se niega si ya tienen datos propios.
+5. La base antigua guarda las rutas anteriores de las imágenes. Ponlas al día y enciende los servicios:
+
+   ```powershell
+   node base-de-datos/actualizar-nombres.js
+   ```
+
+`migrar.js --verificar` compara sin cambiar nada. `migrar.js --rehacer` vacía las bases nuevas y copia otra vez, pero se niega si ya tienen datos propios. Después del paso 5, `--verificar` avisa de que las imágenes no coinciden: es lo esperado. `actualizar-nombres.js --deshacer` devuelve las rutas anteriores.
 
 ### Qué cambia en la copia
 
@@ -75,7 +82,7 @@ Solo hace falta si vienes de `SistemaComida`. El script la abre en modo de solo 
 ## Volver a la base antigua
 
 1. Apaga los servicios.
-2. Vuelve al código anterior: `git switch main` mientras esta rama no esté unida a `main`; después, el commit `ed7a44d`.
+2. Vuelve al código anterior: `git switch --detach ed7a44d`. Ahí los servicios tienen sus nombres de entonces, así que hay que instalar sus dependencias otra vez.
 3. Copia los `.env` del respaldo (`Respaldos Deliveo EC/sesion-3/env`) a su carpeta: `auth-service.env` va en `backend/auth-service/.env`, y así con los demás.
 4. Enciende los servicios.
 

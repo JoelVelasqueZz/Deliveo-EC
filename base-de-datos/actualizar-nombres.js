@@ -1,5 +1,5 @@
-// Uso:  node database/actualizar-nombres.js              -> pone los nombres nuevos en las bases
-//       node database/actualizar-nombres.js --deshacer   -> vuelve a los anteriores
+// Uso:  node base-de-datos/actualizar-nombres.js              -> pone los nombres nuevos en las bases
+//       node base-de-datos/actualizar-nombres.js --deshacer   -> vuelve a los anteriores
 // Las imágenes del menú cambiaron de carpeta y de nombre, y la base guarda su ruta.
 // Solo cambia las rutas de esta lista: las que hayas puesto tú se quedan igual. Se puede repetir.
 const C = require('./comun');

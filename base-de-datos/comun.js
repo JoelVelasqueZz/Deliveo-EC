@@ -52,7 +52,7 @@ const urlDeParte = (parte) => {
   const archivo = rutaEnv(REPARTO[parte].servicio);
   const url = leerVariable(archivo, 'DATABASE_URL_NUEVA') || leerVariable(archivo, 'DATABASE_URL');
   if (!url || new URL(url).pathname !== `/${nombreBase(parte)}`) {
-    throw new Error(`${REPARTO[parte].servicio}/.env no apunta a ${nombreBase(parte)}. Ejecuta antes database/crear-bases.js`);
+    throw new Error(`${REPARTO[parte].servicio}/.env no apunta a ${nombreBase(parte)}. Ejecuta antes base-de-datos/crear-bases.js`);
   }
   return url;
 };
