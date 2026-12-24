@@ -25,13 +25,13 @@ const urlOrigen = () => {
   return url;
 };
 
-/** Todas las filas como texto, para no perder precisión en fechas ni importes. */
+/** Todas las filas como texto, para no perder precisión en fechas ni importes, y en el orden en que están guardadas. */
 async function leer(cliente, tabla) {
   const { rows: columnas } = await cliente.query(
     `SELECT column_name AS c FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1 ORDER BY ordinal_position`, [tabla]);
   if (columnas.length === 0) return [];
-  const { rows } = await cliente.query(`SELECT ${columnas.map(({ c }) => `"${c}"::text`).join(', ')} FROM ${tabla}`);
-  return rows.sort((a, b) => (a.id < b.id ? -1 : 1));
+  const { rows } = await cliente.query(`SELECT ${columnas.map(({ c }) => `"${c}"::text`).join(', ')} FROM ${tabla} ORDER BY ctid`);
+  return rows;
 }
 
 async function leerOrigen(cliente) {
@@ -93,8 +93,9 @@ const sumar = (filas, columna) => {
   const total = filas.reduce((s, f) => s + BigInt((f[columna] ?? '0').replace(/^(-?\d+)$/, '$1.00').replace('.', '')), 0n);
   return (Number(total) / 100).toFixed(2);
 };
+const porId = (filas) => [...filas].sort((a, b) => (a.id < b.id ? -1 : 1));
 const huella = (filas, columnas) => crypto.createHash('sha256')
-  .update(JSON.stringify(filas.map((f) => columnas.map((c) => f[c])))).digest('hex').slice(0, 12);
+  .update(JSON.stringify(porId(filas).map((f) => columnas.map((c) => f[c])))).digest('hex').slice(0, 12);
 
 /** Compara tabla por tabla: filas, sumas y contenido. Devuelve los problemas y las correcciones previstas. */
 async function comparar(datos, destinos, mostrar = true) {
@@ -127,7 +128,7 @@ async function comparar(datos, destinos, mostrar = true) {
   }
   if (mostrar) {
     console.table(tabla);
-    console.log(`Huella de la base antigua: ${huella(Object.keys(MAPA).map((t) => ({ t, h: huella(datos[t], Object.keys(datos[t][0] || {})) })), ['t', 'h'])}`);
+    console.log(`Huella de la base antigua: ${huella(Object.keys(MAPA).map((t) => ({ id: t, h: huella(datos[t], Object.keys(datos[t][0] || {})) })), ['id', 'h'])}`);
     if (correcciones.length) console.log(`Correcciones previstas (cobros con tarjeta que orders no reflejaba), ${cobrados.size} pedidos:\n  ${correcciones.join('\n  ')}`);
     console.log(problemas.length ? `HAY ${problemas.length} DIFERENCIAS SIN EXPLICAR:\n  ${problemas.join('\n  ')}` : 'Todo coincide.');
   }
