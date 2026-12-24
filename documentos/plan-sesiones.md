@@ -3,7 +3,7 @@
 1. Seguridad (hecha)
 2. Funcionamiento, incluido configurar Google y el remitente de correo
 3. Una base de datos por microservicio, pensada para varios restaurantes (hecha)
-4. Estructura de carpetas y nombres (ms0, ms1...)
+4. Estructura de carpetas y nombres (hecha)
 5. Varios restaurantes y funciones nuevas, estilo Uber Eats
    - Roles: cliente, repartidor, restaurante y administrador
    - Cada pedido es de un solo restaurante

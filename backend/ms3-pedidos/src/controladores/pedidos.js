@@ -451,7 +451,7 @@ const getPricing = (req, res) => res.json({ tax_rate: IVA, delivery_fee: ENVIO }
 // ============================================
 // COMPROBANTE DE TRANSFERENCIA
 // ============================================
-// Subirlo no confirma nada: solo lo hace un administrador, en adminController.
+// Subirlo no confirma nada: solo lo hace un administrador, en controladores/administracion.js.
 const uploadReceipt = async (req, res) => {
   const client = await pool.connect();
   try {

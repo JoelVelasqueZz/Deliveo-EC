@@ -284,7 +284,7 @@ frontend/
 | AC-ADM-05 | Exportación PDF | Reporte generado y descargado correctamente con jsPDF |
 | AC-ADM-06 | Exportación Excel | Datos exportados en formato .xlsx con librería xlsx |
 | AC-ADM-07 | Gestión de cupones | Crear cupones con descuento fijo o porcentual, fecha de expiración |
-| AC-ADM-08 | Protección de rutas | Rutas admin solo accesibles con rol `admin` (ProtectedAdminRoute) |
+| AC-ADM-08 | Protección de rutas | Rutas admin solo accesibles con rol `admin` (RutaAdministrador) |
 
 ### 2.3 Procesos de Aseguramiento de Calidad
 
@@ -651,7 +651,7 @@ El equipo de proyecto Deliveo EC adopta una estructura organizacional plana, bas
 **Responsabilidades:**
 - Implementar las páginas y componentes React asignados
 - Integrar con la API REST del backend mediante Axios
-- Implementar la gestión de estado global (Context API: AuthContext, CartContext)
+- Implementar la gestión de estado global (Context API: ContextoAutenticacion, ContextoCarrito)
 - Asegurar responsividad de la interfaz en múltiples dispositivos
 - Implementar las funcionalidades de exportación (PDF con jsPDF, Excel con xlsx)
 - Desarrollar visualizaciones de datos con Recharts en el panel administrativo
@@ -1441,7 +1441,7 @@ used
 **Flujo principal:**
 1. Usuario revisa su carrito en `/cart`
 2. Usuario va a `/checkout`
-3. Sistema obtiene carrito del Context (CartContext)
+3. Sistema obtiene carrito del Context (ContextoCarrito)
 4. Usuario opcionalmente aplica cupón de descuento
 5. Usuario selecciona dirección de entrega
 6. Usuario selecciona método de pago (efectivo, tarjeta, QR)
