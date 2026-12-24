@@ -1,5 +1,10 @@
 const pool = require('../config/database');
 const axios = require('axios');
+const { pedir, responderFallo, ServicioNoDisponible, RespuestaInterna } = require('../servicios/interno');
+
+// google y has_password dicen cómo entra cada persona, sin enviar el identificador ni la contraseña
+const COLUMNAS = `id, name, email, phone, role, is_active, created_at, last_login,
+  (google_id IS NOT NULL) AS google, has_password`;
 
 // Obliga a iniciar sesión de nuevo cuando cambian los permisos de una cuenta
 const cerrarSesiones = (userId) => pool.query(
@@ -58,7 +63,7 @@ const getAllUsers = async (req, res) => {
     const { role, status, search, page = 1, limit = 20 } = req.query;
 
     let query = `
-      SELECT id, name, email, phone, role, is_active, created_at, last_login
+      SELECT ${COLUMNAS}
       FROM users
       WHERE 1=1
     `;
@@ -87,10 +92,7 @@ const getAllUsers = async (req, res) => {
     }
 
     // Contar total
-    const countQuery = query.replace(
-      'SELECT id, name, email, phone, role, is_active, created_at, last_login',
-      'SELECT COUNT(*) as total'
-    );
+    const countQuery = query.replace(`SELECT ${COLUMNAS}`, 'SELECT COUNT(*) as total');
     const countResult = await pool.query(countQuery, values);
     const totalUsers = parseInt(countResult.rows[0].total);
 
@@ -127,7 +129,7 @@ const getUserById = async (req, res) => {
 
     // Obtener información del usuario
     const userResult = await pool.query(
-      'SELECT id, name, email, phone, role, is_active, created_at, last_login FROM users WHERE id = $1',
+      `SELECT ${COLUMNAS} FROM users WHERE id = $1`,
       [id]
     );
 
@@ -288,6 +290,8 @@ const toggleUserStatus = async (req, res) => {
 // ============================================
 // ELIMINAR USUARIO
 // ============================================
+// Sus datos están en varios servicios. Primero se desactiva, para que no pueda pedir nada mientras
+// tanto; la cuenta es lo último que se borra, así que si algo falla se puede repetir.
 const deleteUser = async (req, res) => {
   try {
     const { id } = req.params;
@@ -301,7 +305,7 @@ const deleteUser = async (req, res) => {
     }
 
     // Verificar que no sea el último admin
-    const userResult = await pool.query('SELECT role FROM users WHERE id = $1', [id]);
+    const userResult = await pool.query('SELECT role, is_active FROM users WHERE id = $1', [id]);
     if (userResult.rows.length === 0) {
       return res.status(404).json({ error: 'Usuario no encontrado' });
     }
@@ -319,18 +323,19 @@ const deleteUser = async (req, res) => {
       }
     }
 
-    // Con pedidos en curso, borrar la cuenta los dejaría sin cliente o sin repartidor
-    const enCurso = await pool.query(
-      `SELECT 1 FROM orders
-       WHERE (user_id = $1 OR delivery_person_id = $1) AND status NOT IN ('delivered', 'cancelled')
-       LIMIT 1`,
-      [id]
-    );
-    if (enCurso.rows.length > 0) {
-      return res.status(409).json({ error: 'No se puede eliminar: tiene pedidos en curso. Puedes desactivar la cuenta' });
+    await pool.query('UPDATE users SET is_active = false WHERE id = $1', [id]);
+    try {
+      // order-service se niega si hay pedidos en curso o historial que dependa de la cuenta
+      await pedir('orders', `/usuarios/${id}`, { metodo: 'DELETE' });
+    } catch (error) {
+      if (error instanceof RespuestaInterna && error.estado === 409) {
+        await pool.query('UPDATE users SET is_active = $1 WHERE id = $2', [userResult.rows[0].is_active, id]);
+        return res.status(409).json({ error: error.message });
+      }
+      throw error;
     }
-
-    // Eliminar usuario
+    await pedir('menu', `/usuarios/${id}`, { metodo: 'DELETE' });
+    await pedir('payments', `/usuarios/${id}`, { metodo: 'DELETE' });
     await pool.query('DELETE FROM users WHERE id = $1', [id]);
 
     res.json({
@@ -339,11 +344,11 @@ const deleteUser = async (req, res) => {
     });
 
   } catch (error) {
-    if (error.code === '23503') { // entregas o cupones usados que forman parte del historial
-      return res.status(409).json({ error: 'No se puede eliminar: su historial de pedidos o entregas depende de esta cuenta. Puedes desactivarla' });
+    if (error instanceof ServicioNoDisponible) {
+      console.error('Error al eliminar usuario:', error.message);
+      return res.status(503).json({ error: 'No se pudo terminar de eliminar la cuenta. Quedó desactivada: vuelve a intentarlo en unos minutos' });
     }
-    console.error('Error al eliminar usuario:', error.message);
-    res.status(500).json({ error: 'Error al eliminar usuario' });
+    responderFallo(res, error, 'Error al eliminar usuario');
   }
 };
 

@@ -108,7 +108,7 @@ const passwordResetController = {
         return res.status(400).json({ error: 'Token inválido o expirado' });
       }
       await client.query(
-        'UPDATE users SET password_hash = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
+        'UPDATE users SET password_hash = $1, has_password = true, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
         [passwordHash, rows[0].user_id]
       );
       // Quien tuviera una sesión abierta la pierde.

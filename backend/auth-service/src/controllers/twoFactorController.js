@@ -23,7 +23,7 @@ const verifyTwoFactorCode = async (req, res) => {
   }
 };
 
-// Enviar un código para confirmar la identidad (solo cuentas que entran con Google)
+// Enviar un código para confirmar la identidad (solo cuentas de Google sin contraseña propia)
 const createConfirmationCode = async (req, res) => {
   try {
     res.json({ success: true, ...(await dosPasos.pedirCodigoDeConfirmacion(req.user.userId)) });
@@ -72,14 +72,15 @@ const toggleTwoFactor = async (req, res) => {
 const getTwoFactorStatus = async (req, res) => {
   try {
     const { rows } = await pool.query(
-      'SELECT two_factor_enabled, two_factor_method, google_id FROM users WHERE id = $1',
+      'SELECT two_factor_enabled, two_factor_method, google_id, has_password FROM users WHERE id = $1',
       [req.user.userId]
     );
     res.json({
       success: true,
       enabled: rows[0]?.two_factor_enabled || false,
       method: rows[0]?.two_factor_method || null,
-      codigoDisponible: dosPasos.puedeUsarCodigo(rows[0])
+      codigoDisponible: dosPasos.puedeUsarCodigo(rows[0]),
+      tieneContrasena: rows[0]?.has_password ?? null
     });
   } catch (error) {
     responderError(res, error, 'Error al obtener estado de 2FA', 'Error al obtener estado de 2FA');

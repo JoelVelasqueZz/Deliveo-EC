@@ -66,8 +66,8 @@ passport.use(
         // Crear nuevo usuario, con una contraseña al azar que nadie conoce
         const passwordHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
         const insertResult = await pool.query(
-          `INSERT INTO users (email, password_hash, name, google_id, is_active, role)
-           VALUES ($1, $2, $3, $4, true, 'customer')
+          `INSERT INTO users (email, password_hash, has_password, name, google_id, is_active, role)
+           VALUES ($1, $2, false, $3, $4, true, 'customer')
            RETURNING *`,
           [email, passwordHash, profile.displayName || email, profile.id]
         );

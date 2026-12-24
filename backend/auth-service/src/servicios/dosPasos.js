@@ -118,9 +118,14 @@ const verificar = async (challengeId, metodo, code, proposito = 'entrar') => {
 
 // ---------- Confirmar la identidad para quitar o cambiar los dos pasos ----------
 
-// Una cuenta creada con Google tiene una contraseña al azar que nadie conoce y no se distingue
-// de una con contraseña propia: a todas las enlazadas con Google se les ofrece también el código.
-const puedeUsarCodigo = (user) => Boolean(user.google_id);
+// Quien tiene contraseña la escribe. El código es para las cuentas de Google que no tienen (false)
+// o, si son antiguas, de las que no se sabe (null).
+const puedeUsarCodigo = (user) => Boolean(user.google_id && user.has_password !== true);
+
+// Acaba de escribirla bien: queda claro que la conoce
+const recordarContrasena = async (user) => {
+  if (user.has_password !== true) await pool.query('UPDATE users SET has_password = true WHERE id = $1', [user.id]);
+};
 
 const leerCuenta = async (userId) => {
   const { rows } = await pool.query('SELECT * FROM users WHERE id = $1 AND is_active = true', [userId]);
@@ -145,6 +150,7 @@ const comprobarClave = async (user, password) => {
   clavesFallidas.sumar(user.id);
   if (!(await bcrypt.compare(password, user.password_hash))) throw new ErrorApi(400, 'Contraseña incorrecta');
   clavesFallidas.limpiar(user.id);
+  await recordarContrasena(user);
 };
 
 // Recibe { password } o { challengeId, code } y devuelve un permiso de un solo uso.
@@ -174,5 +180,5 @@ const exigirPermiso = async (userId, permiso) => {
 
 module.exports = {
   tieneDosPasos, iniciar, reenviar, verificar,
-  puedeUsarCodigo, pedirCodigoDeConfirmacion, confirmar, exigirPermiso
+  puedeUsarCodigo, recordarContrasena, pedirCodigoDeConfirmacion, confirmar, exigirPermiso
 };

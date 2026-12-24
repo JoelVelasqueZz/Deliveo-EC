@@ -205,17 +205,19 @@ reenviar('/api/users', SERVICES.auth);
 
 // Menu Service
 reenviar('/api/menu', SERVICES.menu);
+reenviar('/api/favorites', SERVICES.menu);
 
 // Order Service
 app.route('/api/orders/:id/receipt')
   .put(express.raw({ type: () => true, limit: '5mb' }), reenviarArchivo)
   .get(reenviarArchivo);
 ['/api/admin', '/api/reports', '/api/delivery', '/api/notifications', '/api/addresses',
-  '/api/favorites', '/api/cards', '/api/coupons', '/api/orders'
+  '/api/coupons', '/api/orders'
 ].forEach((prefijo) => reenviar(prefijo, SERVICES.orders));
 
 // Payment Service
 reenviar('/api/payments', SERVICES.payments);
+reenviar('/api/cards', SERVICES.payments);
 
 // 404 Handler
 app.use((req, res) => {

@@ -6,6 +6,7 @@ const userRoutes = require('./routes/userRoutes');
 const twoFactorRoutes = require('./routes/twoFactorRoutes');
 const totpRoutes = require('./routes/totpRoutes');
 const passwordResetRoutes = require('./routes/passwordResetRoutes');
+const internoRoutes = require('./routes/internoRoutes');
 const pool = require('./config/database');
 const passport = require('./config/passport');
 
@@ -59,6 +60,7 @@ app.use('/api/auth/2fa', twoFactorRoutes);
 app.use('/api/auth/totp', totpRoutes);
 app.use('/api/auth/password-reset', passwordResetRoutes);
 app.use('/api/users', userRoutes);
+app.use('/interno', internoRoutes);
 
 // ============================================
 // MANEJO DE ERRORES

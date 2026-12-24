@@ -55,8 +55,8 @@ const register = async (req, res) => {
 
     // Crear usuario
     const result = await pool.query(
-      `INSERT INTO users (email, password_hash, name, phone, role) 
-       VALUES ($1, $2, $3, $4, $5) 
+      `INSERT INTO users (email, password_hash, has_password, name, phone, role) 
+       VALUES ($1, $2, true, $3, $4, $5) 
        RETURNING id, email, name, phone, role, created_at`,
       [email.toLowerCase(), passwordHash, name, phone || null, 'customer']
     );
@@ -108,6 +108,7 @@ const login = async (req, res) => {
       });
     }
     loginsFallidos.limpiar(intento);
+    await dosPasos.recordarContrasena(user);
 
     // Con 2FA la contraseña no basta: la sesión se abre al verificar el código.
     if (dosPasos.tieneDosPasos(user)) {
