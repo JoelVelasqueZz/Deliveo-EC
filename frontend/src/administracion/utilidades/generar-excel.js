@@ -1,27 +1,44 @@
-import * as XLSX from 'xlsx';
+import escribirExcel from 'write-excel-file/browser';
 import { STATUS_LABELS, localDate } from './estado-pedido';
 
+const DOLARES = '"$"#,##0.00';
+const PORCENTAJE = '0.00"%"';
+const METODOS = { cash: 'Efectivo', card: 'Tarjeta', transfer: 'Transferencia' };
+
+const formatCurrency = (value) => `$${parseFloat(value).toFixed(2)}`;
+const formatDate = (dateString) => (dateString ? new Date(dateString).toLocaleDateString('es-ES') : 'N/A');
+
 // ============================================
-// UTILIDADES COMUNES
+// PIEZAS COMUNES
 // ============================================
-const formatCurrency = (value) => {
-  return parseFloat(value).toFixed(2);
+const celda = (valor, formato) => {
+  if (valor === undefined || valor === null || valor === '' || Number.isNaN(valor)) return null;
+  return formato && typeof valor === 'number' ? { value: valor, format: formato } : valor;
 };
 
-const formatDate = (dateString) => {
-  if (!dateString) return 'N/A';
-  return new Date(dateString).toLocaleDateString('es-ES');
-};
+/** El ancho de cada columna sale de su texto más largo, para no abrir el archivo con todo cortado. */
+const anchos = (filas) => Array.from({ length: Math.max(...filas.map((f) => f.length)) }, (_, i) => ({
+  width: Math.min(45, 3 + Math.max(8, ...filas.filter((f) => f.length > 1).map((f) => String(f[i]?.value ?? f[i] ?? '').length)))
+}));
+
+const hoja = (sheet, filas) => ({ sheet, data: filas, columns: anchos(filas) });
+
+/** Títulos y pares "dato: valor". El tercer elemento de una fila, si lo hay, es el formato del valor. */
+const hojaResumen = (sheet, filas) => hoja(sheet, filas.map(([titulo, ...valor]) => [celda(titulo), ...(valor.length ? [celda(...valor)] : [])]));
+
+/** columnas: [encabezado, valor de la fila, formato] */
+const hojaTabla = (sheet, datos, columnas) => hoja(sheet, [
+  columnas.map(([titulo]) => ({ value: titulo, fontWeight: 'bold' })),
+  ...datos.map((fila, i) => columnas.map(([, valor, formato]) => celda(valor(fila, i), formato)))
+]);
+
+const descargar = (nombre, hojas) => escribirExcel(hojas).toFile(nombre);
 
 // ============================================
-// REPORTE DE VENTAS EXCEL
+// REPORTES
 // ============================================
-export const generateSalesReportExcel = (data, totals, filters) => {
-  // Crear un nuevo libro de trabajo
-  const wb = XLSX.utils.book_new();
-
-  // Hoja 1: Resumen
-  const summaryData = [
+export const generateSalesReportExcel = (data, totals, filters) => descargar(`reporte-ventas-${localDate()}.xlsx`, [
+  hojaResumen('Resumen', [
     ['REPORTE DE VENTAS'],
     [''],
     ['Filtros Aplicados:'],
@@ -32,50 +49,23 @@ export const generateSalesReportExcel = (data, totals, filters) => {
     [''],
     ['RESUMEN GENERAL'],
     ['Total de Pedidos', totals.totalOrders],
-    ['Ingresos Totales', `$${formatCurrency(totals.totalRevenue)}`],
-    ['Ticket Promedio', `$${formatCurrency(totals.averageOrderValue || 0)}`],
+    ['Ingresos Totales', formatCurrency(totals.totalRevenue)],
+    ['Ticket Promedio', formatCurrency(totals.averageOrderValue || 0)],
     ['Pedidos Entregados', totals.deliveredOrders],
     ['Pedidos Cancelados', totals.cancelledOrders]
-  ];
+  ]),
+  hojaTabla('Detalle por Período', data, [
+    ['Período', (r) => r.period],
+    ['Total Pedidos', (r) => parseInt(r.total_orders)],
+    ['Ingresos', (r) => parseFloat(r.total_revenue), DOLARES],
+    ['Ticket Promedio', (r) => parseFloat(r.average_order_value || 0), DOLARES],
+    ['Entregados', (r) => parseInt(r.delivered_orders)],
+    ['Cancelados', (r) => parseInt(r.cancelled_orders)]
+  ])
+]);
 
-  const ws1 = XLSX.utils.aoa_to_sheet(summaryData);
-  XLSX.utils.book_append_sheet(wb, ws1, 'Resumen');
-
-  // Hoja 2: Detalle
-  const detailData = data.map(row => ({
-    'Período': row.period,
-    'Total Pedidos': parseInt(row.total_orders),
-    'Ingresos': parseFloat(row.total_revenue),
-    'Ticket Promedio': parseFloat(row.average_order_value || 0),
-    'Entregados': parseInt(row.delivered_orders),
-    'Cancelados': parseInt(row.cancelled_orders)
-  }));
-
-  const ws2 = XLSX.utils.json_to_sheet(detailData);
-  XLSX.utils.book_append_sheet(wb, ws2, 'Detalle por Período');
-
-  // Aplicar formato a columnas de moneda
-  const range = XLSX.utils.decode_range(ws2['!ref']);
-  for (let R = range.s.r + 1; R <= range.e.r; ++R) {
-    const ingresoCell = XLSX.utils.encode_cell({ r: R, c: 2 });
-    const ticketCell = XLSX.utils.encode_cell({ r: R, c: 3 });
-    if (ws2[ingresoCell]) ws2[ingresoCell].z = '"$"#,##0.00';
-    if (ws2[ticketCell]) ws2[ticketCell].z = '"$"#,##0.00';
-  }
-
-  // Descargar
-  const fileName = `reporte-ventas-${localDate()}.xlsx`;
-  XLSX.writeFile(wb, fileName);
-};
-
-// ============================================
-// REPORTE DE PRODUCTOS EXCEL
-// ============================================
-export const generateProductsReportExcel = (data, totals, filters) => {
-  const wb = XLSX.utils.book_new();
-
-  // Hoja 1: Resumen
-  const summaryData = [
+export const generateProductsReportExcel = (data, totals, filters) => descargar(`reporte-productos-${localDate()}.xlsx`, [
+  hojaResumen('Resumen', [
     ['REPORTE DE PRODUCTOS MÁS VENDIDOS'],
     [''],
     ['Filtros Aplicados:'],
@@ -83,56 +73,27 @@ export const generateProductsReportExcel = (data, totals, filters) => {
     ['Fecha Inicio:', filters.startDate],
     ['Fecha Fin:', filters.endDate],
     ['Límite:', filters.limit],
-    filters.categoryId ? ['Categoría ID:', filters.categoryId] : [],
+    ...(filters.categoryId ? [['Categoría ID:', filters.categoryId]] : []),
     [''],
     ['RESUMEN GENERAL'],
     ['Total de Productos', totals.totalProducts],
     ['Unidades Vendidas', totals.totalQuantitySold],
-    ['Ingresos Totales', `$${formatCurrency(totals.totalRevenue)}`]
-  ].filter(row => row.length > 0);
+    ['Ingresos Totales', formatCurrency(totals.totalRevenue)]
+  ]),
+  hojaTabla('Productos', data, [
+    ['#', (r, i) => i + 1],
+    ['Producto', (r) => r.name],
+    ['Categoría', (r) => r.category],
+    ['Precio Unitario', (r) => parseFloat(r.price), DOLARES],
+    ['Cantidad Vendida', (r) => parseInt(r.total_quantity)],
+    ['Ingresos', (r) => parseFloat(r.total_revenue), DOLARES],
+    ['% de Ingresos', (r) => parseFloat(r.revenue_percentage), PORCENTAJE],
+    ['Pedidos', (r) => parseInt(r.order_count)]
+  ])
+]);
 
-  const ws1 = XLSX.utils.aoa_to_sheet(summaryData);
-  XLSX.utils.book_append_sheet(wb, ws1, 'Resumen');
-
-  // Hoja 2: Detalle de Productos
-  const detailData = data.map((row, index) => ({
-    '#': index + 1,
-    'Producto': row.name,
-    'Categoría': row.category,
-    'Precio Unitario': parseFloat(row.price),
-    'Cantidad Vendida': parseInt(row.total_quantity),
-    'Ingresos': parseFloat(row.total_revenue),
-    '% de Ingresos': parseFloat(row.revenue_percentage),
-    'Pedidos': parseInt(row.order_count)
-  }));
-
-  const ws2 = XLSX.utils.json_to_sheet(detailData);
-  XLSX.utils.book_append_sheet(wb, ws2, 'Productos');
-
-  // Aplicar formato
-  const range = XLSX.utils.decode_range(ws2['!ref']);
-  for (let R = range.s.r + 1; R <= range.e.r; ++R) {
-    const precioCell = XLSX.utils.encode_cell({ r: R, c: 3 });
-    const ingresoCell = XLSX.utils.encode_cell({ r: R, c: 5 });
-    const pctCell = XLSX.utils.encode_cell({ r: R, c: 6 });
-    if (ws2[precioCell]) ws2[precioCell].z = '"$"#,##0.00';
-    if (ws2[ingresoCell]) ws2[ingresoCell].z = '"$"#,##0.00';
-    if (ws2[pctCell]) ws2[pctCell].z = '0.00"%"';
-  }
-
-  // Descargar
-  const fileName = `reporte-productos-${localDate()}.xlsx`;
-  XLSX.writeFile(wb, fileName);
-};
-
-// ============================================
-// REPORTE DE CLIENTES EXCEL
-// ============================================
-export const generateCustomersReportExcel = (data, totals, filters) => {
-  const wb = XLSX.utils.book_new();
-
-  // Hoja 1: Resumen
-  const summaryData = [
+export const generateCustomersReportExcel = (data, totals, filters) => descargar(`reporte-clientes-${localDate()}.xlsx`, [
+  hojaResumen('Resumen', [
     ['REPORTE DE CLIENTES'],
     [''],
     ['Filtros Aplicados:'],
@@ -144,113 +105,48 @@ export const generateCustomersReportExcel = (data, totals, filters) => {
     ['RESUMEN GENERAL'],
     ['Total de Clientes', totals.totalCustomers],
     ['Pedidos Totales', totals.totalOrders],
-    ['Ingresos Totales', `$${formatCurrency(totals.totalRevenue)}`]
-  ];
+    ['Ingresos Totales', formatCurrency(totals.totalRevenue)]
+  ]),
+  hojaTabla('Clientes', data, [
+    ['Nombre', (r) => r.name],
+    ['Email', (r) => r.email],
+    ['Teléfono', (r) => r.phone || 'N/A'],
+    ['Estado', (r) => (r.is_active ? 'Activo' : 'Inactivo')],
+    ['Total Pedidos', (r) => parseInt(r.total_orders || 0)],
+    ['Total Gastado', (r) => parseFloat(r.total_spent || 0), DOLARES],
+    ['Pedido Promedio', (r) => parseFloat(r.average_order || 0), DOLARES],
+    ['Último Pedido', (r) => formatDate(r.last_order)]
+  ])
+]);
 
-  const ws1 = XLSX.utils.aoa_to_sheet(summaryData);
-  XLSX.utils.book_append_sheet(wb, ws1, 'Resumen');
-
-  // Hoja 2: Detalle de Clientes
-  const detailData = data.map(row => ({
-    'Nombre': row.name,
-    'Email': row.email,
-    'Teléfono': row.phone || 'N/A',
-    'Estado': row.is_active ? 'Activo' : 'Inactivo',
-    'Total Pedidos': parseInt(row.total_orders || 0),
-    'Total Gastado': parseFloat(row.total_spent || 0),
-    'Pedido Promedio': parseFloat(row.average_order || 0),
-    'Último Pedido': formatDate(row.last_order)
-  }));
-
-  const ws2 = XLSX.utils.json_to_sheet(detailData);
-  XLSX.utils.book_append_sheet(wb, ws2, 'Clientes');
-
-  // Aplicar formato
-  const range = XLSX.utils.decode_range(ws2['!ref']);
-  for (let R = range.s.r + 1; R <= range.e.r; ++R) {
-    const gastadoCell = XLSX.utils.encode_cell({ r: R, c: 5 });
-    const promedioCell = XLSX.utils.encode_cell({ r: R, c: 6 });
-    if (ws2[gastadoCell]) ws2[gastadoCell].z = '"$"#,##0.00';
-    if (ws2[promedioCell]) ws2[promedioCell].z = '"$"#,##0.00';
-  }
-
-  // Descargar
-  const fileName = `reporte-clientes-${localDate()}.xlsx`;
-  XLSX.writeFile(wb, fileName);
-};
-
-// ============================================
-// REPORTE FINANCIERO EXCEL
-// ============================================
 export const generateFinancialReportExcel = (data, filters) => {
-  const wb = XLSX.utils.book_new();
-
-  // Hoja 1: Resumen Financiero
-  const summaryData = [
-    ['REPORTE FINANCIERO'],
-    [''],
-    ['Período:'],
-    ['Mes:', filters.month],
-    ['Año:', filters.year],
-    [''],
-    ['RESUMEN FINANCIERO'],
-    ['Ingresos Brutos', parseFloat(data.grossRevenue)],
-    ['Costos de Envío', parseFloat(data.shippingRevenue)],
-    ['IVA Recaudado', parseFloat(data.taxCollected)],
-    ['Ingresos Netos', parseFloat(data.netRevenue)],
-    ['Total de Pedidos', data.totalOrders]
-  ];
-
-  const ws1 = XLSX.utils.aoa_to_sheet(summaryData);
-
-  // Aplicar formato de moneda
-  for (let i = 7; i <= 10; i++) {
-    const cell = XLSX.utils.encode_cell({ r: i, c: 1 });
-    if (ws1[cell] && typeof ws1[cell].v === 'number') {
-      ws1[cell].z = '"$"#,##0.00';
-    }
-  }
-
-  XLSX.utils.book_append_sheet(wb, ws1, 'Resumen Financiero');
-
-  // Hoja 2: Métodos de Pago
-  if (data.paymentMethods && Object.keys(data.paymentMethods).length > 0) {
-    const paymentData = Object.entries(data.paymentMethods).map(([method, info]) => ({
-      'Método de Pago': method === 'cash' ? 'Efectivo' :
-                        method === 'card' ? 'Tarjeta' :
-                        method === 'transfer' ? 'Transferencia' : method,
-      'Cantidad de Pedidos': info.count,
-      'Ingresos': parseFloat(info.revenue),
-      '% del Total': parseFloat(((info.revenue / data.grossRevenue) * 100).toFixed(2))
-    }));
-
-    const ws2 = XLSX.utils.json_to_sheet(paymentData);
-
-    // Aplicar formato
-    const range = XLSX.utils.decode_range(ws2['!ref']);
-    for (let R = range.s.r + 1; R <= range.e.r; ++R) {
-      const ingresoCell = XLSX.utils.encode_cell({ r: R, c: 2 });
-      const pctCell = XLSX.utils.encode_cell({ r: R, c: 3 });
-      if (ws2[ingresoCell]) ws2[ingresoCell].z = '"$"#,##0.00';
-      if (ws2[pctCell]) ws2[pctCell].z = '0.00"%"';
-    }
-
-    XLSX.utils.book_append_sheet(wb, ws2, 'Métodos de Pago');
-  }
-
-  // Descargar
-  const fileName = `reporte-financiero-${filters.year}-${String(filters.month).padStart(2, '0')}.xlsx`;
-  XLSX.writeFile(wb, fileName);
+  const metodos = Object.entries(data.paymentMethods || {});
+  return descargar(`reporte-financiero-${filters.year}-${String(filters.month).padStart(2, '0')}.xlsx`, [
+    hojaResumen('Resumen Financiero', [
+      ['REPORTE FINANCIERO'],
+      [''],
+      ['Período:'],
+      ['Mes:', filters.month],
+      ['Año:', filters.year],
+      [''],
+      ['RESUMEN FINANCIERO'],
+      ['Ingresos Brutos', parseFloat(data.grossRevenue), DOLARES],
+      ['Costos de Envío', parseFloat(data.shippingRevenue), DOLARES],
+      ['IVA Recaudado', parseFloat(data.taxCollected), DOLARES],
+      ['Ingresos Netos', parseFloat(data.netRevenue), DOLARES],
+      ['Total de Pedidos', data.totalOrders]
+    ]),
+    ...(metodos.length ? [hojaTabla('Métodos de Pago', metodos, [
+      ['Método de Pago', ([metodo]) => METODOS[metodo] || metodo],
+      ['Cantidad de Pedidos', ([, info]) => info.count],
+      ['Ingresos', ([, info]) => parseFloat(info.revenue), DOLARES],
+      ['% del Total', ([, info]) => parseFloat(((info.revenue / data.grossRevenue) * 100).toFixed(2)), PORCENTAJE]
+    ])] : [])
+  ]);
 };
 
-// ============================================
-// REPORTE DE PEDIDOS POR ESTADO EXCEL
-// ============================================
-export const generateOrdersByStatusExcel = (data, totals, filters) => {
-  const wb = XLSX.utils.book_new();
-
-  // Hoja 1: Resumen
-  const summaryData = [
+export const generateOrdersByStatusExcel = (data, totals, filters) => descargar(`reporte-pedidos-estado-${localDate()}.xlsx`, [
+  hojaResumen('Resumen', [
     ['REPORTE DE PEDIDOS POR ESTADO'],
     [''],
     ['Filtros Aplicados:'],
@@ -260,60 +156,50 @@ export const generateOrdersByStatusExcel = (data, totals, filters) => {
     [''],
     ['RESUMEN GENERAL'],
     ['Total de Pedidos', totals.totalOrders],
-    ['Ingresos Totales', `$${formatCurrency(totals.totalRevenue)}`],
+    ['Ingresos Totales', formatCurrency(totals.totalRevenue)],
     ['Tiempo Promedio de Entrega', `${totals.avgDeliveryHours} hrs`]
-  ];
+  ]),
+  hojaTabla('Por Estado', data, [
+    ['Estado', (r) => STATUS_LABELS[r.status] || r.status],
+    ['Cantidad', (r) => parseInt(r.count)],
+    ['Porcentaje', (r) => `${parseFloat(r.percentage)}%`],
+    ['Ingresos', (r) => parseFloat(r.revenue || 0), DOLARES]
+  ])
+]);
 
-  const ws1 = XLSX.utils.aoa_to_sheet(summaryData);
-  XLSX.utils.book_append_sheet(wb, ws1, 'Resumen');
-
-  // Hoja 2: Detalle por Estado
-  const detailData = data.map(row => ({
-    'Estado': STATUS_LABELS[row.status] || row.status,
-    'Cantidad': parseInt(row.count),
-    'Porcentaje': `${parseFloat(row.percentage)}%`,
-    'Ingresos': parseFloat(row.revenue || 0)
-  }));
-
-  const ws2 = XLSX.utils.json_to_sheet(detailData);
-  XLSX.utils.book_append_sheet(wb, ws2, 'Por Estado');
-
-  // Aplicar formato
-  const range = XLSX.utils.decode_range(ws2['!ref']);
-  for (let R = range.s.r + 1; R <= range.e.r; ++R) {
-    const ingresoCell = XLSX.utils.encode_cell({ r: R, c: 3 });
-    if (ws2[ingresoCell]) ws2[ingresoCell].z = '"$"#,##0.00';
-  }
-
-  // Descargar
-  const fileName = `reporte-pedidos-estado-${localDate()}.xlsx`;
-  XLSX.writeFile(wb, fileName);
-};
-
-// ============================================
-// REPORTE POR RESTAURANTE EXCEL
-// ============================================
 export const generateRestaurantsReportExcel = (data, totals, filters) => {
-  const wb = XLSX.utils.book_new();
-  const fila = (nombre, r) => [nombre, r.orders, ...['sales', 'discounts', 'tax', 'delivery_fees', 'total', 'commission', 'restaurant_payout', 'courier_earnings', 'platform_net'].map((c) => Number(r[c]))];
-  const ws = XLSX.utils.aoa_to_sheet([
-    ['REPORTE POR RESTAURANTE'], [''], ['Desde:', filters.startDate], ['Hasta:', filters.endDate], ['Restaurante:', filters.restaurant], [''],
-    ['Restaurante', 'Pedidos', 'Productos', 'Descuentos', 'IVA', 'Envíos', 'Total cobrado', 'Comisión', 'Para el restaurante', 'Para repartidores', 'Para la plataforma'],
-    ...data.map((r) => fila(r.name, r)), fila('TOTAL', totals)
+  const montos = ['sales', 'discounts', 'tax', 'delivery_fees', 'total', 'commission', 'restaurant_payout', 'courier_earnings', 'platform_net'];
+  const fila = (nombre, r) => [nombre, r.orders, ...montos.map((c) => Number(r[c]))];
+  return descargar(`reporte-restaurantes-${localDate()}.xlsx`, [
+    hoja('Restaurantes', [
+      ['REPORTE POR RESTAURANTE'], [''], ['Desde:', filters.startDate], ['Hasta:', filters.endDate], ['Restaurante:', filters.restaurant], [''],
+      ['Restaurante', 'Pedidos', 'Productos', 'Descuentos', 'IVA', 'Envíos', 'Total cobrado', 'Comisión', 'Para el restaurante', 'Para repartidores', 'Para la plataforma'],
+      ...data.map((r) => fila(r.name, r)),
+      fila('TOTAL', totals)
+    ].map((f) => f.map((v) => celda(v))))
   ]);
-  XLSX.utils.book_append_sheet(wb, ws, 'Restaurantes');
-  XLSX.writeFile(wb, `reporte-restaurantes-${localDate()}.xlsx`);
 };
 
 // ============================================
 // EXPORTAR DATOS A CSV (genérico)
 // ============================================
-export const exportToCSV = (data, filename) => {
-  const wb = XLSX.utils.book_new();
+const campoCsv = (valor) => {
   // Un texto que empieza por = + - @ se ejecutaría como fórmula al abrir el archivo
-  const rows = data.map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) =>
-    [key, typeof value === 'string' && /^[=+\-@]/.test(value) ? `'${value}` : value])));
-  const ws = XLSX.utils.json_to_sheet(rows);
-  XLSX.utils.book_append_sheet(wb, ws, 'Datos');
-  XLSX.writeFile(wb, `${filename}.csv`, { bookType: 'csv' });
+  const texto = typeof valor === 'string' && /^[=+\-@]/.test(valor) ? `'${valor}` : typeof valor === 'boolean' ? String(valor).toUpperCase() : String(valor ?? '');
+  return /[",\r\n]/.test(texto) ? `"${texto.replaceAll('"', '""')}"` : texto;
+};
+
+export const textoCsv = (data) => {
+  const columnas = [...new Set(data.flatMap((fila) => Object.keys(fila)))];
+  // La marca del inicio (BOM) hace que Excel lea bien las tildes
+  return `\uFEFF${[columnas, ...data.map((fila) => columnas.map((c) => fila[c]))].map((l) => l.map(campoCsv).join(',')).join('\n')}`;
+};
+
+export const exportToCSV = (data, filename) => {
+  const enlace = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(new Blob([textoCsv(data)], { type: 'text/csv;charset=utf-8' })),
+    download: `${filename}.csv`
+  });
+  enlace.click();
+  setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);
 };

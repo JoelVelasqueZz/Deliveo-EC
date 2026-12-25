@@ -273,7 +273,7 @@ const Reportes = () => {
     }
   };
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     if (!reportData) {
       avisar('Primero genera un reporte');
       return;
@@ -282,22 +282,22 @@ const Reportes = () => {
     try {
       switch (selectedReport) {
         case 'sales':
-          generateSalesReportExcel(reportData.data, reportData.totals, reportData.filters);
+          await generateSalesReportExcel(reportData.data, reportData.totals, reportData.filters);
           break;
         case 'products':
-          generateProductsReportExcel(reportData.data, reportData.totals, reportData.filters);
+          await generateProductsReportExcel(reportData.data, reportData.totals, reportData.filters);
           break;
         case 'customers':
-          generateCustomersReportExcel(reportData.data, reportData.totals, reportData.filters);
+          await generateCustomersReportExcel(reportData.data, reportData.totals, reportData.filters);
           break;
         case 'financial':
-          generateFinancialReportExcel(reportData.data, reportData.filters);
+          await generateFinancialReportExcel(reportData.data, reportData.filters);
           break;
         case 'status':
-          generateOrdersByStatusExcel(reportData.data, reportData.totals, reportData.filters);
+          await generateOrdersByStatusExcel(reportData.data, reportData.totals, reportData.filters);
           break;
         case 'restaurants':
-          generateRestaurantsReportExcel(reportData.data, reportData.totals, reportData.filters);
+          await generateRestaurantsReportExcel(reportData.data, reportData.totals, reportData.filters);
           break;
         default:
           avisar('Exportación a Excel no disponible para este tipo de reporte');

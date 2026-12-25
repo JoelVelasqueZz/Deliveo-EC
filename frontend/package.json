@@ -13,8 +13,8 @@
     "@fontsource-variable/asap": "^5.3.1",
     "@fontsource/sansita": "^5.3.1",
     "axios": "^1.12.2",
-    "jspdf": "^3.0.3",
-    "jspdf-autotable": "^5.0.2",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "qrcode.react": "^4.2.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
@@ -22,7 +22,7 @@
     "react-is": "^19.2.0",
     "react-router-dom": "^7.9.4",
     "recharts": "^3.3.0",
-    "xlsx": "^0.18.5"
+    "write-excel-file": "^4.1.23"
   },
   "devDependencies": {
     "@eslint/js": "^9.36.0",
