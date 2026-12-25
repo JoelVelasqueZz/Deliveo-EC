@@ -25,5 +25,25 @@ Todos los platos de ejemplo tienen foto. Estos llevan una de Pexels ([origen y l
 
 ## Fotos por renovar
 
-- `coca-cola.webp` muestra la marca de la gaseosa. Descripción: a tall clear glass of dark cola with ice cubes and a lemon slice.
-- Las otras 16 de La Esquina Naranja son de una tanda anterior. Se ven bien, pero alguna deja ver el logo antiguo y su luz es distinta.
+Son de una tanda anterior, de La Esquina Naranja, y su luz es distinta. Tienen ya el nombre de archivo definitivo: basta con reemplazarlas, sin tocar la base. Van en orden, primero las que muestran el logo antiguo.
+
+| Muestra el logo antiguo | Archivo | `[PLATO]` |
+| --- | --- | --- |
+| Sí | `hamburguesa-bbq.webp` | a white plate with a barbecue burger: sesame bun, beef patty, smoked cheese, crispy onion rings, bacon and glossy barbecue sauce |
+| Sí | `hamburguesa-clasica.webp` | a white plate with a classic burger: sesame bun, beef patty, melted cheddar, lettuce, tomato, onion and a creamy sauce |
+| Sí | `hamburguesa-doble.webp` | a white plate with a tall double burger: two beef patties, two slices of melted cheese, bacon and caramelized onion |
+| Sí | `hamburguesa-vegetariana.webp` | a white plate with a veggie burger on a wholemeal bun: lentil and quinoa patty, avocado, lettuce, tomato and vegan mayonnaise |
+| Sí | `bucket-individual.webp` | a plain white bowl with four pieces of crispy fried chicken, a small dish of french fries, a bread roll and a glass of cola with ice |
+| Sí | `combo-familiar.webp` | a large white platter with eight pieces of crispy fried chicken, a big bowl of french fries, a bowl of coleslaw and four glasses of cola with ice |
+| Sí | `nuggets.webp` | a white plate with golden breaded chicken nuggets and a small white bowl of dipping sauce |
+| Sí | `pizza-pepperoni.webp` | a whole pepperoni pizza with tomato sauce, melted mozzarella and oregano on a white plate |
+| Sí | `pizza-hawaiana.webp` | a whole Hawaiian pizza with ham, pineapple, melted mozzarella and oregano on a white plate |
+| Sí | `pizza-margarita.webp` | a whole margherita pizza with tomato sauce, fresh mozzarella and basil leaves on a white plate |
+| Sí | `pizza-cuatro-quesos.webp` | a whole white four cheese pizza with mozzarella, parmesan, gorgonzola and provolone, without tomato sauce, on a white plate |
+| Sí | `agua-mineral.webp` | a clear unlabelled bottle of still water with fine droplets, next to a glass of water |
+| No | `alitas-picantes.webp` | a white plate with twelve crispy chicken wings in spicy red sauce, celery sticks and a small bowl of ranch dressing |
+| No | `jugo-naranja.webp` | a clear glass of freshly squeezed orange juice next to a halved orange |
+| No | `limonada.webp` | a clear glass of frozen lemonade with crushed ice, mint leaves and a lime slice |
+| No | `helado-vainilla.webp` | a glass dessert cup with two scoops of vanilla ice cream and chocolate topping |
+
+Dos fotos deben servir para varios platos: `hamburguesa-vegetariana.webp`, también para la hamburguesa de lenteja de Brote Contento, y `limonada.webp`, para la limonada con hierbabuena de Brote Contento y la de Limón Marinero.
