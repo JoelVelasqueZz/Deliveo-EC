@@ -22,6 +22,7 @@ El usuario `deliveo_pruebas` solo sirve para las pruebas: crea y borra bases `de
 | `crear-cuenta-restaurante.js` | Crea la cuenta de un restaurante. Con `--demo`, una por rol y por restaurante |
 | `actualizar-sesion-5.js`, `cambios/` | Pasan una instalación de un solo restaurante a la plataforma con varios. Se puede repetir |
 | `actualizar-nombres.js` | Cambia las rutas antiguas de las imágenes guardadas en la base por las actuales. Se puede repetir y deshacer |
+| `poner-fotos.js` | Pone su foto a los platos de ejemplo que se instalaron sin ella. Respeta las que hayas puesto tú. Se puede repetir y deshacer |
 | `migrar.js` | Copia los datos de la base antigua a las cuatro nuevas y compara el resultado |
 | `esquema-antiguo.sql` | Esquema de la base antigua, `SistemaComida`. Lo usan las pruebas de `migrar.js` |
 

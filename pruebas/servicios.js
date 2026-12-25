@@ -239,6 +239,25 @@ const servicios = [
     }
     return [true, `${Object.keys(COPIAS).length} piezas`];
   }],
+  ['S14', 'Fotos de los platos: los datos de ejemplo las tienen todas, y el guion las pone, se repite, se deshace y respeta lo ajeno', async (e) => {
+    const guion = path.join(T.RAIZ, 'base-de-datos/poner-fotos.js'); const { FOTOS } = require(guion);
+    const platos = require('../base-de-datos/ejemplo.json').restaurantes.flatMap((r) => r.categorias.flatMap((c) => c.productos.map((p) => [r.name, p.name, p.image_url])));
+    const malos = platos.filter(([, , foto]) => !foto || !require('fs').existsSync(path.join(T.RAIZ, 'frontend/public', foto))); comprobar(!malos.length, `sin foto: ${malos.map((m) => m[1])}`);
+    const claves = platos.map(String); const distintas = FOTOS.filter((f) => !claves.includes(String(f))); comprobar(!distintas.length, `el guion y los datos de ejemplo no coinciden en ${distintas}`);
+    const env = { ...process.env, MENU_DATABASE_URL: T.urlDe(T.baseDe('menu')) };
+    const correr = (...args) => { const r = spawnSync(process.execPath, [guion, ...args], { env, encoding: 'utf8' }); comprobar(r.status === 0, r.stderr); return Number(r.stdout.match(/\d+/)[0]); };
+    const locales = {}; for (const nombre of new Set(FOTOS.map(([r]) => r))) locales[nombre] = (await T.crearRestaurante(e, { name: nombre })).id;
+    const otro = (await T.crearRestaurante(e)).id;
+    const poner = async (local, nombre, foto) => { const { id } = await crearProducto(e, 10, local); await e.pool.query('UPDATE products SET name=$2, image_url=$3 WHERE id=$1', [id, nombre, foto]); return id; };
+    const ids = []; for (const [r, plato] of FOTOS) ids.push(await poner(locales[r], plato, null));
+    const [local, plato] = FOTOS[0]; const ajenos = [await poner(locales[local], plato, 'https://sitio.invalid/mia.jpg'), await poner(otro, plato, null), await poner(locales[local], 'Otro plato', null)];
+    const fotos = async (lista) => String((await e.pool.query('SELECT image_url FROM products WHERE id = ANY($1::uuid[]) ORDER BY array_position($1::uuid[], id)', [lista])).rows.map((x) => x.image_url));
+    const nuevas = String(FOTOS.map(([, , f]) => f)); const vacias = String(FOTOS.map(() => null)); const deAntes = await fotos(ajenos);
+    for (const [orden, args, hechos, quedan] of [['poner', [], FOTOS.length, nuevas], ['repetir', [], 0, nuevas], ['deshacer', ['--deshacer'], FOTOS.length, vacias], ['volver a poner', [], FOTOS.length, nuevas]]) {
+      comprobar(correr(...args) === hechos && await fotos(ids) === quedan && await fotos(ajenos) === deAntes, `falla al ${orden}`);
+    }
+    return [true, `${platos.length} platos con foto, ${FOTOS.length} las pone el guion`];
+  }],
 ];
 
 module.exports = { servicios };

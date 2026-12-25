@@ -360,7 +360,7 @@
               "name": "Arroz con verduras al wok",
               "description": "Brócoli, zanahoria, pimiento y ajonjolí tostado",
               "price": 4.75,
-              "image_url": null,
+              "image_url": "/imagenes/productos/arroz-verduras.webp",
               "preparation_time": 12,
               "calories": 510,
               "extras": [
@@ -405,7 +405,7 @@
               "name": "Té frío de jazmín",
               "description": "Té verde con jazmín, poco dulce",
               "price": 1.75,
-              "image_url": null,
+              "image_url": "/imagenes/productos/te-jazmin.webp",
               "preparation_time": 3,
               "calories": 60,
               "extras": []
@@ -498,7 +498,7 @@
               "name": "Ensalada de la huerta",
               "description": "Hojas verdes, pepino, zanahoria, semillas y vinagreta",
               "price": 4.95,
-              "image_url": null,
+              "image_url": "/imagenes/productos/ensalada-huerta.webp",
               "preparation_time": 7,
               "calories": 260,
               "extras": [
@@ -509,7 +509,7 @@
               "name": "Ensalada tibia de vegetales",
               "description": "Zucchini, pimiento y berenjena asados",
               "price": 5.4,
-              "image_url": null,
+              "image_url": "/imagenes/productos/ensalada-tibia.webp",
               "preparation_time": 10,
               "calories": 300,
               "extras": []
@@ -741,7 +741,7 @@
               "name": "Café pasado",
               "description": "Taza de 250 ml",
               "price": 1.5,
-              "image_url": null,
+              "image_url": "/imagenes/productos/cafe-pasado.webp",
               "preparation_time": 5,
               "calories": 5,
               "extras": [
@@ -752,7 +752,7 @@
               "name": "Capuchino",
               "description": "Espresso con leche espumada",
               "price": 2.5,
-              "image_url": null,
+              "image_url": "/imagenes/productos/capuchino.webp",
               "preparation_time": 6,
               "calories": 120,
               "extras": [

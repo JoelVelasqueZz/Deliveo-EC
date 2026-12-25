@@ -6,7 +6,7 @@
 
 Plataforma de pedidos de comida con varios restaurantes. Un pedido pasa por cuatro cuentas: el cliente pide, el restaurante lo acepta y lo prepara, el repartidor lo entrega y el administrador controla la plataforma y su comisión.
 
-> **Proyecto académico. Datos de ejemplo, sin relación con negocios reales.** Los pagos, reembolsos, comisiones y liquidaciones son simulados: no se mueve dinero. Las fotos de comida están hechas con inteligencia artificial.
+> **Proyecto académico. Datos de ejemplo, sin relación con negocios reales.** Los pagos, reembolsos, comisiones y liquidaciones son simulados: no se mueve dinero. Las fotos de comida están hechas con inteligencia artificial, salvo unas pocas de Pexels: [origen y licencias](documentos/creditos-imagenes.md).
 
 ![Portada de Deliveo EC, con un ceviche y la comanda de un pedido](documentos/capturas/inicio.webp)
 
