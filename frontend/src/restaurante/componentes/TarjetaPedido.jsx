@@ -47,9 +47,9 @@ function TarjetaPedido({ order: o, ahora, ocupado, onAceptar, onRechazar, onList
       {o.special_instructions && <Nota>{o.special_instructions}</Nota>}
       {o.status === 'cancelled' && <p className="form-hint">Lo canceló {QUIEN_CANCELO[o.cancelled_by] ?? 'el sistema'}{o.cancel_reason && `: ${o.cancel_reason}`}</p>}
       {o.collect_amount && !['delivered', 'cancelled'].includes(o.status) && <Nota icono="efectivo">Cobra {dinero(o.collect_amount)} en efectivo al entregarlo</Nota>}
-      <p className="cocina-dinero">
+      {o.status !== 'cancelled' && <p className="cocina-dinero">
         {o.restaurant_payout !== null ? <>Recibes <strong>{dinero(o.restaurant_payout)}</strong> <small>Productos {dinero(o.subtotal)}, comisión {dinero(o.commission_amount)}</small></> : <>Productos <strong>{dinero(o.subtotal)}</strong></>}
-      </p>
+      </p>}
     </Comanda>
   );
 }

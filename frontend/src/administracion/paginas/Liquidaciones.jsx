@@ -22,6 +22,7 @@ function Liquidaciones() {
   const cargar = useCallback(async () => {
     try {
       const [s, r] = await Promise.all([adminService.getSettlements({ status: estado || undefined, page: pagina }), adminService.getCourierCash()]);
+      if (pagina > 1 && pagina > s.pages) { setPagina(Math.max(1, s.pages)); return; } // se saldó lo que quedaba en la última
       setSemanas(s);
       setRepartidores(r.couriers);
       setAviso('');
@@ -97,7 +98,7 @@ function Liquidaciones() {
                     {s.status === 'paid' ? <span className="badge badge-success">Saldada</span> : <button className="btn btn-primary btn-sm" onClick={() => saldar(s)}>Marcar como saldada</button>}
                   </span>
                 </div>
-                {abierta === s.id && <DetalleLiquidacion id={s.id} cargar={adminService.getSettlement} />}
+                {abierta === s.id && <DetalleLiquidacion id={s.id} cargar={adminService.getSettlement} deAdmin />}
               </div>
             ))}
           </div>

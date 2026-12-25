@@ -137,7 +137,7 @@ const pedidos = [
     // A los 10 minutos ya no se puede aceptar, aunque la tarea no haya pasado todavia; luego se cancela, y repetir no cambia nada
     await poner(e, tarjeta.id, { placed_at: en(-9.9 / 60) }); await T.ejecutarTareas(e); comprobar((await fila(e, tarjeta.id)).status === 'placed', 'se cancelo antes de los 10 minutos'); await poner(e, tarjeta.id, { placed_at: en(-10.1 / 60) }); const x = await acepta(tarjeta); comprobar(x.estado === 400 && /10 minutos/.test(x.datos.error), x.texto);
     await T.ejecutarTareas(e); await T.ejecutarTareas(e); const t = await fila(e, tarjeta.id); comprobar(t.status === 'cancelled' && t.cancelled_by === 'system' && t.payment_status === 'refunded' && /10 minutos/.test(t.cancel_reason), `${t.status} ${t.cancel_reason}`);
-    comprobar(Number((await e.pool.query("SELECT count(*) FROM order_status_history WHERE order_id=$1 AND status='cancelled'", [t.id])).rows[0].count) === 1 && (await pagos(e, t.id)).length === 1 && ok(await cliente('GET', '/api/notifications?limit=50')).notifications.filter((n) => n.related_order_id === t.id && /Cancelado/.test(n.title)).length === 1, 'se cancelo mas de una vez');
+    comprobar(Number((await e.pool.query("SELECT count(*) FROM order_status_history WHERE order_id=$1 AND status='cancelled'", [t.id])).rows[0].count) === 1 && (await pagos(e, t.id)).length === 1 && ok(await cliente('GET', '/api/notifications?limit=50')).notifications.filter((n) => n.related_order_id === t.id && n.title === '❌ Pedido cancelado').length === 1, 'se cancelo mas de una vez');
     return [true, 'ok'];
   }],
   ['D6', 'Suspender un restaurante cancela lo que no acepto y deja terminar lo aceptado, tambien si pedidos estaba apagado', async (e) => {

@@ -22,8 +22,12 @@ const cambiosDe = (order) => {
 
 const SIN_FILTROS = { status: '', searchTerm: '', dateFrom: '', dateTo: '', restaurant: '', refunds: '' };
 
+const POR_PAGINA = 50;
+
 function GestionPedidos() {
   const [orders, setOrders] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [pagina, setPagina] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [parametros] = useSearchParams();
@@ -47,6 +51,7 @@ function GestionPedidos() {
     pedido.current = este;
     try {
       const data = await adminService.getAllOrders({
+        limit: POR_PAGINA, offset: (pagina - 1) * POR_PAGINA,
         ...(filters.status && { status: filters.status }),
         ...(filters.searchTerm && { search: filters.searchTerm }),
         ...(filters.dateFrom && { dateFrom: filters.dateFrom }),
@@ -56,6 +61,8 @@ function GestionPedidos() {
       });
       if (pedido.current !== este) return;
       setOrders(data.orders || []);
+      setTotal(data.pagination.total);
+      setPagina((p) => Math.min(p, Math.max(1, Math.ceil(data.pagination.total / POR_PAGINA)))); // la última pudo quedarse vacía
       setError('');
     } catch (err) {
       console.error('Error al cargar pedidos:', err?.message);
@@ -63,7 +70,7 @@ function GestionPedidos() {
     } finally {
       if (pedido.current === este) setLoading(false);
     }
-  }, [filters]);
+  }, [filters, pagina]);
   useEnVivo(loadOrders); // se actualiza sin quitar la lista de la pantalla
 
   const handleStatusChange = (order) => {
@@ -100,11 +107,15 @@ function GestionPedidos() {
 
   const handleFilterChange = (field, value) => {
     setFilters(prev => ({ ...prev, [field]: value }));
+    setPagina(1);
   };
 
   const clearFilters = () => {
     setFilters(SIN_FILTROS);
+    setPagina(1);
   };
+
+  const paginas = Math.ceil(total / POR_PAGINA);
 
   if (loading && orders.length === 0) return <Cargando texto="Cargando pedidos..." />;
 
@@ -113,7 +124,7 @@ function GestionPedidos() {
       <header className="panel-cabeza">
         <div>
           <h1>Pedidos</h1>
-          <p>Los de todos los restaurantes, al día</p>
+          <p>{total} {total === 1 ? 'pedido' : 'pedidos'} de todos los restaurantes, al día</p>
         </div>
       </header>
       {error && <Mensaje tipo="error">{error}</Mensaje>}
@@ -135,7 +146,7 @@ function GestionPedidos() {
         </div>
         <div className="form-group ancho">
           <label className="form-label" htmlFor="f-search">Buscar</label>
-          <input id="f-search" type="search" value={filters.searchTerm} onChange={(e) => handleFilterChange('searchTerm', e.target.value)} placeholder="Número, nombre o correo" className="form-input" />
+          <input id="f-search" type="search" value={filters.searchTerm} onChange={(e) => handleFilterChange('searchTerm', e.target.value)} placeholder="Nombre, correo o número" className="form-input" />
         </div>
         <div className="form-group">
           <label className="form-label" htmlFor="f-from">Desde</label>
@@ -163,7 +174,7 @@ function GestionPedidos() {
                 return (
                   <tr key={order.id}>
                     <td data-l="Pedido" className="cuando"><strong className="numeros">{numero}</strong><small>{order.restaurant_name || restaurants.find((r) => r.id === order.restaurant_id)?.name || 'Sin restaurante'}</small><small>{fechaYHora(order.created_at)}</small>{order.scheduled_for && <small>Para {diaYHora(order.scheduled_for)}</small>}</td>
-                    <td data-l="Cliente">{order.user_name || 'Desconocido'}<small>{order.user_email}</small></td>
+                    <td data-l="Cliente" className="cliente">{order.user_name || 'Desconocido'}<small>{order.user_email}</small></td>
                     <td data-l="Entrega" className="direccion">{esRetiro(order) ? 'Retiro en el local' : order.street && order.city ? <>{order.street}<small>{order.city}</small></> : 'Sin dirección'}</td>
                     <td className="numero" data-l="Total"><strong>{dinero(order.total)}</strong><small>{paymentStatusText(order) || paymentMethod(order).text}</small><small>{order.item_count || 0} {Number(order.item_count) === 1 ? 'producto' : 'productos'}</small></td>
                     <td data-l="Estado"><span className={`badge ${estado.clase}`}>{estado.texto}</span></td>
@@ -179,9 +190,17 @@ function GestionPedidos() {
         </div>
       )}
 
+      {paginas > 1 && (
+        <nav className="paginas" aria-label="Páginas">
+          <button className="btn btn-outline btn-sm" disabled={pagina === 1} onClick={() => setPagina(pagina - 1)}><Icono nombre="atras" /> Más recientes</button>
+          <span>Página {pagina} de {paginas}</span>
+          <button className="btn btn-outline btn-sm" disabled={pagina >= paginas} onClick={() => setPagina(pagina + 1)}>Anteriores <Icono nombre="adelante" /></button>
+        </nav>
+      )}
+
       {showStatusModal && selectedOrder && (
         <Dialogo titulo={`Pedido #${String(selectedOrder.id).slice(0, 8).toUpperCase()}`} confirmar="Cambiar estado" peligro={newStatus === 'cancelled'} ocupado={updating} error={modalError}
-          desactivado={!newStatus || (newStatus === 'cancelled' && !statusNotes.trim())} onCerrar={() => !updating && setShowStatusModal(false)} onEnviar={handleUpdateStatus}>
+          desactivado={!newStatus || (newStatus === 'cancelled' && !statusNotes.trim())} onCerrar={() => setShowStatusModal(false)} onEnviar={handleUpdateStatus}>
           <p className="form-hint">{selectedOrder.user_name}, {dinero(selectedOrder.total)}. Ahora está en «{estadoPedido(selectedOrder.status).texto}».</p>
           <div className="form-group">
             <label className="form-label" htmlFor="nuevo-estado">Nuevo estado</label>

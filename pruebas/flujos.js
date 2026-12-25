@@ -134,10 +134,14 @@ const permisos = [
     const local = (await T.crearLocal(e)).cuenta; const admin = await crearUsuario(e, { role: 'admin' }); const malas = [];
     const listas = [[admin, '/api/notifications'], [admin, '/api/admin/orders'], [admin, '/api/users'], [admin, '/api/admin/settlements'], [admin, '/api/admin/issues'],
       [local, '/api/restaurant/orders?group=history&'], [local, '/api/restaurant/reviews'], [local, '/api/restaurant/settlements']];
-    const raros = ['abc', '-1', '0', '1.5', '9'.repeat(25)].flatMap((v) => ['limit', 'page', 'offset'].map((p) => `${p}=${v}`)).concat('dateFrom=ayer', 'search=%00', 'status=%00');
+    const raros = ['abc', '-1', '0', '1.5', '9'.repeat(25)].flatMap((v) => ['limit', 'page', 'offset'].map((p) => `${p}=${v}`)).concat('dateFrom=ayer', 'dateFrom=0000-01-01', 'search=%00', 'status=%00', 'search[a]=1', 'search=a&search=b');
     for (const [u, lista] of listas) for (const raro of raros) {
       const x = await pedir('GET', `${lista}${lista.includes('?') ? '' : '?'}${raro}`, { token: u.token });
       if (x.estado >= 500 || x.estado === 404) malas.push(`${lista} ${raro.slice(0, 30)} (${x.estado})`);
+    }
+    for (const [ruta, lista] of [['/api/users', 'users'], ['/api/admin/orders', 'orders']]) for (const signo of ['%25', '_']) {
+      const x = ok(await pedir('GET', `${ruta}?search=${signo}`, { token: admin.token }));
+      if (x[lista].some((u) => !`${u.name ?? u.user_name} ${u.email ?? u.user_email}`.includes(decodeURIComponent(signo)))) malas.push(`${ruta} trata ${signo} como comodin`);
     }
     const nulo = await pedir('POST', '/api/auth/login', { cuerpo: { email: 'a\u0000@prueba.invalid', password: CLAVE } });
     if (nulo.estado !== 400) malas.push(`caracter nulo en el cuerpo (${nulo.estado})`);

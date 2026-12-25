@@ -77,6 +77,7 @@ const GestionUsuarios = () => {
       setUsers(data.users);
       setPagination(prev => ({
         ...prev,
+        page: Math.min(prev.page, Math.max(1, data.pagination.totalPages)),
         total: data.pagination.total,
         totalPages: data.pagination.totalPages
       }));

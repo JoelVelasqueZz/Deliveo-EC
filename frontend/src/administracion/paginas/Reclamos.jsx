@@ -21,7 +21,9 @@ function Reclamos() {
 
   const cargar = useCallback(async () => {
     try {
-      setDatos(await adminService.getIssues({ status: estado || undefined, page: pagina }));
+      const leidos = await adminService.getIssues({ status: estado || undefined, page: pagina });
+      if (pagina > 1 && pagina > leidos.pages) { setPagina(Math.max(1, leidos.pages)); return; } // se resolvió lo que quedaba en la última
+      setDatos(leidos);
       setAviso('');
     } catch (error) {
       setAviso(mensajeDe(error, 'No se pudieron cargar los reclamos'));

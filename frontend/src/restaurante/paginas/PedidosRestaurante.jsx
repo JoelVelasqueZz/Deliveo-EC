@@ -10,6 +10,7 @@ import Mensaje from '../../compartido/componentes/Mensaje';
 import { Cargando, Vacio } from '../../compartido/componentes/Vacio';
 import { useEnVivo } from '../../compartido/hooks/useEnVivo';
 import { numeroDe } from '../../pedidos/utilidades/estado-pedido';
+import { avisar } from '../../compartido/utilidades/avisos';
 import { mensajeDe } from '../../compartido/utilidades/formato';
 import './Restaurante.css';
 
@@ -78,7 +79,7 @@ function PedidosRestaurante() {
   }, [sinResponder]);
 
   /** Hace un cambio en un pedido y vuelve a cargar. Devuelve si funcionó. */
-  const hacer = async (order, accion, alFallar = setError) => {
+  const hacer = async (order, accion, alFallar = avisar) => {
     setOcupado(order.id);
     try {
       await accion();

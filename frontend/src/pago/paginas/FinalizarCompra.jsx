@@ -380,7 +380,7 @@ function FinalizarCompra() {
             {showPaymentForm && quote && (
               <div className="pagar-tarjeta" ref={zonaTarjeta} tabIndex={-1} role="group" aria-label="Pago con tarjeta">
                 <PagoTarjeta amount={quote.total} onPay={handleCardPayment} onDone={() => goToOrder(paidOrder.current)} />
-                <button type="button" onClick={() => setShowPaymentForm(false)} className="btn btn-ghost btn-block">Volver a la información de entrega</button>
+                <button type="button" onClick={() => { setShowPaymentForm(false); document.querySelector('[name=payment_method]:checked')?.focus(); }} className="btn btn-ghost btn-block">Volver a la información de entrega</button>
               </div>
             )}
           </section>

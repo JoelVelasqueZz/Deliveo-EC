@@ -260,7 +260,7 @@
         {
           "code": "FINDE20",
           "name": "Fin de Semana",
-          "description": "20% OFF sábados y domingos",
+          "description": "20% de descuento sábados y domingos",
           "type": "percentage",
           "value": 20,
           "min_amount": 30,
@@ -271,7 +271,7 @@
         {
           "code": "JUEVES15",
           "name": "Jueves al Máximo",
-          "description": "15% OFF todos los jueves",
+          "description": "15% de descuento todos los jueves",
           "type": "percentage",
           "value": 15,
           "min_amount": 25,
@@ -282,7 +282,7 @@
         {
           "code": "LUNES15",
           "name": "Lunes Feliz",
-          "description": "15% OFF todos los lunes",
+          "description": "15% de descuento todos los lunes",
           "type": "percentage",
           "value": 15,
           "min_amount": 25,
@@ -293,7 +293,7 @@
         {
           "code": "MARTES15",
           "name": "Martes Especial",
-          "description": "15% OFF todos los martes",
+          "description": "15% de descuento todos los martes",
           "type": "percentage",
           "value": 15,
           "min_amount": 25,
@@ -304,7 +304,7 @@
         {
           "code": "MIERCOLES15",
           "name": "Miércoles de Ofertas",
-          "description": "15% OFF todos los miércoles",
+          "description": "15% de descuento todos los miércoles",
           "type": "percentage",
           "value": 15,
           "min_amount": 25,
@@ -426,7 +426,7 @@
         {
           "code": "COMETA10",
           "name": "Bienvenida Cometa",
-          "description": "10% OFF en pedidos desde $10",
+          "description": "10% de descuento en pedidos desde $10",
           "type": "percentage",
           "value": 10,
           "min_amount": 10,
@@ -660,7 +660,7 @@
         {
           "code": "MARINO15",
           "name": "Marea baja",
-          "description": "15% OFF desde $20",
+          "description": "15% de descuento desde $20",
           "type": "percentage",
           "value": 15,
           "min_amount": 20,
@@ -779,7 +779,7 @@
     {
       "code": "PRIMERA20",
       "name": "Primera Compra",
-      "description": "20% OFF en tu primer pedido",
+      "description": "20% de descuento en tu primer pedido",
       "type": "percentage",
       "value": 20,
       "trigger_type": "first_purchase",

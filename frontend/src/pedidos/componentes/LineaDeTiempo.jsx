@@ -4,8 +4,8 @@ import { fechaCorta, fechaYHora, diaYHora, hora } from '../../compartido/utilida
 const ORDEN = ['pending', 'scheduled', 'placed', 'confirmed', 'preparing', 'ready', 'delivering', 'delivered'];
 
 /** Los pasos de un pedido según su tipo, con la hora a la que ocurrió cada uno. */
-const pasosDe = (o) => [
-  ['pending', 'Hiciste el pedido', o.created_at],
+const pasosDe = (o, propio) => [
+  ['pending', propio ? 'Hiciste el pedido' : 'Pedido hecho', o.created_at],
   ...(esAnterior(o) ? [['confirmed', 'Pedido confirmado', o.confirmed_at]] : [
     ...(['card', 'transfer'].includes(o.payment_method) ? [['scheduled', 'Pago aprobado', o.payment_confirmed_at]] : []),
     ...(o.scheduled_for ? [['scheduled', 'Programado', null, `Para ${diaYHora(o.scheduled_for)}`]] : []),
@@ -17,11 +17,11 @@ const pasosDe = (o) => [
   ['delivered', 'Entregado', o.delivered_at]
 ];
 
-function LineaDeTiempo({ order }) {
+function LineaDeTiempo({ order, propio }) {
   const cancelado = order.status === 'cancelled';
   const actual = ORDEN.indexOf(order.status);
   const hecho = (estado, fecha) => (cancelado ? Boolean(fecha) : ORDEN.indexOf(estado) <= actual);
-  const pasos = pasosDe(order).filter(([estado, , fecha]) => !cancelado || hecho(estado, fecha));
+  const pasos = pasosDe(order, propio).filter(([estado, , fecha]) => !cancelado || hecho(estado, fecha));
   // La fecha solo hace falta si no es la del pedido
   const cuando = (fecha) => (fecha && fechaCorta(fecha) === fechaCorta(order.created_at) ? hora(fecha) : fechaYHora(fecha));
   const paso = (titulo, completo, texto, clase = '') => (

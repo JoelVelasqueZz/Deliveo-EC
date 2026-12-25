@@ -92,9 +92,9 @@ const getAllUsers = async (req, res) => {
     }
 
     // Búsqueda por nombre o email
-    if (search && search.trim().length > 0) {
-      query += ` AND (LOWER(name) LIKE $${paramCount} OR LOWER(email) LIKE $${paramCount})`;
-      values.push(`%${search.toLowerCase()}%`);
+    if (typeof search === 'string' && search.trim()) {
+      query += ` AND (strpos(LOWER(name), $${paramCount}) > 0 OR strpos(LOWER(email), $${paramCount}) > 0)`;
+      values.push(search.toLowerCase());
       paramCount++;
     }
 

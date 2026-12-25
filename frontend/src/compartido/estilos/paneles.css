@@ -25,6 +25,7 @@
 
   .filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); align-items: end; gap: 12px; margin-bottom: 16px; }
   .filtros .form-group { margin: 0; }
+  .filtros .form-input { height: 46px; } /* las fechas miden más por dentro */
   .paginas { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; margin-top: 18px; color: var(--gris); }
 
   /* Una lista de cosas con sus acciones a la derecha */
@@ -107,9 +108,17 @@
   .reclamos-datos dd { overflow-wrap: anywhere; }
   .reclamos-datos small { display: block; color: var(--gris); }
   .reclamos-datos .todo { grid-column: 1 / -1; }
+  @media (max-width: 599px) { .reclamos-datos { grid-template-columns: minmax(0, 1fr); } }
 }
 @layer paginas {
-  @media (min-width: 900px) { .data-table .direccion { min-width: 200px; } }
+  @media (min-width: 900px) {
+    .data-table .direccion { min-width: 200px; }
+    .data-table .cliente { min-width: 170px; overflow-wrap: anywhere; }
+    .filtros { display: flex; flex-wrap: wrap; }
+    .filtros > * { flex: 1 1 150px; }
+    .filtros > .ancho { flex-basis: 230px; }
+    .filtros > .btn { flex: 0 0 150px; }
+  }
   .data-table .cuando { white-space: nowrap; }
   .usuario { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .usuario > div { min-width: 0; overflow-wrap: anywhere; }

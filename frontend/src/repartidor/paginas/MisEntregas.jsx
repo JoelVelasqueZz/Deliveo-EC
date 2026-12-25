@@ -8,7 +8,7 @@ import Mensaje from '../../compartido/componentes/Mensaje';
 import { Cargando, Vacio } from '../../compartido/componentes/Vacio';
 import EntradaPin from '../../pedidos/componentes/EntradaPin';
 import { useEnVivo } from '../../compartido/hooks/useEnVivo';
-import { preguntar } from '../../compartido/utilidades/avisos';
+import { avisar, preguntar } from '../../compartido/utilidades/avisos';
 import { dinero, diaYHora, mensajeDe } from '../../compartido/utilidades/formato';
 import { paymentToCollect } from '../../pedidos/utilidades/pago-pedido';
 import { ENTREGA } from '../../pedidos/utilidades/estado-pedido';
@@ -21,7 +21,6 @@ const MisEntregas = () => {
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(null);
   const [error, setError] = useState('');
-  const [aviso, setAviso] = useState('');
 
   const fetchDeliveries = useCallback(async () => {
     try {
@@ -40,14 +39,13 @@ const MisEntregas = () => {
   const hacer = async (orderId, accion, mensaje) => {
     setProcessing(orderId);
     setError('');
-    setAviso('');
     try {
       await accion();
-      setAviso(mensaje);
+      avisar(mensaje, 'bien');
       return true;
     } catch (error) {
       console.error('Error al actualizar la entrega:', error?.message);
-      setError(mensajeDe(error, 'No se pudo actualizar la entrega'));
+      avisar(mensajeDe(error, 'No se pudo actualizar la entrega'));
       return false;
     } finally {
       await fetchDeliveries();
@@ -96,7 +94,6 @@ const MisEntregas = () => {
     <div className="panel-page reparto">
       <header className="panel-cabeza"><h1>Mis entregas</h1></header>
       {error && <Mensaje tipo="error">{error}</Mensaje>}
-      {aviso && <Mensaje tipo="success">{aviso}</Mensaje>}
 
       {activeDeliveries.length > 0 && (
         <>

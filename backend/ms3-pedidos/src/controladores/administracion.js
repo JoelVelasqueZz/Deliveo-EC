@@ -111,11 +111,11 @@ const getAllOrders = async (req, res) => {
     if (refunds === 'true') filtros += " AND o.payment_status IN ('refund_pending', 'refund_review')";
 
     // Búsqueda por número de pedido, nombre o correo del cliente
-    if (search && search.trim()) {
+    if (typeof search === 'string' && search.trim()) {
       const buscado = search.trim().replace(/^#/, '').toLowerCase();
       const { ids: clientes } = await pedir('auth', '/usuarios/buscar', { metodo: 'POST', cuerpo: { texto: buscado } });
       values.push(clientes);
-      filtrar(`(o.id::text ILIKE ? OR o.user_id = ANY($${values.length}::uuid[]))`, `%${buscado}%`);
+      filtrar(`(strpos(o.id::text, ?) > 0 OR o.user_id = ANY($${values.length}::uuid[]))`, buscado);
     }
 
     if (dateFrom) filtrar('o.created_at >= ?::date', dateFrom);
@@ -139,6 +139,7 @@ const getAllOrders = async (req, res) => {
       orders: orders.map((o) => ({
         ...paraAdmin(o),
         item_count: o.item_count,
+        ...(o.payment_method === 'transfer' && o.status === 'pending' && { has_receipt: comprobantes.existe(o.id) }),
         user_name: o.user_name ?? 'Usuario desconocido',
         user_email: o.user_email ?? 'N/A',
         delivery_person_name: o.delivery_person_name,

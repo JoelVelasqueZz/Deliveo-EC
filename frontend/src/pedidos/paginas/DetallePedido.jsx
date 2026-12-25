@@ -29,6 +29,8 @@ const TITULARES = {
   pending: 'Falta el pago', scheduled: 'Tu pedido está programado', placed: 'Esperando al restaurante', confirmed: 'Pedido confirmado', preparing: 'Lo están preparando',
   ready: 'Ya está listo', delivering: 'Va en camino', delivered: 'Pedido entregado', cancelled: 'Pedido cancelado'
 };
+// Lo mismo para quien no hizo el pedido
+const TITULARES_ADMIN = { pending: 'Pendiente de pago', scheduled: 'Pedido programado' };
 const TONOS = { placed: 'nueva', confirmed: 'nueva', preparing: 'activa', ready: 'lista', delivering: 'activa' };
 
 function DetallePedido() {
@@ -140,6 +142,9 @@ function DetallePedido() {
   const retiro = esRetiro(order);
   const isOwner = !isAdmin || order.user_id === user.id; // a los demás el servidor solo les da los suyos
   const awaitingPayment = order.status === 'pending' && !['completed', 'refunded'].includes(order.payment_status) && !(order.scheduled_for && new Date(order.scheduled_for) < new Date());
+  const enRevision = order.status === 'pending' && order.has_receipt;
+  const titular = isOwner ? (enRevision ? 'Revisando tu pago' : TITULARES[order.status])
+    : (enRevision ? 'Pago por confirmar' : TITULARES_ADMIN[order.status] ?? TITULARES[order.status]);
   const discount = parseFloat(order.discount_amount || 0);
   const llegada = !order.scheduled_for && ['preparing', 'ready', 'delivering'].includes(order.status) && order.estimated_delivery
     && diaYHora(retiro ? order.estimated_ready_at : order.estimated_delivery);
@@ -149,12 +154,12 @@ function DetallePedido() {
       <Link to={isAdmin && !isOwner ? '/admin/orders' : '/orders'} className="volver"><Icono nombre="atras" /> {isAdmin && !isOwner ? 'Gestión de pedidos' : 'Mis pedidos'}</Link>
 
       <header className="pedido-cabeza">
-        <h1>{order.status === 'pending' && order.has_receipt ? 'Revisando tu pago' : TITULARES[order.status]}</h1>
+        <h1>{titular}</h1>
         {llegada && <p>{retiro ? 'Estará listo' : 'Llega'} aproximadamente <strong>{llegada}</strong></p>}
         {order.scheduled_for && !['delivered', 'cancelled'].includes(order.status) && <p>Para <strong>{diaYHora(order.scheduled_for)}</strong></p>}
         {order.status === 'delivered' && order.delivered_at && <p>{fechaYHora(order.delivered_at)}</p>}
         {order.status === 'cancelled' && (order.cancel_reason || order.cancelled_by) && (
-          <p>Lo canceló {QUIEN_CANCELO[order.cancelled_by] ?? 'el sistema'}{order.cancel_reason ? <>: <strong>{order.cancel_reason}</strong></> : '.'} {['refunded', 'refund_pending'].includes(order.payment_status) && 'Tu dinero se devuelve completo.'}</p>
+          <p>Lo canceló {QUIEN_CANCELO[order.cancelled_by] ?? 'el sistema'}{order.cancel_reason ? <>: <strong>{order.cancel_reason}</strong></> : '.'} {['refunded', 'refund_pending'].includes(order.payment_status) && `${isOwner ? 'Tu' : 'El'} dinero se devuelve completo.`}</p>
         )}
       </header>
 
@@ -215,7 +220,7 @@ function DetallePedido() {
               <div className="pedido-dato">
                 <Icono nombre="moto" />
                 <div>
-                  <h2>{order.status === 'ready' ? 'Repartidor asignado' : 'Tu repartidor'}</h2>
+                  <h2>{order.status === 'ready' ? 'Repartidor asignado' : isOwner ? 'Tu repartidor' : 'Repartidor'}</h2>
                   <p>{order.delivery_person_name || (order.status === 'ready' ? 'Asignado' : 'En camino')}</p>
                   {order.status === 'delivering' && order.delivery_person_phone && <p><a href={`tel:${order.delivery_person_phone}`}>{order.delivery_person_phone}</a></p>}
                 </div>
@@ -270,7 +275,7 @@ function DetallePedido() {
 
           <section className="caja">
             <h2>Lo que ha pasado</h2>
-            <LineaDeTiempo order={order} />
+            <LineaDeTiempo order={order} propio={isOwner} />
           </section>
 
           {isOwner && <PedirDeNuevo order={order} className={`btn btn-block ${order.status === 'delivered' && !order.review ? 'btn-secondary' : 'btn-primary'}`} />}
