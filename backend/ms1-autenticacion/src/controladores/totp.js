@@ -28,8 +28,8 @@ const totpController = {
 
       // Generar SECRET único para este usuario
       const secret = speakeasy.generateSecret({
-        name: `Tu Comida Online (${user.email})`,
-        issuer: 'Tu Comida Online',
+        name: `Deliveo EC (${user.email})`,
+        issuer: 'Deliveo EC',
         length: 32
       });
 

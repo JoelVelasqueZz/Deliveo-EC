@@ -120,6 +120,16 @@ const permisos = [
     const r = await pedir('GET', '/api/reports/sales?startDate=zzz&endDate=zzz', { token: a.token });
     return [r.estado >= 400 && !r.datos.details && !/sintaxis|syntax|timestamp/i.test(r.texto), `HTTP ${r.estado} ${r.texto}`];
   }],
+  ['P8', 'Un identificador inventado nunca provoca un error interno, en ninguna ruta ni con ningun rol', async (e) => {
+    const rutas = todasLasRutas(e.backend).filter((r) => r.ruta.includes(ID));
+    const cuentas = [await crearUsuario(e), await crearUsuario(e, { role: 'delivery' }), (await T.crearLocal(e)).cuenta, await crearUsuario(e, { role: 'admin' })];
+    const malas = new Set();
+    for (const r of rutas) for (const id of ['no-es-un-id', `${ID}0`, '%00']) await Promise.all(cuentas.map(async (u) => {
+      const x = await pedir(r.metodo, `http://127.0.0.1:${PUERTOS[r.servicio]}${r.ruta.replaceAll(ID, id)}`, { token: u.token, ...cuerpoDe(r) });
+      if (x.estado >= 500 || x.estado < 400) malas.add(`${r.metodo} ${r.ruta.replaceAll(ID, ':id')} con ${id} (${u.role} ${x.estado})`);
+    }));
+    return [malas.size === 0 && rutas.length > 30, malas.size ? `${malas.size}: ${[...malas].join('; ')}` : `${rutas.length} rutas`];
+  }],
 ];
 
 const flujos = [

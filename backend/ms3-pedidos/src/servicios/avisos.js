@@ -73,7 +73,7 @@ const enviarCorreo = async (order, evento, titulo, mensaje) => {
   const enlace = `${FRONTEND_URL}/orders/${order.id}`;
   await enviar({
     para: cliente.email,
-    asunto: `${titulo} #${numero(order.id)} - DELIVEO EC`,
+    asunto: `${titulo} #${numero(order.id)} - Deliveo EC`,
     texto: [`Hola ${cliente.name}:`, `${mensaje}.`, lineas.join('\n'), `Ver el pedido: ${enlace}`].filter(Boolean).join('\n\n'),
     html: `<p>Hola ${escapar(cliente.name)}:</p><p>${escapar(mensaje)}.</p>`
       + (lineas.length ? `<p>${lineas.map(escapar).join('<br>')}</p>` : '')

@@ -3,12 +3,14 @@ const router = express.Router();
 const paymentController = require('../controladores/pagos');
 const authMiddleware = require('../intermediarios/verificar-sesion');
 const adminMiddleware = require('../intermediarios/verificar-rol');
+const { exigirUuid } = require('../servicios/interno');
 
 // Webhook (sin sesión: pide PAYMENT_WEBHOOK_SECRET)
 router.post('/webhook', paymentController.paymentWebhook);
 
 // Rutas protegidas
 router.use(authMiddleware);
+exigirUuid(router, 'id', 'orderId');
 
 // Procesar pago
 router.post('/', paymentController.processPayment);

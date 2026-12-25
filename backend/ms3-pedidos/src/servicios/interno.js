@@ -73,4 +73,9 @@ const rechazar = (codigo, mensaje) => Object.assign(new Error(mensaje), { codigo
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const esUuid = (valor) => typeof valor === 'string' && UUID.test(valor);
 
-module.exports = { pedir, exigirClaveInterna, responderFallo, ruta, rechazar, esUuid, ServicioNoDisponible, RespuestaInterna };
+/** Un identificador con otra forma no existe: se responde 404 aquí, antes de que PostgreSQL falle al leerlo. */
+const exigirUuid = (router, ...parametros) => parametros.forEach((parametro) => {
+  router.param(parametro, (req, res, next, valor) => (esUuid(valor) ? next() : res.status(404).json({ error: 'No encontrado' })));
+});
+
+module.exports = { pedir, exigirClaveInterna, responderFallo, ruta, rechazar, esUuid, exigirUuid, ServicioNoDisponible, RespuestaInterna };

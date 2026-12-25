@@ -11,7 +11,7 @@ const MAXIMO = 5 * 1024 * 1024;
 const BANCO = {
   bank: 'Banco Simulado S.A.',
   accountNumber: '1234-5678-9012-3456',
-  accountHolder: 'DELIVEO EC'
+  accountHolder: 'Deliveo EC'
 };
 
 const FormularioTransferencia = ({ amount, orderId, hasReceipt, onUploaded }) => {

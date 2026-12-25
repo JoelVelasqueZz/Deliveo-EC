@@ -7,12 +7,10 @@ const productos = require('../controladores/productos');
 const extras = require('../controladores/extras');
 const authMiddleware = require('../intermediarios/verificar-sesion');
 const { suRestaurante } = require('../intermediarios/alcance');
-const { esUuid } = require('../servicios/interno');
+const { exigirUuid } = require('../servicios/interno');
 
 router.use(authMiddleware, suRestaurante);
-for (const parametro of ['id', 'productId']) {
-  router.param(parametro, (req, res, next, valor) => (esUuid(valor) ? next() : res.status(404).json({ error: 'No encontrado' })));
-}
+exigirUuid(router, 'id', 'productId');
 
 // Ficha, horario, pausa y cocina ocupada
 router.get('/profile', restaurantes.getMyRestaurant);

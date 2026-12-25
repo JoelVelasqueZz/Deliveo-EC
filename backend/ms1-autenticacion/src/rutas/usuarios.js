@@ -4,6 +4,9 @@ const userController = require('../controladores/usuarios');
 const cuentasRestaurante = require('../controladores/cuentas-restaurante');
 const authMiddleware = require('../intermediarios/verificar-sesion');
 const { isAdmin } = require('../intermediarios/verificar-rol');
+const { exigirUuid } = require('../servicios/interno');
+
+exigirUuid(router, 'id');
 
 // ============================================
 // RUTAS DE GESTIÓN DE USUARIOS (Solo Admin)

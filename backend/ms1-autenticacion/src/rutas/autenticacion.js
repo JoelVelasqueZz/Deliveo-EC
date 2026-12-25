@@ -5,6 +5,9 @@ const authMiddleware = require('../intermediarios/verificar-sesion');
 const passport = require('../configuracion/passport');
 const { isAdmin } = require('../intermediarios/verificar-rol');
 const googleController = require('../controladores/google');
+const { exigirUuid } = require('../servicios/interno');
+
+exigirUuid(router, 'userId');
 // ============================================
 // RUTAS PÚBLICAS (sin autenticación)
 // ============================================
