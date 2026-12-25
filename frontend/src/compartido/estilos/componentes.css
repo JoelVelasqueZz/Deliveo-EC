@@ -7,7 +7,7 @@
   .numeros { font-variant-numeric: tabular-nums; }
 
   /* ---------- Botones: uno principal por zona ---------- */
-  .btn {
+  .btn { overflow-wrap: normal;
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     min-height: 44px; padding: 10px 18px;
     font-weight: 600; line-height: 1.2; text-align: center; text-decoration: none;
@@ -60,6 +60,7 @@
 
   /* ---------- Avisos que se van solos ---------- */
   .avisos { position: fixed; z-index: 70; right: 0; bottom: calc(var(--barra-abajo) + 16px); left: 0; display: grid; justify-items: center; gap: 8px; padding-inline: 16px; pointer-events: none; }
+  .ventana > .avisos { top: 16px; bottom: auto; } /* abajo taparía los botones de la ventana */
   .aviso { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 460px; padding: 8px 8px 8px 16px; color: var(--blanco); background: var(--tinta); border-radius: var(--r-2); box-shadow: var(--sombra); pointer-events: auto; animation: subir 180ms var(--salida); }
   .aviso p { flex: 1; padding-block: 6px; }
   .aviso > .icono { color: var(--maracuya); }
@@ -97,6 +98,7 @@
   .opcion:disabled, .opcion.disabled { color: var(--gris); background: var(--panel); }
   .opcion > .icono { font-size: 1.25rem; color: var(--mora); }
   .opcion strong { display: block; font-weight: 600; }
+  .opcion strong, .opcion small, .ventana-cuerpo, .comanda { overflow-wrap: anywhere; }
   .opcion small { display: block; color: var(--gris); }
   .opcion.disabled { cursor: not-allowed; }
   .opcion.disabled :is(strong, small, .icono) { color: var(--gris); }

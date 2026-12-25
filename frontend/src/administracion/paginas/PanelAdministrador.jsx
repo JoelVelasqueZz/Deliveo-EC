@@ -73,7 +73,7 @@ function PanelAdministrador() {
       <header className="panel-cabeza">
         <div>
           <h1>Hola, {user.name}</h1>
-          <p>{pendientes.length ? 'Esto te espera hoy' : 'No hay nada pendiente'}</p>
+          {!error && <p>{pendientes.length ? 'Esto te espera hoy' : 'Sin reclamos, devoluciones ni liquidaciones por atender'}</p>}
         </div>
       </header>
       {error && <Mensaje tipo="error">{error}</Mensaje>}
@@ -84,13 +84,13 @@ function PanelAdministrador() {
         </div>
       )}
 
-      <dl className="cifras">
+      {!error && <dl className="cifras">
         <div><dt>Pedidos en total</dt><dd>{stats.totalOrders}</dd></div>
-        <div><dt>Por aceptar</dt><dd>{stats.pendingOrders}</dd></div>
+        <div><dt>Pedidos pendientes</dt><dd>{stats.pendingOrders}</dd></div>
         <div><dt>Ingresos totales</dt><dd>{dinero(stats.totalRevenue)}</dd></div>
         <div><dt>Comisión de la plataforma</dt><dd>{dinero(stats.commission)}</dd></div>
         <div><dt>Usuarios</dt><dd>{stats.totalUsers}</dd></div>
-      </dl>
+      </dl>}
 
       <nav className="accesos" aria-label="Secciones">
         {SECCIONES.map(([ruta, icono, nombre, detalle]) => <Link key={ruta} to={ruta}><Icono nombre={icono} /><span><strong>{nombre}</strong><small>{detalle}</small></span></Link>)}

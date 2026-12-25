@@ -29,7 +29,7 @@ function Carrito() {
       <header className="pagina-cabeza">
         <div>
           <h1>Tu carrito</h1>
-          <p>De <Link to={`/restaurants/${restaurant.id}`}>{restaurant.name}</Link></p>
+          <p>{cartItems.length} {cartItems.length === 1 ? 'producto' : 'productos'} de <Link to={`/restaurants/${restaurant.id}`}>{restaurant.name}</Link></p>
         </div>
         <button type="button" onClick={clearCart} className="btn btn-ghost btn-sm"><Icono nombre="borrar" /> Vaciar carrito</button>
       </header>

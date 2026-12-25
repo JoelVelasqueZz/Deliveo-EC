@@ -378,7 +378,7 @@
               "name": "Rollitos primavera (4 unidades)",
               "description": "Masa crujiente rellena de verduras, con salsa agridulce",
               "price": 3.25,
-              "image_url": null,
+              "image_url": "/imagenes/productos/rollitos-primavera.webp",
               "preparation_time": 10,
               "calories": 340,
               "extras": [
@@ -469,7 +469,7 @@
               "name": "Bowl de pollo a la plancha",
               "description": "Arroz integral, pollo, brócoli y salsa de yogur",
               "price": 7.25,
-              "image_url": null,
+              "image_url": "/imagenes/productos/bowl-pollo.webp",
               "preparation_time": 12,
               "calories": 560,
               "extras": [
@@ -629,7 +629,7 @@
               "name": "Encebollado",
               "description": "Caldo de albacora con yuca y cebolla curtida",
               "price": 4.5,
-              "image_url": null,
+              "image_url": "/imagenes/productos/encebollado.webp",
               "preparation_time": 8,
               "calories": 430,
               "extras": [

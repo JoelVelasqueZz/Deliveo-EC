@@ -16,7 +16,7 @@ export const paymentStatusText = (order) => {
   if (order.payment_status === 'not_received') return 'El dinero no llegó';
   if (order.status === 'cancelled') return 'No se cobró';
   if (order.payment_method === 'cash') return order.status === 'delivered' ? 'Pagado' : 'Se paga al recibir';
-  if (order.status === 'pending') return 'Pendiente de pago';
+  if (order.status === 'pending') return order.has_receipt ? 'Pago en revisión' : 'Pendiente de pago';
   return null; // pedidos antiguos: no consta
 };
 

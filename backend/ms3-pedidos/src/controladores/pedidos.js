@@ -221,7 +221,10 @@ const getUserOrders = async (req, res) => {
     );
     const orders = await conPersonas(rows, { delivery_person_id: { delivery_person_name: 'name', delivery_person_phone: 'phone' } });
     res.json({
-      orders: orders.map((o) => ({ ...paraCliente(o), delivery_person_name: o.delivery_person_name, delivery_person_phone: o.delivery_person_phone })),
+      orders: orders.map((o) => ({
+        ...paraCliente(o), delivery_person_name: o.delivery_person_name, delivery_person_phone: o.delivery_person_phone,
+        ...(o.payment_method === 'transfer' && o.status === 'pending' && { has_receipt: comprobantes.existe(o.id) })
+      })),
       total: orders.length
     });
   } catch (error) {

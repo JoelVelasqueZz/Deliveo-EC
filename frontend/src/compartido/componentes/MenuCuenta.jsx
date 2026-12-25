@@ -49,7 +49,11 @@ export function MenuCuenta({ arriba }) {
   useEffect(() => { setAbierto(false); }, [pathname]);
   useEffect(() => {
     if (!abierto) return;
-    const fuera = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : !ref.current?.contains(e.target)) setAbierto(false); };
+    const fuera = (e) => {
+      if (e.type === 'keydown' ? e.key !== 'Escape' : ref.current?.contains(e.target)) return;
+      if (e.type === 'keydown' && ref.current?.contains(document.activeElement)) ref.current.querySelector('button').focus();
+      setAbierto(false);
+    };
     document.addEventListener('mousedown', fuera);
     document.addEventListener('keydown', fuera);
     return () => { document.removeEventListener('mousedown', fuera); document.removeEventListener('keydown', fuera); };

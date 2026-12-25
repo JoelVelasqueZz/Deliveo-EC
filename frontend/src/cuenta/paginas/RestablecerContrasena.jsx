@@ -17,6 +17,7 @@ function RestablecerContrasena() {
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [sinRespuesta, setSinRespuesta] = useState(false);
 
   // Verificar token al montar
   useEffect(() => {
@@ -31,7 +32,8 @@ function RestablecerContrasena() {
         const data = await passwordResetService.verifyToken(token);
         setEmail(data.email);
       } catch (err) {
-        setError(err.response?.data?.error || 'Token inválido o expirado');
+        setSinRespuesta(!err.response || err.response.status >= 500);
+        setError(err.response?.data?.error || 'No pudimos comprobarlo. Revisa tu conexión e inténtalo de nuevo');
       } finally {
         setVerifying(false);
       }
@@ -73,9 +75,16 @@ function RestablecerContrasena() {
 
   if (verifying) return <Cargando texto="Comprobando el enlace..." />;
 
+  if (sinRespuesta) {
+    return (
+      <Acceso titulo="No pudimos abrir el enlace" texto={error}>
+        <button type="button" onClick={() => window.location.reload()} className="btn btn-primary btn-lg btn-block acceso-otro">Intentar de nuevo</button>
+      </Acceso>
+    );
+  }
   if (error && !email) {
     return (
-      <Acceso titulo="Este enlace ya no sirve" texto="Caducó o ya se usó. Pide otro y te llegará al correo.">
+      <Acceso titulo={token ? 'Este enlace ya no sirve' : 'El enlace está incompleto'} texto={token ? 'Caducó o ya se usó. Pide otro y te llegará al correo.' : `${error}, o pide otro.`}>
         <Link to="/forgot-password" className="btn btn-primary btn-lg btn-block acceso-otro">Pedir otro enlace</Link>
       </Acceso>
     );

@@ -3,9 +3,8 @@ const resenas = require('../servicios/resenas');
 const reclamos = require('../servicios/reclamos');
 const { repetir } = require('../servicios/repetir');
 const { enviarArchivo } = require('../servicios/comprobantes');
-const { ruta, rechazar, esUuid } = require('../servicios/interno');
+const { ruta, rechazar, esUuid, paginaDe } = require('../servicios/interno');
 
-const paginaDe = (req) => Math.max(1, parseInt(req.query.page) || 1);
 
 const createReview = ruta(async (req) => {
   await resenas.calificar(req.params.id, req.user.userId, req.body);

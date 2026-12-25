@@ -17,14 +17,11 @@ Descripción base, igual para todas para que parezcan de la misma sesión de fot
 | Restaurante | Plato | Archivo | `[PLATO]` |
 | --- | --- | --- | --- |
 | Palillo Cometa | Arroz con verduras al wok | `arroz-verduras.webp` | a white bowl of wok-fried rice with broccoli, carrot, bell pepper and spring onion |
-| Palillo Cometa | Rollitos primavera | `rollitos-primavera.webp` | a white plate with four golden crispy spring rolls and a small bowl of sweet red sauce |
 | Palillo Cometa | Wantán frito | `wantan-frito.webp` | a white plate with eight crispy fried wontons and a small bowl of dipping sauce |
 | Palillo Cometa | Té frío de jazmín | `te-jazmin.webp` | a clear glass of iced jasmine tea with ice cubes and a few white jasmine flowers |
-| Brote Contento | Bowl de pollo a la plancha | `bowl-pollo.webp` | a white bowl with sliced grilled chicken breast, brown rice, green leaves, cucumber and carrot arranged in sections |
 | Brote Contento | Ensalada de la huerta | `ensalada-huerta.webp` | a white bowl of garden salad with lettuce, tomato, cucumber, radish and carrot |
 | Brote Contento | Ensalada tibia de vegetales | `ensalada-tibia.webp` | a white plate of warm roasted vegetables with zucchini, eggplant, bell pepper and herbs |
 | Limón Marinero | Ceviche de pescado | `ceviche-pescado.webp` | a white bowl of white fish ceviche in lime juice with red onion, cilantro and chili slices |
-| Limón Marinero | Encebollado | `encebollado.webp` | a white bowl of Ecuadorian encebollado, tuna and cassava soup topped with pickled red onion and cilantro |
 | Dulce Trasnoche | Waffle con frutas | `waffle-frutas.webp` | a white plate with a golden waffle topped with strawberries, banana and blueberries |
 | Dulce Trasnoche | Café pasado | `cafe-pasado.webp` | a white ceramic cup of black filter coffee on a saucer |
 | Dulce Trasnoche | Capuchino | `capuchino.webp` | a white ceramic cup of cappuccino with milk foam on a saucer |

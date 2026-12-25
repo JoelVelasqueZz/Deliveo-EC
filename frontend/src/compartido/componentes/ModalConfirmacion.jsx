@@ -6,7 +6,7 @@ function ModalConfirmacion({ titulo, children, confirmar, cancelar = 'Cancelar',
     <Ventana titulo={titulo} ancho="corta" onCerrar={onCancelar} pie={(
       <>
         <button type="button" className="btn btn-secondary" onClick={onCancelar} disabled={ocupado}>{cancelar}</button>
-        <button type="button" className={`btn ${peligro ? 'btn-danger' : 'btn-primary'}`} onClick={onConfirmar} disabled={ocupado} autoFocus>{confirmar}</button>
+        <button type="button" className={`btn ${peligro ? 'btn-danger' : 'btn-primary'}`} onClick={onConfirmar} disabled={ocupado} data-foco>{confirmar}</button>
       </>
     )}>
       {children}

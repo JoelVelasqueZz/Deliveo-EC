@@ -45,6 +45,7 @@ function EditorCupones({ cupones, restaurantes }) {
   const cargar = useCallback(async () => {
     try {
       setLista((await cupones.getAll()).coupons);
+      setAviso('');
     } catch (err) {
       setAviso(mensajeDe(err, 'No se pudieron cargar los cupones'));
     }

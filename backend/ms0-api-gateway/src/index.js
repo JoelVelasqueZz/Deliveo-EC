@@ -29,7 +29,10 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'Last-Event-ID']
 }));
 
-app.use(express.json());
+// PostgreSQL no admite el carácter nulo en un texto. Ninguna petición de la app lo lleva
+const sinNulos = (clave, valor) => { if (typeof valor === 'string' && valor.includes('\0')) throw new SyntaxError('carácter nulo'); return valor; };
+app.use((req, res, next) => (req.originalUrl.includes('%00') ? res.status(400).json({ error: 'Petición inválida' }) : next()));
+app.use(express.json({ reviver: sinNulos }));
 
 // Registro de peticiones: nunca el cuerpo ni la query, que llevan contraseñas y códigos.
 const ocultarTokens = (ruta) => ruta.replace(/[0-9a-f]{32,}/gi, '[oculto]');

@@ -6,7 +6,8 @@ const { anotarCambio } = require('../servicios/eventos-vivo');
 const { notificar } = require('../servicios/avisos');
 const { paraAdmin } = require('../servicios/vistas');
 const { conPersonas } = require('../servicios/usuarios');
-const { pedir, responderFallo, esUuid } = require('../servicios/interno');
+const { pedir, responderFallo, esUuid, enteroEntre } = require('../servicios/interno');
+const { esFecha } = require('../servicios/fechas');
 const comprobantes = require('../servicios/comprobantes');
 
 // ============================================
@@ -90,7 +91,10 @@ const getDashboardStats = async (req, res) => {
 // ============================================
 const getAllOrders = async (req, res) => {
   try {
-    const { status, search, dateFrom, dateTo, restaurant_id: restaurantId, refunds, limit = 50, offset = 0 } = req.query;
+    const { status, search, dateFrom, dateTo, restaurant_id: restaurantId, refunds } = req.query;
+    const limit = enteroEntre(req.query.limit, 1, 200, 50);
+    const offset = enteroEntre(req.query.offset, 0, 10000000, 0);
+    if ([dateFrom, dateTo].some((f) => f && !esFecha(f))) return res.status(400).json({ error: 'La fecha no es válida' });
 
     let filtros = '';
     const values = [];
@@ -119,7 +123,7 @@ const getAllOrders = async (req, res) => {
 
     const countResult = await pool.query(`SELECT COUNT(*) as total FROM orders o WHERE 1=1${filtros}`, values);
 
-    values.push(parseInt(limit), parseInt(offset));
+    values.push(limit, offset);
     const { rows } = await pool.query(
       `SELECT o.*, (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id)::int AS item_count
        FROM orders o WHERE 1=1${filtros} ORDER BY o.created_at DESC LIMIT $${values.length - 1} OFFSET $${values.length}`, values);
@@ -142,8 +146,8 @@ const getAllOrders = async (req, res) => {
       })),
       pagination: {
         total: parseInt(countResult.rows[0].total),
-        limit: parseInt(limit),
-        offset: parseInt(offset)
+        limit,
+        offset
       }
     });
 

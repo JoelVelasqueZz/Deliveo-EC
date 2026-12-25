@@ -14,6 +14,7 @@
   .inicio-foto > img { width: 100%; height: auto; aspect-ratio: 5 / 4; object-fit: cover; border-radius: var(--r-3) 0 0 var(--r-3); }
   .inicio-comanda { position: absolute; bottom: -34px; left: -44px; width: 330px; color: var(--tinta); transform: rotate(-2deg); }
   .inicio-comanda .comanda-cabeza p:first-child { margin: 0; font: 700 1.5rem / 1.1 var(--letra); font-stretch: 78%; color: var(--tinta); }
+  .inicio-comanda .avance li { font-stretch: 80%; } /* es la comanda más angosta: las cinco etapas en una línea */
 
   .inicio-seccion { padding-top: 64px; }
   .inicio-seccion h2 { font: 700 var(--t-6) / 1.1 var(--letra-titulo); }

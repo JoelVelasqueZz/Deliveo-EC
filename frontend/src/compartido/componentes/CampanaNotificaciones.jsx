@@ -9,7 +9,11 @@ const CampanaNotificaciones = () => {
   const dropdownRef = useRef(null);
 
   useEffect(() => {
-    const fuera = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : !dropdownRef.current?.contains(e.target)) setIsOpen(false); };
+    const fuera = (e) => {
+      if (e.type === 'keydown' ? e.key !== 'Escape' : dropdownRef.current?.contains(e.target)) return;
+      if (e.type === 'keydown' && dropdownRef.current?.contains(document.activeElement)) dropdownRef.current.querySelector('button').focus();
+      setIsOpen(false);
+    };
     document.addEventListener('mousedown', fuera);
     document.addEventListener('keydown', fuera);
     return () => { document.removeEventListener('mousedown', fuera); document.removeEventListener('keydown', fuera); };

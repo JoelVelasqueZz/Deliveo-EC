@@ -56,7 +56,8 @@ function MisPedidos() {
 
   const enCurso = orders.filter((o) => !['delivered', 'cancelled'].includes(o.status));
   const terminados = orders.filter((o) => ['delivered', 'cancelled'].includes(o.status));
-  const donde = (o) => (esRetiro(o) ? 'Retiro en el local' : o.street && o.city ? `${o.street}, ${o.city}` : 'Dirección no especificada');
+  const donde = (o) => (esRetiro(o) ? 'Retiro en el local' : o.street && o.city ? [o.street, o.city, o.postal_code, o.reference].filter(Boolean).join(', ') : 'Dirección no especificada');
+  const porPagar = (o) => o.status === 'pending' && !o.has_receipt;
   const pago = (o) => [paymentMethod(o).text, paymentStatusText(o)?.toLowerCase()].filter(Boolean).join(', ');
 
   return (
@@ -88,14 +89,14 @@ function MisPedidos() {
                 lado={<strong className="pedidos-total">{dinero(o.total)}</strong>}
                 pie={(
                   <>
-                    <Link to={`/orders/${o.id}`} className={`btn ${o.status === 'pending' ? 'btn-primary' : 'btn-outline'}`}>{o.status === 'pending' ? 'Completar el pago' : 'Ver pedido'}</Link>
+                    <Link to={`/orders/${o.id}`} className={`btn ${porPagar(o) ? 'btn-primary' : 'btn-outline'}`}>{porPagar(o) ? 'Completar el pago' : 'Ver pedido'}</Link>
                     {sePuedeCancelar(o) && <button type="button" onClick={() => handleCancelOrder(o.id)} className="btn btn-danger-suave">Cancelar</button>}
                   </>
                 )}>
                 <p className="pedidos-dato"><Icono nombre={esRetiro(o) ? 'tienda' : 'ubicacion'} /> {donde(o)}</p>
                 <p className="pedidos-dato"><Icono nombre={paymentMethod(o).icono} /> {pago(o)}</p>
                 {o.scheduled_for && <Nota icono="calendario">Programado para {diaYHora(o.scheduled_for)}</Nota>}
-                {o.status === 'pending' && <Nota icono="reloj">Falta completar el pago</Nota>}
+                {o.status === 'pending' && <Nota icono="reloj">{o.has_receipt ? 'Recibimos tu comprobante y estamos revisando el pago' : 'Falta completar el pago'}</Nota>}
               </Comanda>
             ))}
           </div>
@@ -111,7 +112,9 @@ function MisPedidos() {
                 <div>
                   <h3><Link to={`/orders/${o.id}`}>{o.restaurant_name || `Pedido ${numeroDe(o)}`}</Link></h3>
                   <p>{o.restaurant_name && `${numeroDe(o)}, `}{fechaYHora(o.created_at)}</p>
+                  <p>{donde(o)}</p>
                   <p>{pago(o)}</p>
+                  {o.scheduled_for && <p>Programado para {diaYHora(o.scheduled_for)}</p>}
                 </div>
                 <div className="pedidos-monto">
                   <strong className="pedidos-total">{dinero(o.total)}</strong>

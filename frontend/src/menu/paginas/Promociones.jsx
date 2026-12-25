@@ -68,8 +68,8 @@ function Promociones() {
   const usado = (c) => c.times_used > 0 && `Ya lo usaste ${veces(c.times_used)}`;
   const grupos = [
     ['Para usar hoy', coupons.filter((c) => c.is_available_today && !c.is_exhausted), (c) => [getValidityText(c), c.min_amount && `Compra mínima de $${c.min_amount}`, quedan(c), usado(c)]],
-    ['Otros días', coupons.filter((c) => !c.is_available_today && !c.is_exhausted), (c) => [getValidityText(c), c.nextAvailableText, quedan(c), usado(c)]],
-    ['Ya usados', coupons.filter((c) => c.is_exhausted), (c) => [`Lo usaste ${c.times_used} de ${veces(c.max_uses_per_user)}`]]
+    ['Otros días', coupons.filter((c) => !c.is_available_today && !c.is_exhausted), (c) => ['No disponible hoy', getValidityText(c), c.nextAvailableText, quedan(c), usado(c)]],
+    ['Ya usados', coupons.filter((c) => c.is_exhausted), (c) => [`Lo usaste ${c.times_used} de ${veces(c.max_uses_per_user)}`, 'No podrás usarlo de nuevo']]
   ];
 
   return (

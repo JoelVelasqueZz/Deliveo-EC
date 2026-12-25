@@ -6,7 +6,7 @@ const { aceptar } = require('../servicios/atencion');
 const { comprobarPin } = require('../servicios/pin');
 const { paraRestaurante, nombreCorto } = require('../servicios/vistas');
 const { conPersonas } = require('../servicios/usuarios');
-const { responderFallo, esUuid } = require('../servicios/interno');
+const { responderFallo, esUuid, paginaDe } = require('../servicios/interno');
 
 // Uno sin pagar no es asunto suyo todavía; uno cancelado, solo si llegó a recibirlo
 const VISIBLE = `status <> 'pending' AND (fulfillment IS NULL OR status = 'scheduled' OR placed_at IS NOT NULL)`;
@@ -24,7 +24,7 @@ const conNombres = async (rows) => (await conPersonas(rows, { user_id: { cliente
 const getOrders = async (req, res) => {
   try {
     const { group = 'active' } = req.query;
-    const pagina = Math.max(1, parseInt(req.query.page) || 1);
+    const pagina = paginaDe(req);
     const POR_PAGINA = 20;
     if (!Object.hasOwn(GRUPOS, group)) return res.status(400).json({ error: 'Lista inválida' });
     const donde = `restaurant_id = $1 AND ${VISIBLE} AND ${GRUPOS[group]}`;

@@ -29,7 +29,7 @@ El pedido se dibuja como una comanda de cocina, la misma en las cuatro cuentas:
 
 ## Probarla con Docker
 
-Es lo más rápido. Necesitas Git y [Docker Desktop](https://www.docker.com/products/docker-desktop/) encendido.
+Es lo más rápido. Necesitas Git y [Docker Desktop](https://www.docker.com/products/docker-desktop/) encendido (en Linux sirve Docker Engine 25 o posterior). Los comandos son los mismos en Windows, Mac y Linux.
 
 ```powershell
 git clone https://github.com/JoelVelasqueZz/Sistema-Comida-Online.git
@@ -53,7 +53,7 @@ Sigue los pasos de [Probar un pedido completo](#probar-un-pedido-completo).
 - No envía correos: los guarda. Para leerlos, `docker compose cp pedidos:/datos/correos correos-pedidos`, y lo mismo con `autenticacion` para los de la cuenta.
 - Solo se abre el puerto 5180 y solo en tu computadora. No usa ningún PostgreSQL que ya tengas.
 
-La contraseña es pública porque las cuentas son de demostración. Para poner otra, define `CLAVE_DEMO` antes del primer arranque.
+La contraseña es pública porque las cuentas son de demostración. Para poner otra, de 8 caracteres o más, define `CLAVE_DEMO` antes del primer arranque.
 
 ## Cómo está hecha
 
@@ -85,7 +85,7 @@ Necesitas:
 - [PostgreSQL](https://www.postgresql.org/download/) 16 o posterior, encendido, y la contraseña de su usuario `postgres`
 - Git
 
-Los comandos son para PowerShell y se ejecutan desde la carpeta del proyecto. Si PowerShell no deja ejecutar `npm`, escribe `npm.cmd`.
+Los comandos son para PowerShell, en Windows, y se ejecutan desde la carpeta del proyecto. En Mac o Linux es más fácil usar Docker. Si PowerShell no deja ejecutar `npm`, escribe `npm.cmd`.
 
 ### 1. Descargar e instalar las dependencias
 

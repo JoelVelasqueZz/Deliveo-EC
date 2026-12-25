@@ -230,6 +230,14 @@ function FinalizarCompra() {
     }
   };
 
+  // El botón está en el resumen y la tarjeta en su paso: se lleva la vista y el teclado hasta ella
+  const zonaTarjeta = useRef(null);
+  useEffect(() => {
+    if (!showPaymentForm || !zonaTarjeta.current) return;
+    zonaTarjeta.current.focus({ preventScroll: true });
+    zonaTarjeta.current.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [showPaymentForm]);
+
   const paidOrder = useRef(null);
   const handleCardPayment = async (card) => {
     const order = await createOrder(); // si falla, el formulario muestra el motivo y no hay pedido
@@ -370,7 +378,7 @@ function FinalizarCompra() {
               { valor: 'transfer', icono: 'banco', nombre: 'Transferencia', detalle: 'Bancaria, con comprobante' }
             ]} />
             {showPaymentForm && quote && (
-              <div className="pagar-tarjeta">
+              <div className="pagar-tarjeta" ref={zonaTarjeta} tabIndex={-1} role="group" aria-label="Pago con tarjeta">
                 <PagoTarjeta amount={quote.total} onPay={handleCardPayment} onDone={() => goToOrder(paidOrder.current)} />
                 <button type="button" onClick={() => setShowPaymentForm(false)} className="btn btn-ghost btn-block">Volver a la información de entrega</button>
               </div>

@@ -133,6 +133,7 @@ function PaginaRestaurante() {
           <p className="portada-descripcion">{r.description}</p>
           <p className="portada-estado"><span className={`badge badge-lg ${estado.clase}`}>{estado.texto}</span> {estado.detalle}</p>
           <ul className="portada-datos">
+            {r.cuisine && <li>{r.cuisine}</li>}
             <li><Calificacion promedio={r.rating} total={r.rating_count} /></li>
             <li><Icono nombre="reloj" /> {r.prep_minutes} min{r.is_busy && ' (cocina ocupada)'}</li>
             <li><Icono nombre="moto" /> Envío {dinero(r.delivery_fee)}</li>

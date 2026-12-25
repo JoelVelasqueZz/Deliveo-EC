@@ -63,7 +63,7 @@ function ModalConfirmarIdentidad({ canUseCode, hasPassword, onConfirmed, onCance
       ) : (
         <div className="form-group">
           <label className="form-label" htmlFor="identidad">Escribe tu contraseña para hacer el cambio</label>
-          <input id="identidad" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="form-input" autoFocus />
+          <input id="identidad" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="form-input" data-foco />
         </div>
       )}
       {error && <Mensaje tipo="error">{error}</Mensaje>}

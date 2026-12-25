@@ -78,4 +78,11 @@ const exigirUuid = (router, ...parametros) => parametros.forEach((parametro) => 
   router.param(parametro, (req, res, next, valor) => (esUuid(valor) ? next() : res.status(404).json({ error: 'No encontrado' })));
 });
 
-module.exports = { pedir, exigirClaveInterna, responderFallo, ruta, rechazar, esUuid, exigirUuid, ServicioNoDisponible, RespuestaInterna };
+/** El número de una página o un límite que llega en la dirección: siempre un entero dentro de lo posible. */
+const enteroEntre = (valor, minimo, maximo, siNoHay) => {
+  const n = Number.parseInt(valor, 10);
+  return Math.min(maximo, Math.max(minimo, Number.isNaN(n) ? siNoHay : n));
+};
+const paginaDe = (req) => enteroEntre(req.query.page, 1, 100000, 1);
+
+module.exports = { pedir, exigirClaveInterna, responderFallo, ruta, rechazar, esUuid, exigirUuid, enteroEntre, paginaDe, ServicioNoDisponible, RespuestaInterna };

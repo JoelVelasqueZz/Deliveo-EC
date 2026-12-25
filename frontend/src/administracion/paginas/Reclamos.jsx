@@ -22,6 +22,7 @@ function Reclamos() {
   const cargar = useCallback(async () => {
     try {
       setDatos(await adminService.getIssues({ status: estado || undefined, page: pagina }));
+      setAviso('');
     } catch (error) {
       setAviso(mensajeDe(error, 'No se pudieron cargar los reclamos'));
     }

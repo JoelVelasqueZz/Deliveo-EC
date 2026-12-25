@@ -33,7 +33,7 @@
 }
 @media (max-width: 599px) {
   @layer paginas {
-    .editor-barra > * { flex: 1 1 100%; }
+    .editor-barra > *, .editor-barra > .form-input { flex: 1 1 100%; }
     .editor-lista .editor-estado { grid-column: 1 / -1; }
     .editor-lista .editor-acciones { grid-column: 1 / -1; justify-self: start; }
   }

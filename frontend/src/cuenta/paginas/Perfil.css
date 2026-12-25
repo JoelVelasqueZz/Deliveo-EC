@@ -18,6 +18,7 @@
   .perfil-lista li:last-child { padding-bottom: 0; }
   .perfil-lista li > .icono { align-self: flex-start; margin-top: 2px; font-size: 1.125rem; color: var(--mora); }
   .perfil-lista li > div:first-of-type { flex: 1 1 200px; min-width: 0; }
+  .perfil-lista li > div:first-of-type { overflow-wrap: anywhere; }
   .perfil-lista small { display: block; color: var(--gris); }
   .perfil-lista .badge { margin-left: 6px; }
   .perfil-lista .perfil-botones { display: flex; align-items: center; }

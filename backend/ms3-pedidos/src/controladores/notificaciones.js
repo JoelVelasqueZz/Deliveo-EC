@@ -1,4 +1,5 @@
 const pool = require('../configuracion/base-de-datos');
+const { enteroEntre } = require('../servicios/interno');
 
 // Obtener notificaciones del usuario
 const getUserNotifications = async (req, res) => {
@@ -6,7 +7,9 @@ const getUserNotifications = async (req, res) => {
     // CRÍTICO: El token puede tener 'userId' o 'id'
     const user_id = req.user.userId;
 
-    const { limit = 10, offset = 0, unread_only = false } = req.query;
+    const { unread_only = false } = req.query;
+    const limit = enteroEntre(req.query.limit, 1, 100, 10);
+    const offset = enteroEntre(req.query.offset, 0, 10000000, 0);
     
     let query = `
       SELECT * FROM notifications 

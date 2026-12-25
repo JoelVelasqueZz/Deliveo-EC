@@ -1,6 +1,6 @@
 const pool = require('../configuracion/base-de-datos');
 const axios = require('axios');
-const { pedir, responderFallo, ServicioNoDisponible, RespuestaInterna } = require('../servicios/interno');
+const { pedir, responderFallo, enteroEntre, paginaDe, ServicioNoDisponible, RespuestaInterna } = require('../servicios/interno');
 
 // google y has_password dicen cómo entra cada persona, sin enviar el identificador ni la contraseña
 const COLUMNAS = `id, name, email, phone, role, is_active, created_at, last_login,
@@ -65,7 +65,9 @@ const getUserStats = async (req, res) => {
 // ============================================
 const getAllUsers = async (req, res) => {
   try {
-    const { role, status, search, page = 1, limit = 20 } = req.query;
+    const { role, status, search } = req.query;
+    const page = paginaDe(req);
+    const limit = enteroEntre(req.query.limit, 1, 100, 20);
 
     let query = `
       SELECT ${COLUMNAS}
@@ -102,9 +104,9 @@ const getAllUsers = async (req, res) => {
     const totalUsers = parseInt(countResult.rows[0].total);
 
     // Paginación
-    const offset = (parseInt(page) - 1) * parseInt(limit);
+    const offset = (page - 1) * limit;
     query += ` ORDER BY created_at DESC LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
-    values.push(parseInt(limit), offset);
+    values.push(limit, offset);
 
     const result = await pool.query(query, values);
 
@@ -113,9 +115,9 @@ const getAllUsers = async (req, res) => {
       users: result.rows,
       pagination: {
         total: totalUsers,
-        page: parseInt(page),
-        limit: parseInt(limit),
-        totalPages: Math.ceil(totalUsers / parseInt(limit))
+        page,
+        limit,
+        totalPages: Math.ceil(totalUsers / limit)
       }
     });
 

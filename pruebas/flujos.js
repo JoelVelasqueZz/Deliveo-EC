@@ -130,6 +130,19 @@ const permisos = [
     }));
     return [malas.size === 0 && rutas.length > 30, malas.size ? `${malas.size}: ${[...malas].join('; ')}` : `${rutas.length} rutas`];
   }],
+  ['P9', 'Paginas, limites, fechas y textos imposibles nunca provocan un error interno', async (e) => {
+    const local = (await T.crearLocal(e)).cuenta; const admin = await crearUsuario(e, { role: 'admin' }); const malas = [];
+    const listas = [[admin, '/api/notifications'], [admin, '/api/admin/orders'], [admin, '/api/users'], [admin, '/api/admin/settlements'], [admin, '/api/admin/issues'],
+      [local, '/api/restaurant/orders?group=history&'], [local, '/api/restaurant/reviews'], [local, '/api/restaurant/settlements']];
+    const raros = ['abc', '-1', '0', '1.5', '9'.repeat(25)].flatMap((v) => ['limit', 'page', 'offset'].map((p) => `${p}=${v}`)).concat('dateFrom=ayer', 'search=%00', 'status=%00');
+    for (const [u, lista] of listas) for (const raro of raros) {
+      const x = await pedir('GET', `${lista}${lista.includes('?') ? '' : '?'}${raro}`, { token: u.token });
+      if (x.estado >= 500 || x.estado === 404) malas.push(`${lista} ${raro.slice(0, 30)} (${x.estado})`);
+    }
+    const nulo = await pedir('POST', '/api/auth/login', { cuerpo: { email: 'a\u0000@prueba.invalid', password: CLAVE } });
+    if (nulo.estado !== 400) malas.push(`caracter nulo en el cuerpo (${nulo.estado})`);
+    return [malas.length === 0, malas.length ? `${malas.length}: ${malas.join('; ')}` : `${listas.length} listas con ${raros.length} valores`];
+  }],
 ];
 
 const flujos = [
@@ -300,6 +313,7 @@ const flujos = [
       }
     }
     comprobar(ok(await pedir('GET', `/api/orders/${b.order.id}`, { token: a.token })).order.has_receipt === true, 'el detalle no dice que hay comprobante');
+    comprobar(ok(await pedir('GET', '/api/orders', { token: u.token })).orders.find((o) => o.id === b.order.id).has_receipt === true, 'la lista no dice que hay comprobante');
     comprobar(ok(await pedir('GET', '/api/notifications', { token: a.token })).notifications.some((n) => n.related_order_id === b.order.id), 'el administrador no recibe aviso');
     ok(await pedir('POST', `/api/admin/orders/${b.order.id}/confirm-payment`, { token: a.token }));
     const d = ok(await pedir('GET', `/api/orders/${b.order.id}`, { token: u.token })).order;

@@ -24,6 +24,7 @@ function Liquidaciones() {
       const [s, r] = await Promise.all([adminService.getSettlements({ status: estado || undefined, page: pagina }), adminService.getCourierCash()]);
       setSemanas(s);
       setRepartidores(r.couriers);
+      setAviso('');
     } catch (error) {
       setAviso(mensajeDe(error, 'No se pudieron cargar las liquidaciones'));
     }

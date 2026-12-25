@@ -19,6 +19,7 @@ function TarjetaRestaurante({ restaurante: r }) {
       </div>
       <p className="tarjeta-detalle">{r.matches?.length > 0 ? <><Icono nombre="buscar" /> {r.matches.join(', ')}</> : r.description}</p>
       <p className="tarjeta-datos">
+        {r.cuisine && <span>{r.cuisine}</span>}
         <span>{r.prep_minutes} min{r.is_busy && ' (cocina ocupada)'}</span>
         <span>Envío {dinero(r.delivery_fee)}</span>
         {r.min_order > 0 && <span>Mínimo {dinero(r.min_order)}</span>}

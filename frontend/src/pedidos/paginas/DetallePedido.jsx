@@ -149,7 +149,7 @@ function DetallePedido() {
       <Link to={isAdmin && !isOwner ? '/admin/orders' : '/orders'} className="volver"><Icono nombre="atras" /> {isAdmin && !isOwner ? 'Gestión de pedidos' : 'Mis pedidos'}</Link>
 
       <header className="pedido-cabeza">
-        <h1>{TITULARES[order.status]}</h1>
+        <h1>{order.status === 'pending' && order.has_receipt ? 'Revisando tu pago' : TITULARES[order.status]}</h1>
         {llegada && <p>{retiro ? 'Estará listo' : 'Llega'} aproximadamente <strong>{llegada}</strong></p>}
         {order.scheduled_for && !['delivered', 'cancelled'].includes(order.status) && <p>Para <strong>{diaYHora(order.scheduled_for)}</strong></p>}
         {order.status === 'delivered' && order.delivered_at && <p>{fechaYHora(order.delivered_at)}</p>}
