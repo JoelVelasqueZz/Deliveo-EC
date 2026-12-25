@@ -27,7 +27,7 @@ El pedido se dibuja como una comanda de cocina, la misma en las cuatro cuentas:
 
 ![Reporte de ventas del administrador](documentos/capturas/reportes.webp)
 
-En Android, el repartidor tiene además su propia app, hecha en Flutter: [cómo instalarla](movil/README.md).
+En Android, el cliente y el repartidor tienen además su propia app, hecha en Flutter: [cómo instalarlas](movil/README.md).
 
 ## Probarla con Docker
 
