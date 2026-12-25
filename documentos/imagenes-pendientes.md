@@ -24,7 +24,6 @@ Descripción base, igual para todas para que parezcan de la misma sesión de fot
 | Brote Contento | Ensalada de la huerta | `ensalada-huerta.webp` | a white bowl of garden salad with lettuce, tomato, cucumber, radish and carrot |
 | Brote Contento | Ensalada tibia de vegetales | `ensalada-tibia.webp` | a white plate of warm roasted vegetables with zucchini, eggplant, bell pepper and herbs |
 | Limón Marinero | Ceviche de pescado | `ceviche-pescado.webp` | a white bowl of white fish ceviche in lime juice with red onion, cilantro and chili slices |
-| Limón Marinero | Arroz marinero | `arroz-marinero.webp` | a white bowl of yellow rice with shrimp, mussels, squid and peas |
 | Limón Marinero | Encebollado | `encebollado.webp` | a white bowl of Ecuadorian encebollado, tuna and cassava soup topped with pickled red onion and cilantro |
 | Dulce Trasnoche | Waffle con frutas | `waffle-frutas.webp` | a white plate with a golden waffle topped with strawberries, banana and blueberries |
 | Dulce Trasnoche | Café pasado | `cafe-pasado.webp` | a white ceramic cup of black filter coffee on a saucer |

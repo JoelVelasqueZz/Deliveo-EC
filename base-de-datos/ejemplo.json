@@ -618,7 +618,7 @@
               "name": "Arroz marinero",
               "description": "Arroz con camarón, calamar y mejillón",
               "price": 9.9,
-              "image_url": null,
+              "image_url": "/imagenes/productos/arroz-marinero.webp",
               "preparation_time": 20,
               "calories": 760,
               "extras": [
@@ -691,7 +691,7 @@
               "name": "Torta húmeda de chocolate",
               "description": "Porción con cobertura de cacao",
               "price": 3.75,
-              "image_url": null,
+              "image_url": "/imagenes/productos/torta-chocolate.webp",
               "preparation_time": 5,
               "calories": 460,
               "extras": [
@@ -702,7 +702,7 @@
               "name": "Tres leches",
               "description": "Bizcocho empapado con canela",
               "price": 3.5,
-              "image_url": null,
+              "image_url": "/imagenes/productos/tres-leches.webp",
               "preparation_time": 5,
               "calories": 410,
               "extras": []
