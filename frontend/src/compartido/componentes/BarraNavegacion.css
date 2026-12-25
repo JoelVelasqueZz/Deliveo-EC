@@ -455,7 +455,7 @@
 
 /* Un nombre largo no debe ensanchar la barra */
 .navbar-user {
-  max-width: 9rem;
+  max-width: 8rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
