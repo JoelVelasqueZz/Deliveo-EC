@@ -266,6 +266,46 @@ const pedidos = [
     await T.ejecutarTareas(e); comprobar((await fila(e, p.id)).status === 'placed', 'no se puso al dia'); ok(await admin('POST', `/api/admin/orders/${t.id}/confirm-payment`)); ok(await pagar(u, c), 201); for (const o of [t, c]) comprobar((await fila(e, o.id)).status === 'placed', 'no llego');
     return [true, 'ok'];
   }],
+  ['D13', 'No se desactiva ni se cambia de rol a un repartidor con una entrega en curso', async (e) => {
+    const q = await equipo(e); const { l, u, d, admin } = q; const o = await pedirA(u, l); await llevarA(e, q, o, 'ready'); ok(await q.reparto('POST', `/api/delivery/accept-order/${o.id}`));
+    const rol = (role) => admin('PATCH', `/api/users/${d.id}/role`, { role }); const activo = (is_active) => admin('PATCH', `/api/users/${d.id}/status`, { is_active });
+    const rechazan = async (cuando) => {
+      for (const r of [await rol('customer'), await activo(false)]) comprobar(r.estado === 409 && /entrega/.test(r.datos.error), `${cuando}: HTTP ${r.estado} ${r.texto}`);
+      const { rows: [c] } = await e.pool.query('SELECT role, is_active FROM users WHERE id=$1', [d.id]); comprobar(c.role === 'delivery' && c.is_active, `${cuando}: la cuenta cambio`);
+    };
+    await rechazan('asignado'); ok(await rol('delivery')); ok(await q.reparto('PATCH', `/api/delivery/mark-delivering/${o.id}`, {})); await rechazan('en camino');
+    await llevarA(e, q, o, 'delivered', ['delivered']); ok(await activo(false)); ok(await activo(true)); ok(await rol('customer'));
+    return [true, 'ok'];
+  }],
+  ['D14', 'Reembolsar y entregar a la vez: nunca queda entregado y devuelto', async (e) => {
+    const q = await equipo(e); const { l, u, admin } = q; const finales = new Set();
+    for (let i = 0; i < 16; i++) {
+      const o = await pedirA(u, l, { payment_method: 'card', tip: 2 }); const { payment } = ok(await pagar(u, o), 201); await llevarA(e, q, o, 'delivering'); const { delivery_pin: pin } = await fila(e, o.id);
+      const [r, x] = await Promise.all([T.pausa(i % 2 ? i * 2 : 0).then(() => admin('POST', `/api/payments/${payment.id}/refund`, {})), T.pausa(i % 2 ? 0 : i).then(() => q.reparto('PATCH', `/api/delivery/confirm-delivery/${o.id}`, { pin }))]);
+      const f = await fila(e, o.id); const final = `${f.status}/${f.payment_status}/${(await pagos(e, o.id))[0].status}`; finales.add(final);
+      comprobar(['delivered/completed/completed', 'cancelled/refunded/refunded'].includes(final), `intento ${i}: ${final} (HTTP ${r.estado} y ${x.estado})`);
+      comprobar((r.estado === 200) === (f.status === 'cancelled') && (x.estado === 200) === (f.status === 'delivered'), `intento ${i}: ${final}, pero respondio ${r.estado} y ${x.estado}`);
+    }
+    // Uno detras de otro: ya entregado no se devuelve, ya devuelto no se entrega
+    const o = await pedirA(u, l, { payment_method: 'card' }); const { payment } = ok(await pagar(u, o), 201); await llevarA(e, q, o, 'delivered'); ok(await admin('POST', `/api/payments/${payment.id}/refund`, {}), 400); comprobar((await pagos(e, o.id))[0].status === 'completed', 'devolvio un pedido entregado');
+    return [true, [...finales].join(' y ')];
+  }],
+  ['D15', 'La primera compra es una: dos cupones distintos a la vez no descuentan los dos', async (e) => {
+    const { l } = await equipo(e); const cupones = [await crearCupon(e), await crearCupon(e)]; await e.pool.query("UPDATE coupons SET trigger_type='first_purchase' WHERE id = ANY($1)", [cupones.map((c) => c.id)]);
+    for (let i = 0; i < 8; i++) {
+      const u = await crearUsuario(e); const r = await Promise.all(cupones.map((c) => como(u)('POST', '/api/orders', pedidoDe(l.producto, { couponId: c.id }))));
+      comprobar(r.map((x) => x.estado).sort().join() === '201,400', `intento ${i}: ${r.map((x) => x.estado)}`);
+    }
+    return [true, 'ok'];
+  }],
+  ['D16', 'El medio centavo sube, tambien cuando el numero no es exacto en binario', async (e) => {
+    const { l, u } = await equipo(e); // 13,70 al 15 % son 2,055 de IVA
+    for (const [precio, iva, comision] of [[13.7, 2.06, 2.74], [1.1, 0.17, 0.22], [4.1, 0.62, 0.82], [8.7, 1.31, 1.74]]) {
+      await e.pool.query('UPDATE products SET price=$2 WHERE id=$1', [l.producto.id, precio]); const f = await fila(e, (await pedirA(u, l)).id);
+      comprobar(Number(f.tax) === iva && Number(f.commission_amount) === comision, `${precio}: IVA ${f.tax}, comision ${f.commission_amount}`);
+    }
+    return [true, 'ok'];
+  }],
 ];
 
 module.exports = { pedidos, equipo, llevarA, pedirA, pagar, fila, poner, en };

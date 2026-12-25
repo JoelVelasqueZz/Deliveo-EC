@@ -1,6 +1,7 @@
 // Único lugar donde se calcula lo que paga el cliente y lo que recibe cada quien.
 // La base comprueba al guardar que las dos sumas cuadren (orders_total_cuadra y orders_reparto_cuadra).
-const centavos = (valor) => Math.round((valor + Number.EPSILON) * 100) / 100;
+// 13,70 al 15 % son 2,055, que en binario queda en 205,4999999999: sin toFixed ese medio centavo bajaría en vez de subir
+const centavos = (valor) => Math.round(Number((valor * 100).toFixed(6))) / 100;
 
 const SIN_CUPON = { descuento: 0, envioGratis: false, pagadoPor: null };
 

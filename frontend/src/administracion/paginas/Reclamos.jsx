@@ -104,7 +104,7 @@ function Reclamos() {
             <div className="form-group">
               <label className="form-label" htmlFor="issue-amount">Valor del cupón ($) *</label>
               <input id="issue-amount" type="number" className="form-input" min="0.01" max={decision.reclamo.order_total} step="0.01" required value={decision.amount} onChange={(e) => setDecision({ ...decision, amount: e.target.value })} />
-              <p className="form-hint">Hasta {dinero(decision.reclamo.order_total)}, lo que costó el pedido. Solo lo podrá usar este cliente, una vez y en 60 días.</p>
+              <p className="form-hint">Hasta {dinero(decision.reclamo.order_total)}, lo que costó el pedido. Descuenta de los productos, no del IVA ni del envío. Solo lo podrá usar este cliente, una vez y en 60 días.</p>
             </div>
           )}
           <div className="form-group">

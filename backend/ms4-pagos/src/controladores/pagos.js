@@ -272,44 +272,20 @@ const getUserPayments = async (req, res) => {
 // ============================================
 // REEMBOLSAR PAGO (Solo admin)
 // ============================================
-// También cancela el pedido: ms3-pedidos se entera por un evento.
+// También cancela el pedido. Decide ms3-pedidos: si ya se entregó, su dinero está repartido y se compensa con un reclamo.
+// Si algo se corta después, ms3-pedidos avisa del reembolso por un evento y aquí queda igual.
 const refundPayment = async (req, res) => {
   try {
-    // Un pedido entregado ya repartió su dinero: ahí se compensa con un reclamo
-    const { rows: [previo] } = await pool.query('SELECT order_id, kind FROM payments WHERE id::text = $1', [req.params.id]);
+    const { rows: [previo] } = await pool.query('SELECT order_id, kind, status FROM payments WHERE id::text = $1', [req.params.id]);
     if (previo?.kind === 'tip') return res.status(400).json({ error: 'Una propina no se reembolsa: ya es del repartidor' });
-    if (previo && (await buscarPedido(previo.order_id)).pedido?.status === 'delivered') {
-      return res.status(400).json({ error: 'El pedido ya se entregó y su pago no se puede reembolsar' });
-    }
+    if (previo?.status !== 'completed') return res.status(400).json({ error: 'Pago no encontrado o no puede ser reembolsado' });
+
+    await pedir('orders', `/pedidos/${previo.order_id}/reembolsar`, { metodo: 'POST', cuerpo: { por: req.user.userId } });
+    const { rows: [payment] } = await pool.query("UPDATE payments SET status = 'refunded' WHERE id = $1 RETURNING *", [req.params.id]);
+    res.json({ message: 'Reembolso procesado exitosamente', payment });
   } catch (error) {
-    return responderFallo(res, error, 'Error al reembolsar pago');
-  }
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const { rows: [payment] } = await client.query(
-      "UPDATE payments SET status = 'refunded' WHERE id = $1 AND status = 'completed' RETURNING *", [req.params.id]
-    );
-    if (payment) await guardarEvento(client, payment.order_id, 'pago_reembolsado', { por: req.user.userId });
-    await client.query('COMMIT');
-
-    if (!payment) {
-      return res.status(400).json({ 
-        error: 'Pago no encontrado o no puede ser reembolsado' 
-      });
-    }
-    await enviarPendientes(payment.order_id);
-
-    res.json({
-      message: 'Reembolso procesado exitosamente',
-      payment
-    });
-
-  } catch (error) {
-    await client.query('ROLLBACK').catch(() => {});
+    if (error instanceof RespuestaInterna && error.estado < 500) return res.status(error.estado).json({ error: error.message });
     responderFallo(res, error, 'Error al reembolsar pago');
-  } finally {
-    client.release();
   }
 };
 

@@ -53,7 +53,8 @@ const couponController = {
       // Query mejorado con usos restantes - DEVUELVE TODOS LOS CUPONES
       const query = `
         SELECT
-          c.*,
+          c.id, c.code, c.name, c.description, c.type, c.value, c.min_amount, c.max_discount, c.day_of_week, c.is_weekend_only, c.trigger_type,
+          c.valid_until, c.restaurant_id, (c.user_id IS NOT NULL) as is_personal,
           (SELECT COUNT(*) FROM coupon_usage cu WHERE cu.coupon_id = c.id AND cu.user_id = $1) as times_used,
           (c.max_uses_per_user - (SELECT COUNT(*) FROM coupon_usage cu WHERE cu.coupon_id = c.id AND cu.user_id = $1)) as uses_remaining
         FROM coupons c

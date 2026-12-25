@@ -121,7 +121,7 @@ function Promociones() {
                       )}
 
                       <h3>{coupon.name}</h3>
-                      <p className="coupon-owner">{coupon.restaurant_name ? `🏪 Solo en ${coupon.restaurant_name}` : coupon.user_id ? '🎁 Solo para ti' : '🌎 En todos los restaurantes'}</p>
+                      <p className="coupon-owner">{coupon.restaurant_name ? `🏪 Solo en ${coupon.restaurant_name}` : coupon.is_personal ? '🎁 Solo para ti' : '🌎 En todos los restaurantes'}</p>
                       <p className="coupon-description">{coupon.description}</p>
 
                       <div className="coupon-code-section">
@@ -186,7 +186,7 @@ function Promociones() {
                       )}
 
                       <h3>{coupon.name}</h3>
-                      <p className="coupon-owner">{coupon.restaurant_name ? `🏪 Solo en ${coupon.restaurant_name}` : coupon.user_id ? '🎁 Solo para ti' : '🌎 En todos los restaurantes'}</p>
+                      <p className="coupon-owner">{coupon.restaurant_name ? `🏪 Solo en ${coupon.restaurant_name}` : coupon.is_personal ? '🎁 Solo para ti' : '🌎 En todos los restaurantes'}</p>
                       <p className="coupon-description">{coupon.description}</p>
 
                       <div className="coupon-code-section">
@@ -245,7 +245,7 @@ function Promociones() {
                       </div>
 
                       <h3>{coupon.name}</h3>
-                      <p className="coupon-owner">{coupon.restaurant_name ? `🏪 Solo en ${coupon.restaurant_name}` : coupon.user_id ? '🎁 Solo para ti' : '🌎 En todos los restaurantes'}</p>
+                      <p className="coupon-owner">{coupon.restaurant_name ? `🏪 Solo en ${coupon.restaurant_name}` : coupon.is_personal ? '🎁 Solo para ti' : '🌎 En todos los restaurantes'}</p>
                       <p className="coupon-description">{coupon.description}</p>
 
                       <div className="coupon-code-section">

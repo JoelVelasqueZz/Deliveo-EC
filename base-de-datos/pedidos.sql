@@ -124,7 +124,7 @@ CREATE TABLE order_items (
   special_instructions text,
   created_at timestamp DEFAULT CURRENT_TIMESTAMP
 );
-COMMENT ON COLUMN order_items.preparation_minutes IS 'Los del producto al hacer el pedido: deciden cuándo pasa solo a "listo"';
+COMMENT ON COLUMN order_items.preparation_minutes IS 'Los del producto al hacer el pedido. Solo informativo: el tiempo lo indica el restaurante al aceptar';
 CREATE INDEX idx_order_items_order_id ON order_items (order_id);
 
 CREATE TABLE order_item_extras (

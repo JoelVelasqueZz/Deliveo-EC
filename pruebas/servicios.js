@@ -139,6 +139,7 @@ const servicios = [
 
     const { u } = await conDatos(); await crearPedido(e, u, { status: 'preparing' }); const antes = await quedan(u.id); ok(await borrar(u.id), 409);
     comprobar((await fila(e, 'users', u.id)).is_active === true && await quedan(u.id) === antes, 'el rechazo cambio la cuenta');
+    const deudor = await conDatos(); await e.pool.query("UPDATE orders SET status='cancelled', payment_status='refund_pending' WHERE id=$1", [deudor.o.id]); ok(await borrar(deudor.u.id), 409);
     return [true, 'completa, a medias y rechazada'];
   }],
   ['S9', 'Se distingue la cuenta solo de Google de la que tiene contrasena', async (e) => {

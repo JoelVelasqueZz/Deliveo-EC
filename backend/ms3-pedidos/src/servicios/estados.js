@@ -231,7 +231,10 @@ const registrarPago = async (id) => {
   return order.status === 'cancelled' ? 'cancelado' : 'aplicado';
 };
 
-/** Un administrador devolvió el dinero: el pedido queda cancelado, salvo que ya se hubiera entregado. */
+/**
+ * Un administrador devuelve el dinero y el pedido queda cancelado. Uno entregado no se toca: ya repartió su dinero.
+ * Devuelve 'aplicado' o 'entregado'.
+ */
 const registrarReembolso = async (id, { por }) => {
   try {
     await cambiarEstado(id, 'cancelled', {
@@ -239,6 +242,7 @@ const registrarReembolso = async (id, { por }) => {
       revisar: (o) => { if (['cancelled', 'delivered'].includes(o.status)) throw new CambioInvalido(409, 'El pedido ya había terminado'); },
       antes: async (client, o) => {
         await client.query("UPDATE orders SET payment_status = 'refunded' WHERE id = $1", [id]);
+        await guardarEvento(client, id, 'reembolso', { estado: 'refunded' });
         o.pagado = false; // ya está devuelto: no hay que pedir otro reembolso
         o.payment_status = 'refunded';
       },
@@ -247,7 +251,8 @@ const registrarReembolso = async (id, { por }) => {
     });
   } catch (error) {
     if (!(error instanceof CambioInvalido) || error.codigo !== 409) throw error;
-    await pool.query("UPDATE orders SET payment_status = 'refunded' WHERE id = $1", [id]);
+    const { rowCount } = await pool.query("UPDATE orders SET payment_status = 'refunded' WHERE id = $1 AND status = 'cancelled'", [id]);
+    if (rowCount === 0) return 'entregado';
   }
   return 'aplicado';
 };

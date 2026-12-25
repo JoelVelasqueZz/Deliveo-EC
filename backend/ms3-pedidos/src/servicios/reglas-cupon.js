@@ -44,6 +44,8 @@ const calcularDescuento = async (db, coupon, userId, subtotal, { restaurantId, r
   }
 
   if (coupon.trigger_type === 'first_purchase') {
+    // Bloquear el cupón no basta: con dos distintos a la vez, los dos pedidos serían el primero
+    await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`primera-compra:${userId}`]);
     const pedidos = await db.query(
       'SELECT COUNT(*) as count FROM orders WHERE user_id = $1 AND status != $2',
       [userId, 'cancelled']

@@ -34,7 +34,10 @@ const cerrarSemana = async (restaurantId, semana) => {
 const cerrarSemanas = async () => {
   const { rows } = await pool.query(
     `SELECT DISTINCT restaurant_id, ${SEMANA}::text AS semana FROM orders WHERE ${SIN_LIQUIDAR} AND ${SEMANA} < ${SEMANA_EN_CURSO}`);
-  for (const { restaurant_id: id, semana } of rows) await cerrarSemana(id, semana);
+  for (const { restaurant_id: id, semana } of rows) {
+    // Si una falla, las demás se cierran igual y esa se reintenta en la siguiente vuelta
+    try { await cerrarSemana(id, semana); } catch (error) { console.error(`Error al cerrar la semana ${semana} del restaurante ${id}:`, error.message); }
+  }
 };
 
 const CAMPOS = `id, restaurant_id, week_start::text, (week_start + 6)::text AS week_end, orders_count, sales, discounts, tax, commission, courier_cost,

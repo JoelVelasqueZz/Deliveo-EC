@@ -12,6 +12,11 @@ const cerrarSesiones = (userId) => pool.query(
   [userId]
 );
 
+// Sin su cuenta, el pedido que lleva se quedaría sin nadie que pueda entregarlo
+const CON_ENTREGAS = 'Tiene una entrega en curso. Espera a que la termine, o cancela ese pedido desde Gestionar Pedidos';
+const tieneEntregas = async ({ role }, id) => role === 'delivery'
+  && (await pedir('orders', `/usuarios/${id}/entregas-en-curso`)).total > 0;
+
 // ============================================
 // OBTENER ESTADÍSTICAS GENERALES DE USUARIOS
 // ============================================
@@ -211,6 +216,8 @@ const changeUserRole = async (req, res) => {
       }
     }
 
+    if (role !== 'delivery' && await tieneEntregas(userResult.rows[0], id)) return res.status(409).json({ error: CON_ENTREGAS });
+
     // Actualizar rol
     const result = await pool.query(
       'UPDATE users SET role = $1, restaurant_id = NULL WHERE id = $2 RETURNING id, name, email, role',
@@ -229,8 +236,7 @@ const changeUserRole = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al cambiar rol:', error.message);
-    res.status(500).json({ error: 'Error al cambiar rol' });
+    responderFallo(res, error, 'Error al cambiar rol');
   }
 };
 
@@ -272,6 +278,8 @@ const toggleUserStatus = async (req, res) => {
       }
     }
 
+    if (!is_active && await tieneEntregas(userResult.rows[0], id)) return res.status(409).json({ error: CON_ENTREGAS });
+
     // Actualizar estado
     const result = await pool.query(
       'UPDATE users SET is_active = $1 WHERE id = $2 RETURNING id, name, email, is_active',
@@ -286,8 +294,7 @@ const toggleUserStatus = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al cambiar estado:', error.message);
-    res.status(500).json({ error: 'Error al cambiar estado' });
+    responderFallo(res, error, 'Error al cambiar estado');
   }
 };
 

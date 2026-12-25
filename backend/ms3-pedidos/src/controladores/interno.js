@@ -36,6 +36,14 @@ const sePuedeDarPropina = async (req) => {
   return { pedido, motivo: revisarPropina(order) };
 };
 
+// Lo decide pedidos con el pedido bloqueado: si se está entregando a la vez, solo una de las dos cosas ocurre
+const reembolsar = async (req) => {
+  const { pedido } = await pedidoPorId(req);
+  if (await registrarReembolso(pedido.id, { por: req.body.por }) === 'entregado') {
+    throw rechazar(400, 'El pedido ya se entregó y su pago no se puede reembolsar');
+  }
+};
+
 /** El menú avisa de que un restaurante fue suspendido. */
 const restauranteSuspendido = async (req) => {
   if (!esUuid(req.params.id)) throw rechazar(400, 'Restaurante inválido');
@@ -60,6 +68,13 @@ const recibirEvento = async (req) => {
   return { resultado: await EVENTOS[tipo](id, datos) };
 };
 
+const entregasEnCurso = async (req) => {
+  if (!esUuid(req.params.id)) throw rechazar(400, 'Usuario inválido');
+  const { rows: [{ total }] } = await pool.query(
+    "SELECT COUNT(*)::int AS total FROM orders WHERE delivery_person_id = $1 AND status NOT IN ('delivered', 'cancelled')", [req.params.id]);
+  return { total };
+};
+
 // Se elimina la cuenta en ms1-autenticacion. O se borra todo lo suyo de esta base, o nada.
 const olvidarUsuario = async (req) => {
   const { id } = req.params;
@@ -68,9 +83,11 @@ const olvidarUsuario = async (req) => {
     await client.query('BEGIN');
     const { rows: [uso] } = await client.query(
       `SELECT EXISTS (SELECT 1 FROM orders WHERE (user_id = $1 OR delivery_person_id = $1) AND status NOT IN ('delivered', 'cancelled')) AS en_curso,
+              EXISTS (SELECT 1 FROM orders WHERE user_id = $1 AND payment_status IN ('refund_pending', 'refund_review')) AS por_devolver,
               EXISTS (SELECT 1 FROM orders WHERE delivery_person_id = $1)
                 OR EXISTS (SELECT 1 FROM coupon_usage WHERE user_id = $1) AS con_historial`, [id]);
     if (uso.en_curso) throw rechazar(409, 'No se puede eliminar: tiene pedidos en curso. Puedes desactivar la cuenta');
+    if (uso.por_devolver) throw rechazar(409, 'No se puede eliminar: hay dinero por devolver a esta persona');
     if (uso.con_historial) throw rechazar(409, 'No se puede eliminar: su historial de pedidos o entregas depende de esta cuenta. Puedes desactivarla');
     await client.query('DELETE FROM courier_locations WHERE courier_id = $1', [id]);
     await client.query('UPDATE reviews SET user_id = NULL WHERE user_id = $1', [id]);
@@ -88,4 +105,4 @@ const olvidarUsuario = async (req) => {
   }
 };
 
-module.exports = { pedidoPorId, pedidosPorId, sePuedeCobrar, sePuedeDarPropina, restauranteSuspendido, calificaciones, recibirEvento, olvidarUsuario };
+module.exports = { pedidoPorId, pedidosPorId, sePuedeCobrar, sePuedeDarPropina, reembolsar, restauranteSuspendido, calificaciones, recibirEvento, entregasEnCurso, olvidarUsuario };

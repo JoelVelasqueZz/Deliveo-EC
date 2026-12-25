@@ -81,11 +81,11 @@ const restaurantes = [
     const antes = await foto(); const q = `?restaurant_id=${b.id}`; const malas = []; const mio = '/api/menu/mine';
     for (const [m, ruta, cuerpo] of [
       ['PUT', `/categories/${cat}`, { name: 'x' }], ['DELETE', `/categories/${cat}`], ['PUT', `/products/${id}`, { name: 'x', price: 1, category_id: cat }], ['DELETE', `/products/${id}`], ['PATCH', `/products/${id}/availability`, {}],
-      ['PATCH', `/products/${id}/stock`, { state: 'indefinite' }], ['POST', `/products/${id}/extras`, { name: 'x', price: 1 }], ['PUT', `/extras/${x}`, { name: 'x', price: 0 }], ['PATCH', `/extras/${x}/stock`, { state: 'today' }], ['DELETE', `/extras/${x}`],
+      ['PATCH', `/products/${id}/stock`, { state: 'indefinite' }], ['POST', `/products/${id}/extras`, { name: 'x', price: 1 }], ['PUT', `/extras/${x}`, { name: 'x', price: 0 }], ['PATCH', `/extras/${x}/stock`, { state: 'today' }], ['DELETE', `/extras/${x}`], ['GET', `/products/${id}/extras`],
     ]) { const r = await yo(m, `${mio}${ruta}${q}`, cuerpo); if (r.estado !== 404) malas.push(`${m} ${ruta} (${r.estado})`); }
     ok(await yo('POST', `${mio}/products${q}`, { name: 'Intruso', price: 1, category_id: cat, restaurant_id: b.id }), 400); ok(await yo('PUT', `${mio}/products/${a.producto.id}`, { name: 'x', price: 1, category_id: cat }), 400);
     const c = ok(await yo('POST', `${mio}/categories${q}`, { name: 'Mia', restaurant_id: b.id }), 201).category; if (c.restaurant_id !== a.id) malas.push('creo una categoria ajena');
-    for (const ruta of ['/categories', '/products', `/products/${id}/extras`, '/profile']) { const r = await yo('GET', `${mio}${ruta}${q}`); if (r.texto.includes(b.id) || r.texto.includes('Ajeno') || r.estado !== 200) malas.push(`GET ${ruta} muestra lo ajeno`); }
+    for (const ruta of ['/categories', '/products', '/profile']) { const r = await yo('GET', `${mio}${ruta}${q}`); if (r.texto.includes(b.id) || r.texto.includes('Ajeno') || r.estado !== 200) malas.push(`GET ${ruta} muestra lo ajeno`); }
     ok(await yo('PUT', `${mio}/hours${q}`, { hours: [], restaurant_id: b.id })); ok(await yo('POST', `${mio}/pause${q}`, { minutes: 30, reason: 'x', restaurant_id: b.id }));
     for (const campo of ['commission_rate', 'tax_rate', 'delivery_fee', 'status', 'name', 'id', 'paused_until']) ok(await yo('PATCH', `${mio}/profile`, { [campo]: 0, min_order: 1 }), 403);
     ok(await yo('PATCH', `/api/menu/admin/restaurants/${a.id}`, { commission_rate: 0 }), 403); ok(await yo('PATCH', `/api/menu/admin/restaurants/${a.id}/status`, { status: 'active' }), 403);

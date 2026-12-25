@@ -12,6 +12,9 @@ const getProductExtrasAdmin = async (req, res) => {
   try {
     const { productId } = req.params;
 
+    const { rowCount } = await pool.query('SELECT 1 FROM products WHERE id::text = $1 AND ($2::uuid IS NULL OR restaurant_id = $2)', [productId, req.alcance]);
+    if (rowCount === 0) return res.status(404).json({ error: 'Producto no encontrado' });
+
     const result = await pool.query(
       `SELECT id, name, price, is_available, COALESCE(sold_out_until > NOW(), false) as sold_out, sold_out_until, created_at
        FROM product_extras

@@ -33,7 +33,7 @@ async function abrir({ base, ancho = 1280, alto = 900, carpeta } = {}) {
   const perfil = fs.mkdtempSync(path.join(os.tmpdir(), 'deliveo-navegador-'));
   const programa = PROGRAMAS.find((p) => fs.existsSync(p));
   if (!programa) throw new Error('No se encontró Edge ni Chrome');
-  const proceso = spawn(programa, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${perfil}`, '--no-first-run', '--mute-audio',
+  const proceso = spawn(programa, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${perfil}`, '--no-first-run', '--disable-extensions', '--mute-audio',
     '--autoplay-policy=no-user-gesture-required', `--window-size=${ancho},${alto}`, 'about:blank'], { stdio: 'ignore' });
   const archivo = path.join(perfil, 'DevToolsActivePort');
   for (let i = 0; !fs.existsSync(archivo) && i < 100; i++) await pausa(100);

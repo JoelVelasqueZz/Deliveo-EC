@@ -76,7 +76,7 @@ async function datosDePedidos(menu, pedidos) {
   await pedidos.query('ALTER TABLE orders ENABLE TRIGGER USER');
   await pedidos.query('UPDATE coupons SET restaurant_id = NULL WHERE code = $1', [CUPON_DE_PLATAFORMA]);
   for (const { name, cupones } of restaurantes.slice(1)) {
-    const { id } = rows.find((r) => r.name === name);
+    const { id } = rows.find((r) => r.name.toLowerCase() === name.toLowerCase());
     const { rows: hay } = await pedidos.query('SELECT code FROM coupons WHERE code = ANY($1)', [cupones.map((c) => c.code)]);
     await ponerCupones(pedidos, cupones.filter((c) => !hay.some((h) => h.code === c.code)), id);
   }
