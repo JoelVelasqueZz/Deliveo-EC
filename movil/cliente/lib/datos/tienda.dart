@@ -61,11 +61,25 @@ class Tienda extends ChangeNotifier {
         copia: 'pedidos', // sin conexión, el PIN de lo que viene en camino sigue a la vista
       );
       favoritos = Cargador(pedir: () => api.get('/favorites'), leer: (d) => lista(d['favorites'], Plato.new), respaldo: const Duration(minutes: 30));
+      pedidos!.addListener(_seguirPedidos);
       unawaited(pedidos!.empezar());
       unawaited(favoritos!.empezar());
       unawaited(servicios.bandeja.empezar());
     }
     notifyListeners();
+  }
+
+  /// Mientras un pedido se mueve, la app sigue conectada al minimizarla. Uno programado todavía no se mueve.
+  void _seguirPedidos() {
+    final activos = enCurso.where((p) => const {'placed', 'confirmed', 'preparing', 'ready', 'delivering'}.contains(p.estado)).toList();
+    switch (activos) {
+      case []:
+        servicios.avisador.dejar();
+      case [final p]:
+        servicios.avisador.seguir(p.restauranteNombre.isEmpty ? 'Tu pedido' : p.restauranteNombre, [p.titular, if (p.estado != 'ready') ?p.cuando].join('. '));
+      default:
+        servicios.avisador.seguir('Tienes ${activos.length} pedidos en curso', 'Te avisamos cuando cambie alguno');
+    }
   }
 
   List<Pedido> get enCurso => pedidos?.datos?.where((p) => !p.terminado).toList() ?? const [];

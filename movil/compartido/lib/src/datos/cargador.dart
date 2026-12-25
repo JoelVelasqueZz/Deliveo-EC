@@ -14,6 +14,7 @@ class Cargador<T> extends ChangeNotifier {
     required this.leer,
     this.enVivo,
     this.interesa,
+    this.deAvisos = false,
     this.api,
     this.copia,
     this.respaldo = const Duration(seconds: 60),
@@ -26,6 +27,9 @@ class Cargador<T> extends ChangeNotifier {
 
   /// Qué avisos en vivo tocan esta pantalla. Sin él, todos.
   final bool Function(Evento evento)? interesa;
+
+  /// La campana: atiende las notificaciones nuevas y nada más. Las demás pantallas, al revés.
+  final bool deAvisos;
 
   /// Con "api" y "copia", la última respuesta queda guardada y cifrada para verla sin conexión.
   final Api? api;
@@ -51,15 +55,18 @@ class Cargador<T> extends ChangeNotifier {
   int _turno = 0;
   bool _cerrado = false;
 
+  /// Con la app minimizada solo se carga cuando llega un aviso: preguntar cada poco gastaría batería.
+  bool get _alFrente => enVivo?.alFrente ?? true;
+
   bool get sinConexion => error is SinConexion;
 
   /// Empieza a cargar y a escuchar.
   Future<void> empezar() async {
     if (_dejar != null || _cerrado) return;
     _dejar = enVivo?.escuchar((evento) {
-      if (evento == null || interesa == null || interesa!(evento)) _enBreve();
+      if (evento == null || (evento.esAviso == deAvisos && (interesa?.call(evento) ?? true))) _enBreve();
     });
-    _cada = Timer.periodic(respaldo, (_) => cargar());
+    _cada = Timer.periodic(respaldo, (_) => _alFrente ? cargar() : null);
     if (copia != null) await _leerCopia();
     await cargar();
   }
@@ -86,7 +93,7 @@ class Cargador<T> extends ChangeNotifier {
       if (_cerrado || turno != _turno) return;
       if (e is! ErrorApi) debugPrint('Respuesta inesperada: $e');
       error = e;
-      if (sinConexion && _cada != null) {
+      if (sinConexion && _cada != null && _alFrente) {
         _pronto?.cancel();
         _pronto = Timer(sinRed, cargar);
       }

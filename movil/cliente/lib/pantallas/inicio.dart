@@ -28,14 +28,30 @@ class _InicioState extends State<Inicio> {
   void initState() {
     super.initState();
     _tienda.addListener(_alCambiar);
+    _tienda.servicios.avisador.tocada.addListener(_alTocarAviso);
     _alCambiar();
+    _alTocarAviso(); // pudo abrirse la app con ese toque
   }
 
   @override
   void dispose() {
     _tienda.removeListener(_alCambiar);
+    _tienda.servicios.avisador.tocada.removeListener(_alTocarAviso);
     _espera?.cancel();
     super.dispose();
+  }
+
+  void _alTocarAviso() {
+    final n = _tienda.servicios.avisador.tocada.value;
+    if (n == null || !_tienda.haySesion) return;
+    _tienda.servicios.avisador.tocada.value = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(_tienda.servicios.leida(n));
+      if (_tienda.servicios.avisador.aLaVista == n.pedido) return;
+      CampanaCliente.abrir(context, n);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   void _alCambiar() {

@@ -12,12 +12,15 @@ class Evento {
 
   final String tipo;
   final String? pedido;
+
+  /// Una notificación nueva. Solo le importa a la campana.
+  bool get esAviso => tipo == 'notice';
 }
 
 typedef Oyente = void Function(Evento? evento);
 
 /// Una sola conexión en vivo para toda la app, como frontend/src/compartido/api/en-vivo.js.
-/// Se corta al salir de la app y vuelve al regresar: un celular dormido no la mantiene.
+/// Se corta al salir de la app y vuelve al regresar, salvo que el Avisador la mantenga despierta.
 class EnVivo with WidgetsBindingObserver {
   EnVivo(this.api, {http.Client Function()? cliente, this.primeraEspera = const Duration(seconds: 1), this.silencio = const Duration(seconds: 60)})
     : _nuevoCliente = cliente ?? http.Client.new {
@@ -39,6 +42,16 @@ class EnVivo with WidgetsBindingObserver {
   int _vuelta = 0; // cada conexión nueva deja sin efecto a la anterior
   String? _ultimo;
   bool _alFrente = true;
+  bool _seguir = false;
+
+  /// Si la persona está mirando la app.
+  bool get alFrente => _alFrente;
+
+  /// Seguir conectada al minimizarla. Solo sirve con el aviso fijo de Android: sin él, el teléfono la duerme.
+  set seguirMinimizada(bool si) {
+    _seguir = si;
+    if (!si && !_alFrente) _cerrarConexion();
+  }
 
   /// Si ahora mismo llegan los avisos. Nulo mientras no se sabe.
   final conectado = ValueNotifier<bool?>(null);
@@ -64,7 +77,7 @@ class EnVivo with WidgetsBindingObserver {
       if (_oyentes.isNotEmpty) _abrir();
     } else if (state == AppLifecycleState.paused) {
       _alFrente = false;
-      _cerrarConexion();
+      if (!_seguir) _cerrarConexion();
     }
   }
 
@@ -81,7 +94,7 @@ class EnVivo with WidgetsBindingObserver {
   }
 
   void _abrir() {
-    if (!_alFrente) return;
+    if (!_alFrente && !_seguir) return;
     _cerrarConexion();
     _cliente = _nuevoCliente();
     unawaited(_mantener(_vuelta, _cliente!));

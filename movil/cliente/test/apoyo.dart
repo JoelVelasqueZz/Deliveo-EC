@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:cliente/datos/tienda.dart';
 import 'package:cliente/main.dart';
 import 'package:compartido/compartido.dart';
+import 'package:compartido/pruebas.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +16,7 @@ import 'package:http/testing.dart';
 class Servidor {
   final hechas = <(String, Datos)>[]; // ("POST /orders", cuerpo)
   final pedidos = <Datos>[];
+  final notificaciones = <Datos>[];
   final cupones = <Datos>[];
   final direcciones = <Datos>[
     {
@@ -252,7 +254,7 @@ class Servidor {
           ],
         });
       case 'GET /notifications':
-        return json({'notifications': <Object>[], 'unread_count': 0});
+        return json({'notifications': notificaciones, 'unread_count': notificaciones.length});
       case 'POST /auth/login' || 'POST /auth/register':
         return json(sesion, 201);
       case 'POST /auth/logout':
@@ -347,6 +349,21 @@ class Servidor {
     },
   };
 
+  /// Guarda una notificación y la anuncia, como el servidor.
+  void notificar(Datos p, String titulo, String texto) {
+    notificaciones.insert(0, {
+      'id': 'n${notificaciones.length}',
+      'type': 'status_changed',
+      'title': titulo,
+      'message': texto,
+      'is_read': false,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+      'related_order_id': p['id'],
+      'action_url': '/orders/${p['id']}',
+    });
+    vivo?.add(utf8.encode('id: ${DateTime.now().microsecondsSinceEpoch}\ndata: {"type":"notice","order_id":"${p['id']}"}\n\n'));
+  }
+
   void avisar(Datos p) => vivo?.add(utf8.encode('id: ${DateTime.now().microsecondsSinceEpoch}\ndata: {"type":"order","order_id":"${p['id']}"}\n\n'));
 }
 
@@ -371,7 +388,14 @@ Future<void> cargarLetra() async {
 Finder ve(Pattern texto) => find.textContaining(texto, findRichText: true);
 
 extension Abrir on WidgetTester {
-  Future<Tienda> abrir(Servidor servidor, {bool conSesion = true, Size tamano = const Size(411, 890), double letra = 1, Almacen? almacen}) async {
+  Future<Tienda> abrir(
+    Servidor servidor, {
+    bool conSesion = true,
+    Size tamano = const Size(411, 890),
+    double letra = 1,
+    Almacen? almacen,
+    TelefonoDePrueba? telefono,
+  }) async {
     await runAsync(cargarLetra);
     view
       ..physicalSize = tamano
@@ -387,8 +411,10 @@ extension Abrir on WidgetTester {
         api,
         app: 'cliente',
         enVivo: EnVivo(api, cliente: cliente),
+        telefono: telefono,
       ),
     );
+    await tienda.servicios.avisador.empezar();
     await tienda.empezar();
     await pumpWidget(AppCliente(tienda));
     await asentar();

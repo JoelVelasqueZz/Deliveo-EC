@@ -1,5 +1,11 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Avisos, y seguir conectada al minimizar la app -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <!-- Lo pide la librería para arrancar con el teléfono, y aquí no se usa -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove"/>
     <!-- La sesión y los datos guardados no salen en las copias de seguridad de Google -->
     <application
         android:label="Deliveo EC"
@@ -32,6 +38,18 @@
                 <data android:scheme="ec.deliveo.cliente" android:host="google"/>
             </intent-filter>
         </activity>
+        <!-- "specialUse" porque ninguno de los otros tipos es esperar avisos, y "dataSync" se corta a las 6 horas -->
+        <service
+            android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
+            android:foregroundServiceType="specialUse"
+            android:stopWithTask="true"
+            android:exported="false">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Mantiene la conexión que avisa cómo va un pedido en curso mientras la app está minimizada"/>
+        </service>
+        <receiver android:name="com.pravera.flutter_foreground_task.service.RebootReceiver" tools:node="remove"/>
+        <meta-data android:name="ec.deliveo.ICONO_AVISO" android:resource="@drawable/ic_aviso"/>
         <meta-data android:name="flutterEmbedding" android:value="2"/>
     </application>
 </manifest>

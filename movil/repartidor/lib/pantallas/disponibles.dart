@@ -32,6 +32,7 @@ class Disponibles extends StatelessWidget {
           children: [
             FranjaSinConexion(cargador),
             if (cargador.error == null) _EnLinea(Servicios.de(context).enVivo),
+            if (Servicios.de(context).avisador.disponible) _Minimizada(reparto),
             Expanded(
               child: RefreshIndicator(
                 color: Colores.mora,
@@ -101,6 +102,42 @@ class _EnLinea extends StatelessWidget {
             }, style: Letra.asap(15, peso: 500, alto: 1.3)),
           ),
         ],
+      ),
+    ),
+  );
+}
+
+class _Minimizada extends StatelessWidget {
+  const _Minimizada(this.reparto);
+
+  final Reparto reparto;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: reparto,
+    builder: (context, _) => MergeSemantics(
+      child: GestureDetector(
+        // También con el texto
+        behavior: HitTestBehavior.opaque,
+        onTap: () => reparto.recibirMinimizada(!reparto.minimizada),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(margen, 4, 12, 0),
+          child: Row(
+            children: [
+              Expanded(child: Text('Recibir pedidos con la app minimizada', style: Letra.asap(15.5, peso: 600, alto: 1.3))),
+              const SizedBox(width: 12),
+              Switch(
+                value: reparto.minimizada,
+                onChanged: reparto.recibirMinimizada,
+                activeTrackColor: Colores.mora,
+                activeThumbColor: Colores.blanco,
+                inactiveTrackColor: Colores.blanco,
+                inactiveThumbColor: Colores.gris,
+                trackOutlineColor: WidgetStatePropertyAll(reparto.minimizada ? Colores.mora : Colores.gris),
+              ),
+            ],
+          ),
+        ),
       ),
     ),
   );

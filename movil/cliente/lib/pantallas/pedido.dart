@@ -50,6 +50,8 @@ class _PantallaPedidoState extends State<PantallaPedido> {
   /// Se entregó mientras se miraba.
   bool _llego = false;
   final _arriba = ScrollController();
+  Timer? _ofrecer;
+  static const _archivos = MethodChannel('ec.deliveo/archivos'); // MainActivity.kt
 
   @override
   void initState() {
@@ -61,10 +63,16 @@ class _PantallaPedidoState extends State<PantallaPedido> {
       _estado = guardado.estado;
     }
     _pedido.empezar();
+    _tienda.servicios.avisador
+      ..aLaVista = widget.id
+      ..quitar(widget.id);
+    if (widget.recien) _ofrecer = Timer(const Duration(milliseconds: 1500), () => ofrecerAvisos(context));
   }
 
   @override
   void dispose() {
+    _ofrecer?.cancel();
+    if (_tienda.servicios.avisador.aLaVista == widget.id) _tienda.servicios.avisador.aLaVista = null;
     _pedido.dispose();
     _arriba.dispose();
     super.dispose();
@@ -121,6 +129,23 @@ class _PantallaPedidoState extends State<PantallaPedido> {
     if (!await cancelarPedido(context, p)) return;
     await _pedido.cargar();
     if (_arriba.hasClients) _arriba.jumpTo(0);
+  }
+
+  /// El mismo PDF que llega por correo. El teléfono pregunta dónde guardarlo y después lo abre.
+  Future<void> _descargar(Pedido p) async {
+    if (_ocupado) return;
+    setState(() => _ocupado = true);
+    try {
+      final pdf = await _tienda.api.bajar('/orders/${p.id}/summary.pdf');
+      final guardado = await _archivos.invokeMethod<bool>('guardarPdf', {'nombre': 'comprobante-${p.id.substring(0, 8).toUpperCase()}.pdf', 'contenido': pdf});
+      if (guardado ?? false) avisar('Comprobante guardado', TipoAviso.bien);
+    } on ErrorApi catch (e) {
+      avisar(mensajeDe(e, 'No se pudo descargar el comprobante'));
+    } on PlatformException catch (e) {
+      debugPrint('No se guardó el PDF: ${e.code}');
+      avisar('No se pudo guardar el comprobante');
+    }
+    if (mounted) setState(() => _ocupado = false);
   }
 
   Future<void> _recibido(Pedido p) async {
@@ -195,6 +220,7 @@ class _PantallaPedidoState extends State<PantallaPedido> {
     if (p.terminado) PedirDeNuevo(p, tipo: p.entregado && p.resena == null ? TipoBoton.borde : TipoBoton.principal),
     _Detalles(p),
     _Compra(p),
+    if (p.entregado) Boton('Descargar comprobante', icono: Trazo.descargar, tipo: TipoBoton.borde, alTocar: _ocupado ? null : () => _descargar(p)),
     Caja(
       child: Pila(
         children: [
