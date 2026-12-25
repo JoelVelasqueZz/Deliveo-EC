@@ -1,45 +1,96 @@
 # Deliveo EC
 
-[![Comprobar](https://github.com/JoelVelasqueZz/Sistema-Comida-Online/actions/workflows/comprobar.yml/badge.svg)](https://github.com/JoelVelasqueZz/Sistema-Comida-Online/actions/workflows/comprobar.yml)
+[![Comprobar](https://github.com/JoelVelasqueZz/Deliveo-EC/actions/workflows/comprobar.yml/badge.svg)](https://github.com/JoelVelasqueZz/Deliveo-EC/actions/workflows/comprobar.yml)
 
-**In short.** Deliveo EC is a food delivery platform with several restaurants, built as an academic portfolio project. One order goes through four accounts: the customer orders, the restaurant cooks, the courier delivers and the admin runs the platform. It is a React 19 web app, an API gateway and four Express services, each with its own PostgreSQL database, with live order updates over SSE. Run `docker compose up --build --wait` and open <http://localhost:5180> to try it with sample restaurants and demo accounts. The interface and the docs below are in Spanish.
-
-Plataforma de pedidos de comida con varios restaurantes. Un pedido pasa por cuatro cuentas: el cliente pide, el restaurante lo acepta y lo prepara, el repartidor lo entrega y el administrador controla la plataforma y su comisión.
-
-> **Proyecto académico. Datos de ejemplo, sin relación con negocios reales.** Los pagos, reembolsos, comisiones y liquidaciones son simulados: no se mueve dinero. Las fotos de comida están hechas con inteligencia artificial, salvo unas pocas de Pexels: [origen y licencias](documentos/creditos-imagenes.md).
+Plataforma de pedidos de comida con varios restaurantes, con web y dos apps de Android. Un pedido pasa por cuatro cuentas: el cliente pide, el restaurante cocina, el repartidor entrega y el administrador lleva la plataforma.
 
 ![Portada de Deliveo EC, con un ceviche y la comanda de un pedido](documentos/capturas/inicio.webp)
 
-## Qué hace
+> **Proyecto académico de portafolio.** Los restaurantes son inventados y no se mueve dinero de verdad. Lee [qué es real y qué es simulado](#qué-es-real-y-qué-es-simulado).
 
-- **Cliente:** busca restaurantes, elige extras, paga con tarjeta, efectivo o transferencia, programa el pedido para otra hora y lo sigue en vivo. Después califica, deja propina o reporta un problema.
-- **Restaurante:** recibe los pedidos al momento, con sonido y una cuenta atrás para responder. Lleva su menú, horario, cupones y ventas, y puede pausar o avisar de que la cocina está ocupada.
-- **Repartidor:** toma entregas, las cierra con el PIN del cliente y ve lo que ganó y el efectivo que debe entregar.
-- **Administrador:** gestiona restaurantes, usuarios y cupones, resuelve reclamos, paga liquidaciones y saca reportes en PDF, Excel y CSV.
+**In English.** Deliveo EC is a food delivery platform with several restaurants, built as an academic portfolio project. It has a React 19 web app for the four roles, two Flutter apps for Android (customer and courier), an API gateway and four Express services, each with its own PostgreSQL database. Order updates arrive live over SSE. To try it, run `docker compose up --build --wait` and open <http://localhost:5180>. The interface and the docs are in Spanish.
 
-El pedido se dibuja como una comanda de cocina, la misma en las cuatro cuentas:
+## Contenido
 
-| El cliente la sigue | El restaurante la acepta |
+- [Qué hace cada rol](#qué-hace-cada-rol)
+- [Cómo se ve](#cómo-se-ve)
+- [Cómo está hecha](#cómo-está-hecha)
+- [Instalarla con Docker](#instalarla-con-docker), lo más rápido
+- [Instalarla sin Docker](#instalarla-sin-docker)
+- [Probar un pedido completo](#probar-un-pedido-completo)
+- [Usar tus credenciales de Google y Gmail](#usar-tus-credenciales-de-google-y-gmail)
+- [Qué es real y qué es simulado](#qué-es-real-y-qué-es-simulado)
+- [Más documentación](#más-documentación)
+
+## Qué hace cada rol
+
+| Rol | Dónde | Qué puede hacer |
+| --- | --- | --- |
+| **Cliente** | Web y app | Busca restaurantes, elige extras y paga con tarjeta, efectivo o transferencia. Puede programar el pedido para otra hora. Lo sigue en vivo y después califica, deja propina o reporta un problema. |
+| **Restaurante** | Web | Recibe los pedidos al momento, con sonido y una cuenta atrás para responder. Lleva su menú, horario, cupones y ventas, y puede pausar los pedidos. |
+| **Repartidor** | Web y app | Toma entregas, las cierra con el PIN del cliente y ve lo que ganó y el efectivo que debe entregar. |
+| **Administrador** | Web | Gestiona restaurantes, usuarios y cupones, resuelve reclamos, paga liquidaciones y saca reportes en PDF, Excel y CSV. |
+
+## Cómo se ve
+
+El pedido se dibuja como una comanda de cocina, la misma en todas las cuentas.
+
+| El cliente la sigue | El restaurante la prepara |
 | --- | --- |
 | ![Seguimiento de un pedido en camino, con el PIN de entrega](documentos/capturas/seguimiento.webp) | ![Pedidos nuevos, en preparación y listos de un restaurante](documentos/capturas/cocina.webp) |
 
-![La página de un restaurante, el seguimiento, la cocina y las entregas en un celular](documentos/capturas/celular.webp)
+El administrador ve las ventas de toda la plataforma:
 
 ![Reporte de ventas del administrador](documentos/capturas/reportes.webp)
 
-En Android, el cliente y el repartidor tienen además su propia app, hecha en Flutter: [cómo instalarlas](movil/README.md).
+**App del cliente:** el menú de un restaurante, un plato con sus extras y el pedido en camino, con su PIN.
 
-## Probarla con Docker
+![App del cliente: menú de un restaurante, un plato con extras y un pedido en camino](documentos/capturas/app-cliente.webp)
 
-Es lo más rápido. Necesitas Git y [Docker Desktop](https://www.docker.com/products/docker-desktop/) encendido (en Linux sirve Docker Engine 25 o posterior). Los comandos son los mismos en Windows, Mac y Linux.
+**App del repartidor:** los pedidos disponibles, la entrega con el PIN del cliente y lo ganado en el día.
+
+![App del repartidor: pedidos disponibles, teclado del PIN y ganancias](documentos/capturas/app-repartidor.webp)
+
+## Cómo está hecha
+
+La web y las apps solo hablan con el gateway. Él comprueba la sesión y pasa cada petición al servicio que toca.
+
+![Diagrama: la web y las dos apps hablan con el gateway, que reparte entre cuatro servicios, cada uno con su base](documentos/arquitectura.svg)
+
+| Parte | Carpeta | Puerto | Base de datos |
+| --- | --- | --- | --- |
+| Web: React 19 y Vite | `frontend` | 5173 | |
+| Apps de Android: Flutter | `movil/cliente`, `movil/repartidor` | | |
+| Gateway: única entrada a los servicios | `backend/ms0-api-gateway` | 3000 | |
+| Cuentas, sesiones y verificación en dos pasos | `backend/ms1-autenticacion` | 3001 | `deliveo_autenticacion` |
+| Restaurantes, menús, horarios y favoritos | `backend/ms2-menu` | 3002 | `deliveo_menu` |
+| Pedidos, entregas, cupones, reseñas, reclamos, avisos y reportes | `backend/ms3-pedidos` | 3003 | `deliveo_pedidos` |
+| Pagos y tarjetas guardadas | `backend/ms4-pagos` | 3004 | `deliveo_pagos` |
+
+Los servicios están hechos con Node.js y Express, y las bases son PostgreSQL. Cada base tiene su propio usuario, que no puede entrar a las demás. Si un servicio está caído, lo pendiente se guarda y se reintenta, así que el pedido no se pierde.
+
+## Instalarla con Docker
+
+Es el camino recomendado: no hay que configurar nada y sirve igual en Windows, Mac y Linux.
+
+**Necesitas** [Git](https://git-scm.com/downloads) y [Docker Desktop](https://www.docker.com/products/docker-desktop/) abierto. En Linux sirve Docker Engine 25 o posterior.
+
+**1. Descarga el proyecto.** En una terminal:
 
 ```powershell
-git clone https://github.com/JoelVelasqueZz/Sistema-Comida-Online.git
-cd Sistema-Comida-Online
+git clone https://github.com/JoelVelasqueZz/Deliveo-EC.git
+cd Deliveo-EC
+```
+
+**2. Enciéndela.** La primera vez tarda unos minutos:
+
+```powershell
 docker compose up --build --wait
 ```
 
-La primera vez tarda unos minutos. El comando termina cuando la aplicación está lista: abre <http://localhost:5180> y entra con cualquiera de estas cuentas. La contraseña de todas es `Deliveo-Demo-2026`:
+Está lista cuando el comando termina y los servicios salen como `Healthy`.
+
+**3. Abre <http://localhost:5180>** y entra con una de estas cuentas. La contraseña de todas es `Deliveo-Demo-2026`:
 
 | Rol | Correo |
 | --- | --- |
@@ -48,66 +99,58 @@ La primera vez tarda unos minutos. El comando termina cuando la aplicación est�
 | Administrador | `admin@deliveo.example` |
 | Restaurantes | `la-esquina-naranja@deliveo.example`, `palillo-cometa@deliveo.example`, `brote-contento@deliveo.example`, `limon-marinero@deliveo.example`, `dulce-trasnoche@deliveo.example` |
 
-Sigue los pasos de [Probar un pedido completo](#probar-un-pedido-completo).
+Ahora puedes [probar un pedido completo](#probar-un-pedido-completo).
 
-- `docker compose down` la apaga. `docker compose up --wait` la vuelve a encender con los mismos datos.
-- `docker compose down --volumes` la borra por completo.
-- No envía correos: los guarda. Para leerlos, `docker compose cp pedidos:/datos/correos correos-pedidos`, y lo mismo con `autenticacion` para los de la cuenta.
-- Solo se abre el puerto 5180 y solo en tu computadora. No usa ningún PostgreSQL que ya tengas.
+| Para | Comando |
+| --- | --- |
+| Apagarla | `docker compose down` |
+| Encenderla otra vez, con los mismos datos | `docker compose up --wait` |
+| Borrarla por completo, con sus datos | `docker compose down --volumes` |
+| Leer los correos que habría enviado | `docker compose cp pedidos:/datos/correos correos-pedidos` y `docker compose cp autenticacion:/datos/correos correos-cuenta` |
 
-La contraseña es pública porque las cuentas son de demostración. Para poner otra, de 8 caracteres o más, define `CLAVE_DEMO` antes del primer arranque.
+El último comando falla si todavía no se ha creado ningún correo de ese tipo, por ejemplo al registrar una cuenta.
 
-## Cómo está hecha
+La contraseña es pública porque las cuentas son de demostración, y la aplicación solo se abre en tu computadora. Para poner otra, de 8 caracteres o más, define la variable `CLAVE_DEMO` antes del primer arranque.
 
-![Diagrama: la web habla con el gateway, que reparte entre cuatro servicios, cada uno con su base](documentos/arquitectura.svg)
+**Si algo falla**
 
-| Parte | Carpeta | Puerto |
-| --- | --- | --- |
-| Web (React) | `frontend` | 5173 |
-| Gateway: la única puerta de entrada a los servicios | `backend/ms0-api-gateway` | 3000 |
-| Cuentas y sesiones | `backend/ms1-autenticacion` | 3001 |
-| Restaurantes, menú y favoritos | `backend/ms2-menu` | 3002 |
-| Pedidos, reparto del dinero, cupones, reseñas, reclamos, avisos y reportes | `backend/ms3-pedidos` | 3003 |
-| Pagos y tarjetas guardadas | `backend/ms4-pagos` | 3004 |
+- *No se puede conectar con Docker:* abre Docker Desktop y espera a que diga que está en marcha.
+- *El puerto 5180 está ocupado:* cierra el programa que lo usa y repite el paso 2.
+- *Otro error:* `docker compose logs` muestra qué pasó.
 
-Algunas decisiones:
+## Instalarla sin Docker
 
-- **Una base por servicio.** Cada una tiene su usuario, y PostgreSQL rechaza a los demás. Más detalles en [base-de-datos/README.md](base-de-datos/README.md).
-- **El dinero cuadra siempre.** El reparto entre restaurante, repartidor y plataforma se calcula en un solo archivo, y la base no acepta un pedido cuyas partes no sumen el total.
-- **Si un servicio falla, el pedido no se pierde.** Lo que quedó pendiente de avisar a otro servicio se guarda en la misma transacción y se reintenta.
-- **Los cambios llegan solos.** El estado del pedido viaja por SSE, sin recargar la página.
-- **Cuentas protegidas.** Verificación en dos pasos por correo o aplicación, límite de intentos, sesiones que se revocan y permisos comprobados en cada ruta.
-- **Pensada para todos.** Contraste AA en todas las pantallas, uso en celular desde 375 px y respeto por quien pide menos movimiento.
+Para cambiar el código, usar las apps o poner tus credenciales. Los comandos son para PowerShell, en Windows, y se ejecutan desde la carpeta del proyecto. En Mac o Linux es más fácil usar Docker.
 
-## Instalación sin Docker
+**Necesitas:**
 
-Necesitas:
-
+- [Git](https://git-scm.com/downloads)
 - [Node.js](https://nodejs.org) 22 o posterior
-- [PostgreSQL](https://www.postgresql.org/download/) 16 o posterior, encendido, y la contraseña de su usuario `postgres`
-- Git
+- [PostgreSQL](https://www.postgresql.org/download/) 16 o posterior, encendido. Guarda la contraseña que elijas al instalarlo: es la del usuario `postgres`.
 
-Los comandos son para PowerShell, en Windows, y se ejecutan desde la carpeta del proyecto. En Mac o Linux es más fácil usar Docker. Si PowerShell no deja ejecutar `npm`, escribe `npm.cmd`.
-
-### 1. Descargar e instalar las dependencias
+### 1. Descargar el proyecto e instalar las dependencias
 
 ```powershell
-git clone https://github.com/JoelVelasqueZz/Sistema-Comida-Online.git
-cd Sistema-Comida-Online
+git clone https://github.com/JoelVelasqueZz/Deliveo-EC.git
+cd Deliveo-EC
 foreach ($c in 'backend/ms0-api-gateway','backend/ms1-autenticacion','backend/ms2-menu','backend/ms3-pedidos','backend/ms4-pagos','frontend') { Push-Location $c; npm ci; Pop-Location }
 ```
 
-### 2. Crear las bases y los `.env`
+Si PowerShell dice que la ejecución de scripts está deshabilitada, escribe `npm.cmd` en lugar de `npm`.
 
-Abre PowerShell como administrador para este paso:
+### 2. Crear las bases y los archivos `.env`
+
+Abre PowerShell **como administrador**, entra en la carpeta del proyecto y ejecuta:
 
 ```powershell
 node base-de-datos/crear-bases.js --accesos
 ```
 
-Pide la contraseña de `postgres`, que solo usa en ese momento y no guarda. Crea las cuatro bases, un usuario para cada una con una clave aleatoria, y los `.env` de los cinco servicios a partir de sus `.env.example`.
+Pregunta el servidor, el puerto y el usuario: pulsa Enter en los tres para aceptar lo que propone. Después pide la contraseña de `postgres`, que no guarda.
 
-`--accesos` añade unas reglas a `pg_hba.conf` para que cada usuario solo pueda conectarse a su base. Afectan solo a los usuarios de Deliveo y deja al lado una copia del archivo anterior. Si no puede cambiarlo, muestra las líneas para que las añadas tú.
+Al terminar habrá creado las cuatro bases, un usuario para cada una y el archivo `.env` de los cinco servicios, con claves aleatorias. **No tienes que escribir ninguna clave a mano.**
+
+`--accesos` añade unas reglas a `pg_hba.conf` para que cada usuario solo pueda entrar a su base. Afectan solo a los usuarios de Deliveo, y al lado queda una copia del archivo anterior.
 
 ### 3. Poner los restaurantes de ejemplo
 
@@ -115,118 +158,130 @@ Pide la contraseña de `postgres`, que solo usa en ese momento y no guarda. Crea
 node base-de-datos/ejemplo.js
 ```
 
-Crea cinco restaurantes con su horario, su menú, extras y cupones. Dos abren las 24 horas y los otros tienen horario limitado, así que a cualquier hora hay donde pedir y se ve alguno cerrado. No incluye cuentas ni pedidos.
+Crea cinco restaurantes con horario, menú, extras y cupones. Dos abren las 24 horas, para que siempre haya dónde pedir.
 
 ### 4. Crear las cuentas
-
-No hay ninguna cuenta por defecto. Para probar los cuatro roles:
 
 ```powershell
 node base-de-datos/crear-cuenta-restaurante.js --demo
 ```
 
-Pide una contraseña y crea con ella `cliente@deliveo.example`, `repartidor@deliveo.example`, `admin@deliveo.example` y una cuenta por restaurante, como `la-esquina-naranja@deliveo.example`. Esos correos no existen y nunca reciben mensajes.
+Pide una contraseña y la usa en todas las cuentas de demostración, que son [las mismas que con Docker](#instalarla-con-docker). Sus correos no existen y nunca reciben mensajes.
 
-Para usar tus propios correos, crea el administrador con `node base-de-datos/crear-admin.js` y la cuenta de cada restaurante con `node base-de-datos/crear-cuenta-restaurante.js`. El administrador también puede crear restaurantes y sus cuentas desde su panel.
+Para usar tu propio correo, crea el administrador con `node base-de-datos/crear-admin.js` y la cuenta de un restaurante con `node base-de-datos/crear-cuenta-restaurante.js`.
 
-### 5. Encender
-
-Abre una ventana por servicio y otra para la web:
+### 5. Encenderla
 
 ```powershell
 foreach ($c in 'ms0-api-gateway','ms1-autenticacion','ms2-menu','ms3-pedidos','ms4-pagos') { Start-Process cmd -ArgumentList '/k npm start' -WorkingDirectory backend/$c }
 Start-Process cmd -ArgumentList '/k npm run dev' -WorkingDirectory frontend
 ```
 
-La web queda en <http://localhost:5173>. Los clientes se registran ahí. Para tener otro repartidor, registra una cuenta y cámbiale el rol desde el panel de administrador, en Usuarios.
+Se abren seis ventanas, una por servicio y otra para la web. Cuando la de la web muestre su dirección, abre <http://localhost:5173>. Para apagar todo, cierra esas ventanas.
 
-Para apagar todo, cierra esas ventanas.
+**Si algo falla**
+
+- *El paso 2 solo dice `Error:`, sin nada más:* PostgreSQL está apagado. Enciéndelo en Servicios de Windows.
+- *El paso 2 dice que falló la autenticación (`password`):* la contraseña de `postgres` no es esa. Repítelo: se puede ejecutar varias veces sin perder nada.
+- *`EADDRINUSE`:* ya hay algo usando ese puerto, quizá otra ventana de Deliveo.
 
 ### Usarla en el wifi de casa
 
-En Windows, con los pasos 1 a 4 hechos, abre `iniciar-deliveo.bat` con doble clic. Enciende los servicios y la web, y muestra la dirección para entrar desde un celular u otra computadora del mismo wifi. Para apagarlos, cierra esa ventana o abre `detener-deliveo.bat`, que solo apaga lo que encendió el otro.
+Con los pasos 1 a 4 hechos, abre `iniciar-deliveo.bat` con doble clic, en lugar del paso 5. Enciende todo y muestra la dirección para entrar desde un celular u otra computadora del mismo wifi. Para apagarla, cierra esa ventana o abre `detener-deliveo.bat`.
 
-- A la red solo salen la web (5173) y el gateway (3000). Los demás servicios escuchan en `127.0.0.1`.
-- Solo se abre si Windows tiene el wifi como **red privada**. En una red pública no enciende nada y explica cómo cambiarlo.
-- El firewall debe dejar entrar a esos dos puertos. En PowerShell como administrador:
+- Windows debe tener ese wifi como **red privada**. En una red pública no enciende nada y explica cómo cambiarlo.
+- El firewall debe dejar entrar a la web y al gateway, que son los únicos que salen a la red. En PowerShell como administrador:
 
   ```powershell
   New-NetFirewallRule -DisplayName 'Deliveo EC en casa' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 3000,5173 -Profile Private -RemoteAddress LocalSubnet
   ```
 
-- Va sin HTTPS: úsalo solo en un wifi de confianza. Entrar con Google solo funciona desde `http://localhost:5173`, en la misma computadora.
+- Va sin HTTPS: úsala así solo en un wifi de confianza. Entrar con Google solo funciona desde `http://localhost:5173`, en la misma computadora.
+
+### Instalar las apps de Android
+
+Con la aplicación encendida sin Docker, sigue los pasos de [movil/README.md](movil/README.md): explica cómo compilarlas, instalarlas y usarlas por cable o por wifi.
 
 ## Probar un pedido completo
 
-Abre cada cuenta en una ventana de incógnito o un navegador distinto, porque la sesión se comparte entre pestañas.
+Abre cada cuenta en un navegador distinto o en una ventana de incógnito, porque la sesión se comparte entre pestañas.
 
-1. **Cliente:** elige un restaurante abierto, llena el carrito y paga. Con la tarjeta `4111 1111 1111 1111`, cualquier fecha futura y cualquier código, el pago se aprueba.
+1. **Cliente:** elige un restaurante abierto, llena el carrito y paga. Con la tarjeta de prueba `4111 1111 1111 1111`, cualquier fecha futura y cualquier código, el pago se aprueba. Con `4000 0000 0000 0002` se rechaza.
 2. **Restaurante:** el pedido aparece solo, con sonido. Acéptalo con los minutos de preparación y márcalo como listo. Si nadie responde en 10 minutos, se cancela y se devuelve el dinero.
 3. **Repartidor:** acepta la entrega, recógela y pide al cliente su PIN de 4 dígitos, que está en el detalle del pedido.
 4. **Cliente:** califica el pedido, deja una propina o reporta un problema.
 5. **Administrador:** mira la comisión, resuelve reclamos y revisa el efectivo de los repartidores y las liquidaciones.
 
-### Quién recibe qué
+## Usar tus credenciales de Google y Gmail
 
-Productos por 20,00, envío de 2,50, propina de 1,50 y comisión del 20 %, que se calcula sin IVA:
+Es opcional: sin ellas funciona todo lo demás. Sirve para la instalación [sin Docker](#instalarla-sin-docker), en los archivos `.env` que creó el paso 2.
 
-| | Sin cupón | Cupón 20 % de la plataforma | Cupón 20 % del restaurante |
+| Para | Archivo | Variable | Ejemplo ficticio |
 | --- | --- | --- | --- |
-| **Paga el cliente** | **27,00** | **22,40** | **22,40** |
-| Restaurante | 19,00 | 18,40 | 15,20 |
-| Repartidor | 4,00 | 4,00 | 4,00 |
-| Plataforma | 4,00 | 0,00 | 3,20 |
+| Entrar con Google | `backend/ms1-autenticacion/.env` | `GOOGLE_CLIENT_ID` | `000000000000-ejemplo.apps.googleusercontent.com` |
+| | | `GOOGLE_CLIENT_SECRET` | `el-secreto-que-te-da-google` |
+| Enviar correos | `backend/ms1-autenticacion/.env` **y** `backend/ms3-pedidos/.env` | `MAIL_MODE` | `gmail` |
+| | | `GMAIL_USER` | `mi-correo@gmail.example` |
+| | | `GMAIL_APP_PASSWORD` | `abcdefghijklmnop` |
 
-El cálculo está solo en `backend/ms3-pedidos/src/servicios/precios.js`. Cada pedido guarda sus montos, y la base no acepta uno cuyo reparto no sume el total.
+Esas líneas ya están en cada archivo: ábrelo con un editor de texto y escribe el valor después del `=`, sin comillas ni espacios. Guarda y reinicia los servicios.
 
-## Actualizar una instalación anterior
+> **No subas nunca un `.env`.** Git ya los ignora. Los `.env.example` sí se suben: deja ahí los valores vacíos.
 
-Si ya tenías la versión de un solo restaurante, respalda las bases con `pg_dump`, apaga los servicios, baja el código nuevo y ejecuta:
+### Entrar con Google
 
-```powershell
-node base-de-datos/actualizar-sesion-5.js
-```
+1. En [Google Cloud](https://console.cloud.google.com/auth/clients), crea un proyecto y completa los datos que pide de la aplicación. Como público, elige **Externo**.
+2. En **Público**, añade como usuarios de prueba los correos con los que vas a entrar. Mientras la aplicación esté en modo de prueba, Google rechaza a los demás.
+3. En **Clientes**, crea un cliente de tipo **Aplicación web** y añade esta dirección en **URI de redireccionamiento autorizados**, exactamente así:
 
-Conserva pedidos, cuentas y pagos. Compara cada fila antes de guardar y, si algo cambió de más, no guarda nada.
+   ```text
+   http://localhost:3000/api/auth/google/callback
+   ```
 
-## Opcional
+4. Copia el ID y el secreto en `backend/ms1-autenticacion/.env`:
 
-- **Enviar correos de verdad.** Por defecto se guardan en `backend/*/correos-locales/` y no se envían. Para enviarlos, pon en los `.env` de `ms1-autenticacion` y `ms3-pedidos`: `MAIL_MODE=gmail`, `GMAIL_USER` y `GMAIL_APP_PASSWORD`, que es una [contraseña de aplicación](https://myaccount.google.com/apppasswords), no la de la cuenta.
-- **Entrar con Google.** Crea unas credenciales OAuth en [Google Cloud](https://console.cloud.google.com/apis/credentials), autoriza `http://localhost:3000/api/auth/google/callback` y pon `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en el `.env` de `ms1-autenticacion`. Sin ellas, el resto funciona igual.
+   ```ini
+   GOOGLE_CLIENT_ID=000000000000-ejemplo.apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=el-secreto-que-te-da-google
+   GOOGLE_CALLBACK_URL=http://localhost:3000/api/auth/google/callback
+   ```
 
-Después de cambiar un `.env`, reinicia ese servicio.
+   `GOOGLE_CALLBACK_URL` ya viene puesta y debe ser igual a la del paso 3. Si no coinciden, Google responde `redirect_uri_mismatch`.
 
-## Cómo está organizado
+### Enviar correos con Gmail
 
-Los cinco servicios tienen las mismas carpetas dentro de `src`; el gateway es el único sin base de datos:
+Por defecto los correos no se envían: se guardan en `backend/ms1-autenticacion/correos-locales` y `backend/ms3-pedidos/correos-locales`. Para enviarlos de verdad:
 
-| Carpeta | Qué contiene |
+1. Activa la [verificación en dos pasos](https://myaccount.google.com/signinoptions/two-step-verification) en la cuenta de Gmail que los va a enviar.
+2. Crea una [contraseña de aplicación](https://myaccount.google.com/apppasswords). Son 16 letras y **no es la contraseña de tu cuenta**. Si la opción no aparece, mira [la ayuda de Google](https://support.google.com/accounts/answer/185833?hl=es).
+3. Escribe lo mismo en `backend/ms1-autenticacion/.env`, que envía los correos de la cuenta, y en `backend/ms3-pedidos/.env`, que envía los de los pedidos:
+
+   ```ini
+   MAIL_MODE=gmail
+   GMAIL_USER=mi-correo@gmail.example
+   GMAIL_APP_PASSWORD=abcdefghijklmnop
+   ```
+
+Para dejar de enviarlos, vuelve a poner `MAIL_MODE=archivo`.
+
+## Qué es real y qué es simulado
+
+| | Cómo funciona aquí |
 | --- | --- |
-| `configuracion` | El `.env` y las conexiones |
-| `rutas` | Qué dirección llama a qué función |
-| `intermediarios` | Comprobaciones previas: sesión, rol y límites |
-| `controladores` | Reciben la petición y responden |
-| `servicios` | Reglas del negocio y comunicación con otros servicios |
+| **Pagos con tarjeta** | Simulados. No hay ningún banco detrás: usa solo las tarjetas de prueba, nunca una de verdad. |
+| **Transferencias** | Simuladas. Se sube un comprobante y alguien lo revisa, pero la cuenta bancaria no existe. |
+| **Reembolsos, comisiones, propinas y liquidaciones** | Se calculan y se guardan de verdad, pero no se mueve dinero. |
+| **Restaurantes, direcciones y cuentas de ejemplo** | Inventados, sin relación con negocios ni personas. |
+| **Fotos de comida** | Hechas con inteligencia artificial, salvo unas pocas de Pexels: [origen y licencias](documentos/creditos-imagenes.md). |
+| **Correos** | Se guardan en una carpeta. Solo se envían si pones tu cuenta de Gmail. |
+| **Entrar con Google** | Real, con tus credenciales. |
+| **Pedidos en vivo, PIN de entrega, dos pasos y permisos** | Reales: funcionan como en una aplicación en uso. |
 
-En `frontend/src` hay una carpeta por área (`cuenta`, `menu`, `pago`, `pedidos`, `restaurante`, `administracion` y `repartidor`) con sus páginas, componentes, estilos y llamadas a la API. En `compartido` está lo que usan todas, y no importa nada de ellas.
+Las apps no están en Play Store y solo avisan mientras están abiertas: [lo que falta para publicarlas](movil/README.md#lo-que-falta-para-publicarlas).
 
-Reglas para que siga así:
+## Más documentación
 
-- **Nombres:** en español, en minúsculas, con guiones y sin tildes ni ñ. Los componentes de React van en `MayusculaInicial.jsx`, con su `.css` al lado, y los hooks en `useAlgo.js`, porque React los reconoce así.
-- **Un servicio no importa código de otro.** Algunas piezas están copiadas a propósito, como `servicios/interno.js`. Si cambias una copia, cambia todas: la prueba `S13` avisa si no son iguales.
-
-Las tablas y los scripts de las bases están en `base-de-datos`; la guía de calidad y los planes, en `documentos`.
-
-## Pruebas
-
-```powershell
-node pruebas/ejecutar.js
-```
-
-Crea bases temporales `deliveo_pruebas_*`, las borra al terminar y no toca los datos reales ni envía correos. Una de ellas comprueba que ningún usuario entra a la base de otro, así que necesita haber usado `--accesos` en el paso 2.
-
-Las pruebas `7a` y `7b` intentan entrar con una clave antigua que ya no está en el repositorio. Si no pones `SECRETO_ANTIGUO` en `pruebas/.env`, salen como `SIN PROBAR`.
-
-Para probar la aplicación a mano con cuentas de prueba: `node pruebas/navegador.js`. Con ella encendida, `node pruebas/pantallas.js` abre las 49 pantallas en 1280 y 375 px y avisa de textos con poco contraste, campos sin etiqueta, errores de consola y lo que se salga a lo ancho.
-
-En GitHub, cada cambio pasa por las pruebas, ESLint, la compilación y un arranque completo con Docker. `npm audit` también se ejecuta, pero solo avisa. Está en [.github/workflows/comprobar.yml](.github/workflows/comprobar.yml).
+- [Apps de Android](movil/README.md): instalarlas, usarlas por cable o wifi y probarlas.
+- [Guía de desarrollo](documentos/guia-desarrollo.md): organización del código, decisiones, pruebas y cómo se reparte el dinero de cada pedido.
+- [Bases de datos](base-de-datos/README.md): qué guarda cada una y qué hace cada script.
+- [Guía de calidad](documentos/guia-calidad.md).

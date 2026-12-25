@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" width="1000" height="560" role="img" aria-labelledby="t d" font-family="Segoe UI, Helvetica, Arial, sans-serif">
   <title id="t">Arquitectura de Deliveo EC</title>
-  <desc id="d">La web habla solo con el gateway. El gateway reparte entre cuatro servicios y cada uno tiene su propia base de PostgreSQL.</desc>
+  <desc id="d">La web y las dos apps de Android hablan solo con el gateway. El gateway reparte entre cuatro servicios y cada uno tiene su propia base de PostgreSQL. Los cambios del pedido vuelven en vivo a la web y a las apps.</desc>
   <defs>
     <marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 1 9 5 0 9z" fill="#6E1538"/></marker>
     <marker id="v" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 1 9 5 0 9z" fill="#1B7346"/></marker>
@@ -9,28 +9,41 @@
   <rect width="1000" height="560" rx="10" fill="#fff"/>
 
   <g fill="none" stroke="#6E1538" stroke-width="2">
+    <path d="M236 98h28v324h-28M236 260h28"/>
+    <path d="M264 260h36" marker-end="url(#p)"/>
     <path d="M476 260h34M510 82v356"/>
-    <path d="M212 260h84" marker-end="url(#p)"/>
     <path d="M510 83h42" marker-end="url(#p)"/><path d="M790 83h54" marker-end="url(#p)"/>
     <path d="M510 201h42" marker-end="url(#p)"/><path d="M790 201h54" marker-end="url(#p)"/>
     <path d="M510 319h42" marker-end="url(#p)"/><path d="M790 319h54" marker-end="url(#p)"/>
     <path d="M510 437h42" marker-end="url(#p)"/><path d="M790 437h54" marker-end="url(#p)"/>
   </g>
-  <path d="M388 328v48c0 6-4 10-10 10H134c-6 0-10-4-10-10v-58" fill="none" stroke="#1B7346" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#v)"/>
-  <text x="256" y="410" font-size="15" fill="#1B7346" text-anchor="middle">Cambios del pedido en vivo (SSE)</text>
+  <path d="M388 326v150c0 6-4 10-10 10H146c-6 0-10-4-10-10v-2" fill="none" stroke="#1B7346" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#v)"/>
+  <text x="262" y="508" font-size="15" fill="#1B7346" text-anchor="middle">Cambios en vivo (SSE), a la web y a las apps</text>
 
-  <g>
-    <rect x="36" y="206" width="176" height="108" rx="8" fill="#6E1538"/>
-    <text x="124" y="240" font-size="19" font-weight="700" fill="#fff" text-anchor="middle">Web</text>
-    <text x="124" y="265" font-size="15" fill="#fff" text-anchor="middle">React 19 y Vite</text>
-    <text x="124" y="287" font-size="14" fill="#F3DCE5" text-anchor="middle">cuatro roles, puerto 5173</text>
+  <g fill="#6E1538">
+    <rect x="36" y="50" width="200" height="96" rx="8"/>
+    <rect x="36" y="212" width="200" height="96" rx="8"/>
+    <rect x="36" y="374" width="200" height="96" rx="8"/>
+  </g>
+  <g fill="#fff" text-anchor="middle">
+    <g font-size="18" font-weight="700">
+      <text x="136" y="82">Web</text><text x="136" y="244">App del cliente</text><text x="136" y="406">App del repartidor</text>
+    </g>
+    <g font-size="15">
+      <text x="136" y="106">React 19 y Vite</text><text x="136" y="268">Flutter, Android</text><text x="136" y="430">Flutter, Android</text>
+    </g>
+    <g font-size="14" fill="#F3DCE5">
+      <text x="136" y="128">los cuatro roles, puerto 5173</text><text x="136" y="290">pedir y seguir el pedido</text><text x="136" y="452">tomar entregas y cobrar</text>
+    </g>
   </g>
   <g>
-    <rect x="300" y="196" width="176" height="128" rx="8" fill="#FFC02E"/>
-    <text x="388" y="229" font-size="19" font-weight="700" fill="#2A0F1B" text-anchor="middle">Gateway</text>
-    <text x="388" y="254" font-size="15" fill="#2A0F1B" text-anchor="middle">comprueba la sesión</text>
-    <text x="388" y="275" font-size="15" fill="#2A0F1B" text-anchor="middle">y limita los intentos</text>
-    <text x="388" y="301" font-size="14" fill="#2A0F1B" text-anchor="middle">puerto 3000</text>
+    <rect x="304" y="196" width="172" height="128" rx="8" fill="#FFC02E"/>
+    <g fill="#2A0F1B" text-anchor="middle">
+      <text x="390" y="229" font-size="19" font-weight="700">Gateway</text>
+      <text x="390" y="254" font-size="15">comprueba la sesión</text>
+      <text x="390" y="275" font-size="15">y limita los intentos</text>
+      <text x="390" y="301" font-size="14">puerto 3000</text>
+    </g>
   </g>
 
   <g fill="#F6F2F4" stroke="#6E1538" stroke-width="1.5">
@@ -57,7 +70,7 @@
     <text x="906" y="94">autenticacion</text><text x="906" y="212">menu</text><text x="906" y="330">pedidos</text><text x="906" y="448">pagos</text>
   </g>
   <g font-size="15" fill="#6B5961">
-    <text x="36" y="518">Cada base tiene su propio usuario de PostgreSQL y no acepta a los demás.</text>
-    <text x="36" y="540">Los servicios se piden datos entre sí por HTTP, con una clave interna.</text>
+    <text x="556" y="514">Cada base tiene su propio usuario de PostgreSQL.</text>
+    <text x="556" y="536">Los servicios se hablan por HTTP, con una clave interna.</text>
   </g>
 </svg>

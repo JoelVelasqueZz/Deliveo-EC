@@ -62,7 +62,7 @@ node pruebas/navegador.js
 node movil/conectar.js --pruebas
 ```
 
-En el emulador, `adb` a veces tarda varios segundos en pasar una petición. Si molesta, compila con `--dart-define=API=http://10.0.2.2:5000/api`, que llega a la computadora sin `adb`.
+En el emulador de una computadora, compila con `--target-platform android-x64`: la versión para celulares (`android-arm64`) se cierra al abrirla. Además, `adb` a veces tarda varios segundos en pasar una petición. Si molesta, compila con `--dart-define=API=http://10.0.2.2:5000/api`, que llega a la computadora sin `adb`.
 
 La contraseña de todas las cuentas sale en la terminal. `node pruebas/movil.js` hace de cliente y de restaurante: `listo` deja un pedido por recoger, `pin` dice su PIN y `tomar` hace que otro repartidor se adelante.
 
