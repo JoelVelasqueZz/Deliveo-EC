@@ -1,278 +1,60 @@
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexto/ContextoAutenticacion';
 import { useCart } from '../contexto/ContextoCarrito';
-import { useState, useEffect, useRef } from 'react';
 import CampanaNotificaciones from './CampanaNotificaciones';
-import './BarraNavegacion.css';
+import Icono from './Icono';
+import Logo from './Logo';
+import { BarraAbajo, MenuCuenta } from './MenuCuenta';
+import { panelDe } from '../utilidades/inicio';
 
-// Quien trabaja en la app ve lo suyo; el cliente y el administrador, lo de pedir
-const ENLACES = {
-  delivery: [['/delivery/available-orders', '📦 Disponibles'], ['/delivery/my-deliveries', '🚚 Mis Entregas'], ['/delivery/earnings', '💰 Ganancias']],
-  restaurant: [['/restaurant/orders', '📋 Pedidos'], ['/restaurant/menu', '📖 Menú'], ['/restaurant/sales', '💵 Ventas'],
-    ['/restaurant/coupons', '🎟️ Cupones'], ['/restaurant/reviews', '⭐ Reseñas'], ['/restaurant/settings', '⚙️ Horario']]
-};
-
+/** La cabecera de la parte del cliente. En el celular, lo principal pasa a la barra de abajo. */
 function BarraNavegacion() {
-  const { user, logout } = useAuth();
-  const { getItemCount } = useCart();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
-  const dropdownRef = useRef(null);
+  const { user } = useAuth();
+  const { getItemCount, canOrder } = useCart();
+  const { pathname } = useLocation();
+  const panel = panelDe(user);
+  const enCarrito = getItemCount();
+  const compra = user && canOrder;
 
-  // Detectar scroll para agregar sombra al navbar
-  useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 20);
-    };
-
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  // Cerrar menú móvil al cambiar de ruta
-  useEffect(() => {
-    setMobileMenuOpen(false);
-    setProfileDropdownOpen(false);
-  }, [location]);
-
-  // Cerrar dropdown al hacer clic fuera
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setProfileDropdownOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  const handleLogout = async () => {
-    await logout();
-    navigate('/');
-    setMobileMenuOpen(false);
-    setProfileDropdownOpen(false);
-  };
-
-  const toggleProfileDropdown = () => {
-    setProfileDropdownOpen(!profileDropdownOpen);
-  };
-
-  const toggleMobileMenu = () => {
-    setMobileMenuOpen(!mobileMenuOpen);
-  };
-
-  const closeMobileMenu = () => {
-    setMobileMenuOpen(false);
-  };
-
-  const isActive = (path) => {
-    return location.pathname === path ? 'active' : '';
-  };
+  const enlaces = [
+    ['/menu', 'Restaurantes', 'tienda'],
+    ...(compra ? [['/orders', 'Mis pedidos', 'comanda'], ['/promociones', 'Promociones', 'cupon'], ['/favorites', 'Favoritos', 'corazon']] : []),
+    ...(panel ? [[panel, 'Mi panel', 'grafico']] : []),
+  ];
+  const abajo = [
+    ['/menu', 'Restaurantes', 'tienda'],
+    ...(compra ? [['/orders', 'Pedidos', 'comanda']] : []),
+    ...(canOrder ? [['/cart', 'Carrito', 'bolsa', enCarrito]] : []),
+    ...(compra && !panel ? [['/favorites', 'Favoritos', 'corazon']] : []),
+    ...(panel ? [[panel, 'Mi panel', 'grafico']] : []),
+    ...(user ? [] : [['/login', 'Entrar', 'persona']]),
+  ];
 
   return (
-    <nav className={`navbar-modern ${scrolled ? 'scrolled' : ''}`}>
-      <div className="container container-7xl">
-        <div className="navbar-content">
-          {/* Logo con gradiente */}
-          <Link to="/" className="navbar-logo" onClick={closeMobileMenu}>
-            🍔 DELIVEO EC
-          </Link>
-
-          {/* Botón hamburguesa para móvil con animación */}
-          <button
-            className="hamburger-menu btn-press"
-            onClick={toggleMobileMenu}
-            aria-label="Toggle menu"
-          >
-            {mobileMenuOpen ? '✕' : '☰'}
-          </button>
-
-          {/* Menú desktop y móvil con animaciones */}
-          <div className={`navbar-menu ${user?.role === 'restaurant' ? 'navbar-menu-dense' : ''} ${mobileMenuOpen ? 'mobile-open animate-slide-in-right' : ''}`}>
-            {/* Link al menú con indicador activo */}
-            <Link
-              to="/menu"
-              className={`navbar-link hover-underline ${isActive('/menu')}`}
-              onClick={closeMobileMenu}
-            >
-              🍽️ Restaurantes
-            </Link>
-
-            {user ? (
+    <>
+      <header className="cabecera">
+        <div className="contenedor">
+          <Link to="/" className="cabecera-logo" aria-label="Deliveo EC, inicio"><Logo /></Link>
+          <nav className="cabecera-enlaces" aria-label="Principal">
+            {enlaces.map(([ruta, texto]) => <Link key={ruta} to={ruta} aria-current={pathname === ruta ? 'page' : undefined}>{texto}</Link>)}
+          </nav>
+          <div className="cabecera-lado">
+            {canOrder && (
+              <Link to="/cart" className="cabecera-carrito" data-carrito="" aria-label={`Carrito, ${enCarrito} ${enCarrito === 1 ? 'producto' : 'productos'}`}>
+                <Icono nombre="bolsa" /> <span>Carrito</span>{enCarrito > 0 && <b>{enCarrito}</b>}
+              </Link>
+            )}
+            {user ? <><CampanaNotificaciones /><MenuCuenta /></> : (
               <>
-                {/* Links para usuarios autenticados */}
-                {ENLACES[user.role] ? (
-                  ENLACES[user.role].map(([ruta, texto]) => (
-                    <Link key={ruta} to={ruta} className={`navbar-link hover-underline ${isActive(ruta)}`} onClick={closeMobileMenu}>
-                      {texto}
-                    </Link>
-                  ))
-                ) : (
-                  <>
-                    <Link
-                      to="/orders"
-                      className={`navbar-link hover-underline ${isActive('/orders')}`}
-                      onClick={closeMobileMenu}
-                    >
-                      📦 Mis Pedidos
-                    </Link>
-
-                    <Link
-                      to="/favorites"
-                      className={`navbar-link hover-underline ${isActive('/favorites')}`}
-                      onClick={closeMobileMenu}
-                    >
-                      ❤️ Favoritos
-                    </Link>
-
-                    <Link
-                      to="/promociones"
-                      className={`navbar-link hover-underline ${isActive('/promociones')}`}
-                      onClick={closeMobileMenu}
-                    >
-                      🎟️ Promociones
-                    </Link>
-
-                    {/* Carrito con badge animado */}
-                    <Link
-                      to="/cart"
-                      className="navbar-cart"
-                      onClick={closeMobileMenu}
-                    >
-                      🛒 Carrito
-                      {getItemCount() > 0 && (
-                        <span className="cart-badge">{getItemCount()}</span>
-                      )}
-                    </Link>
-                  </>
-                )}
-
-                {/* Notificaciones */}
-                <CampanaNotificaciones />
-
-                {/* Dropdown de Perfil */}
-                <div className="profile-dropdown-container" ref={dropdownRef}>
-                  <button
-                    className="profile-dropdown-trigger"
-                    onClick={toggleProfileDropdown}
-                  >
-                    👤 <span className="navbar-user">{user.name || 'Perfil'}</span>
-                    <span className={`dropdown-arrow ${profileDropdownOpen ? 'open' : ''}`}>
-                      ▼
-                    </span>
-                  </button>
-
-                  {profileDropdownOpen && (
-                    <div className="profile-dropdown-menu animate-fade-in">
-                      <div className="dropdown-header">
-                        <div className="dropdown-user-info">
-                          <p className="dropdown-user-name">{user.name}</p>
-                          <p className="dropdown-user-email">{user.email}</p>
-                          {user.role && (
-                            <span className={`dropdown-user-role role-${user.role}`}>
-                              {user.role === 'admin' ? '👑 Administrador' :
-                               user.role === 'delivery' ? '🚚 Repartidor' :
-                               user.role === 'restaurant' ? '🏪 Restaurante' : '👤 Cliente'}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="dropdown-divider"></div>
-
-                      <Link
-                        to="/profile"
-                        className="dropdown-item"
-                        onClick={() => {
-                          setProfileDropdownOpen(false);
-                          closeMobileMenu();
-                        }}
-                      >
-                        <span className="dropdown-item-icon">👤</span>
-                        Ver Perfil
-                      </Link>
-
-                      {!ENLACES[user.role] && (
-                        <>
-                          <Link
-                            to="/favorites"
-                            className="dropdown-item"
-                            onClick={() => {
-                              setProfileDropdownOpen(false);
-                              closeMobileMenu();
-                            }}
-                          >
-                            <span className="dropdown-item-icon">❤️</span>
-                            Mis Favoritos
-                          </Link>
-
-                          <Link
-                            to="/promociones"
-                            className="dropdown-item"
-                            onClick={() => {
-                              setProfileDropdownOpen(false);
-                              closeMobileMenu();
-                            }}
-                          >
-                            <span className="dropdown-item-icon">🎟️</span>
-                            Promociones
-                          </Link>
-                        </>
-                      )}
-
-                      {user.role === 'admin' && (
-                        <Link
-                          to="/admin/dashboard"
-                          className="dropdown-item dropdown-item-admin"
-                          onClick={() => {
-                            setProfileDropdownOpen(false);
-                            closeMobileMenu();
-                          }}
-                        >
-                          <span className="dropdown-item-icon">📊</span>
-                          Dashboard Admin
-                        </Link>
-                      )}
-
-                      <div className="dropdown-divider"></div>
-
-                      <button
-                        onClick={handleLogout}
-                        className="dropdown-item dropdown-item-danger"
-                      >
-                        <span className="dropdown-item-icon">🚪</span>
-                        Cerrar Sesión
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </>
-            ) : (
-              <>
-                {/* Links para usuarios no autenticados */}
-                <Link
-                  to="/login"
-                  className={`navbar-link hover-underline ${isActive('/login')}`}
-                  onClick={closeMobileMenu}
-                >
-                  🔐 Iniciar Sesión
-                </Link>
-
-                <Link to="/register" onClick={closeMobileMenu}>
-                  <button className="btn btn-primary btn-sm hover-lift">
-                    ✨ Registrarse
-                  </button>
-                </Link>
+                <Link to="/login" className="btn btn-ghost btn-sm">Iniciar sesión</Link>
+                <Link to="/register" className="btn btn-primary btn-sm">Registrarse</Link>
               </>
             )}
           </div>
         </div>
-      </div>
-    </nav>
+      </header>
+      <BarraAbajo enlaces={abajo} />
+    </>
   );
 }
 

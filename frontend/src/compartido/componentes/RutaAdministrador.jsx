@@ -1,4 +1,5 @@
 import { Navigate } from 'react-router-dom';
+import { Cargando } from './Vacio';
 import { useAuth } from '../contexto/ContextoAutenticacion';
 
 /**
@@ -9,19 +10,7 @@ function RutaAdministrador({ children }) {
   const { user, loading } = useAuth();
 
   if (loading) {
-    return (
-      <div style={{
-        minHeight: '80vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexDirection: 'column',
-        gap: '1rem'
-      }}>
-        <div className="loading-spinner loading-spinner-primary loading-spinner-xl"></div>
-        <p className="text-lg text-muted">Verificando permisos...</p>
-      </div>
-    );
+    return <Cargando texto="Verificando permisos..." />;
   }
 
   // Si no está autenticado, redirigir a login

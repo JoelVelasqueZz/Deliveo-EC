@@ -7,26 +7,22 @@ export const semanaDe = (s) => `${deDia(s.week_start)} al ${deDia(s.week_end)}`;
 
 /** Cómo se llega de lo vendido a lo que se deposita. Sirve para una liquidación y para la semana abierta. */
 export function CuentaRestaurante({ cuenta: c }) {
-  const fila = (texto, valor, resta) => <tr><td>{texto}</td><td>{resta && Number(valor) > 0 ? '−' : ''}{dinero(valor)}</td></tr>;
+  const fila = (texto, valor, resta) => <div><dt>{texto}</dt><dd>{resta && Number(valor) > 0 ? '−' : ''}{dinero(valor)}</dd></div>;
   return (
-    <div className="panel-table">
-      <table>
-        <tbody>
-          {fila(`Productos (${c.orders_count} ${c.orders_count === 1 ? 'pedido' : 'pedidos'})`, c.sales)}
-          {Number(c.discounts) > 0 && fila('Tus cupones', c.discounts, true)}
-          {fila('IVA cobrado', c.tax)}
-          {fila('Comisión de la plataforma', c.commission, true)}
-          {Number(c.courier_cost) > 0 && fila('Envíos gratis que ofreciste', c.courier_cost, true)}
-          {Number(c.cash_collected) > 0 && (
-            <>
-              <tr><td><strong>Te corresponde</strong></td><td><strong>{dinero(c.payout)}</strong></td></tr>
-              {fila('Efectivo que ya cobraste en retiros', c.cash_collected, true)}
-            </>
-          )}
-        </tbody>
-        <tfoot><tr><td>{Number(c.amount) < 0 ? 'Debes a la plataforma' : 'Recibes de la plataforma'}</td><td>{dinero(Math.abs(c.amount))}</td></tr></tfoot>
-      </table>
-    </div>
+    <dl className="filas cuenta">
+      {fila(`Productos (${c.orders_count} ${c.orders_count === 1 ? 'pedido' : 'pedidos'})`, c.sales)}
+      {Number(c.discounts) > 0 && fila('Tus cupones', c.discounts, true)}
+      {fila('IVA cobrado', c.tax)}
+      {fila('Comisión de la plataforma', c.commission, true)}
+      {Number(c.courier_cost) > 0 && fila('Envíos gratis que ofreciste', c.courier_cost, true)}
+      {Number(c.cash_collected) > 0 && (
+        <>
+          <div><dt><strong>Te corresponde</strong></dt><dd><strong>{dinero(c.payout)}</strong></dd></div>
+          {fila('Efectivo que ya cobraste en retiros', c.cash_collected, true)}
+        </>
+      )}
+      <div className="total"><dt>{Number(c.amount) < 0 ? 'Debes a la plataforma' : 'Recibes de la plataforma'}</dt><dd>{dinero(Math.abs(c.amount))}</dd></div>
+    </dl>
   );
 }
 
@@ -42,14 +38,14 @@ export function DetalleLiquidacion({ id, cargar }) {
   return (
     <>
       <CuentaRestaurante cuenta={detalle.settlement} />
-      <div className="panel-table">
-        <table>
-          <thead><tr><th>Pedido</th><th>Productos</th><th>IVA</th><th>Comisión</th><th>Para el restaurante</th></tr></thead>
+      <div className="table-container">
+        <table className="data-table apilable">
+          <thead><tr><th>Pedido</th><th className="numero">Productos</th><th className="numero">IVA</th><th className="numero">Comisión</th><th className="numero">Para el restaurante</th></tr></thead>
           <tbody>
             {detalle.orders.map((o) => (
               <tr key={o.id}>
-                <td>#{o.id.slice(0, 8).toUpperCase()}<small>{fechaYHora(o.delivered_at)}{o.fulfillment === 'pickup' && ' · retiro'}</small></td>
-                <td>{dinero(o.subtotal)}</td><td>{dinero(o.tax)}</td><td>{dinero(o.commission_amount)}<small>{+(o.commission_rate * 100).toFixed(2)} %</small></td><td>{dinero(o.restaurant_payout)}</td>
+                <td className="todo"><strong>#{o.id.slice(0, 8).toUpperCase()}</strong><small>{fechaYHora(o.delivered_at)}{o.fulfillment === 'pickup' && ', retiro en el local'}</small></td>
+                <td className="numero" data-l="Productos">{dinero(o.subtotal)}</td><td className="numero" data-l="IVA">{dinero(o.tax)}</td><td className="numero" data-l="Comisión">{dinero(o.commission_amount)}<small>{+(o.commission_rate * 100).toFixed(2)} %</small></td><td className="numero" data-l="Para el restaurante">{dinero(o.restaurant_payout)}</td>
               </tr>
             ))}
           </tbody>

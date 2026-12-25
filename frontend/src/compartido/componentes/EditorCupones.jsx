@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import Dialogo from './Dialogo';
+import Icono from './Icono';
+import Mensaje from './Mensaje';
+import { avisar } from '../utilidades/avisos';
 import { DIAS } from '../utilidades/estado-restaurante';
 import { dinero, fechaCorta, mensajeDe } from '../utilidades/formato';
-import '../estilos/paneles.css';
 import './EditorCupones.css';
 
 const NUEVO = {
@@ -34,7 +36,7 @@ const vencido = (c) => c.valid_until && new Date(`${c.valid_until}T23:59:59-05:0
 /** Lista, creación y cambios de cupones. "restaurantes" solo lo pasa el administrador: puede elegir de quién es cada uno. */
 function EditorCupones({ cupones, restaurantes }) {
   const [lista, setLista] = useState(null);
-  const [aviso, setAviso] = useState(null); // { tipo, texto }
+  const [aviso, setAviso] = useState('');
   const [formulario, setFormulario] = useState(null); // { id?, campos }
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -44,7 +46,7 @@ function EditorCupones({ cupones, restaurantes }) {
     try {
       setLista((await cupones.getAll()).coupons);
     } catch (err) {
-      setAviso({ tipo: 'error', texto: mensajeDe(err, 'No se pudieron cargar los cupones') });
+      setAviso(mensajeDe(err, 'No se pudieron cargar los cupones'));
     }
   }, [cupones]);
   useEffect(() => { cargar(); }, [cargar]);
@@ -53,7 +55,7 @@ function EditorCupones({ cupones, restaurantes }) {
     setOcupado(true);
     try {
       const { message } = await accion();
-      setAviso({ tipo: 'success', texto: message });
+      avisar(message, 'bien');
       setFormulario(null);
       await cargar();
     } catch (err) {
@@ -80,33 +82,33 @@ function EditorCupones({ cupones, restaurantes }) {
 
   return (
     <>
-      {aviso && <div className={`alert alert-${aviso.tipo}`} role="status"><span>{aviso.tipo === 'error' ? '⚠️' : '✅'}</span><p>{aviso.texto}</p></div>}
+      {aviso && <Mensaje tipo="error">{aviso}</Mensaje>}
       <section className="panel-card">
-        <div className="panel-row">
-          <h2>🎟️ {lista ? `${lista.length} ${lista.length === 1 ? 'cupón' : 'cupones'}` : 'Cargando...'}</h2>
-          <button className="btn btn-primary" onClick={() => abrir()}>➕ Nuevo cupón</button>
+        <div className="panel-titulo">
+          <h2>{lista ? `${lista.length} ${lista.length === 1 ? 'cupón' : 'cupones'}` : 'Cargando...'}</h2>
+          <button className="btn btn-primary" onClick={() => abrir()}><Icono nombre="mas" /> Nuevo cupón</button>
         </div>
-        <div className="coupon-admin-list">
+        <ul className="cupones-lista">
           {(lista ?? []).map((c) => (
-            <article key={c.id} className={`coupon-admin ${c.active && !vencido(c) ? '' : 'off'}`}>
-              <strong className="coupon-admin-value">{DESCUENTO[c.type](c)}</strong>
-              <div className="coupon-admin-text">
-                <p><code>{c.code}</code> {c.name} {!c.active && <span className="badge badge-warning">Apagado</span>} {vencido(c) && <span className="badge badge-error">Vencido</span>}</p>
+            <li key={c.id} className={c.active && !vencido(c) ? '' : 'apagado'}>
+              <strong className="cupones-valor">{DESCUENTO[c.type](c)}</strong>
+              <div>
+                <p><strong>{c.code}</strong> {c.name} {!c.active && <span className="badge badge-warning">Apagado</span>} {vencido(c) && <span className="badge badge-error">Vencido</span>}</p>
                 <p className="form-hint">
-                  {restaurantes && <><strong>{deQuien(c)}</strong> · </>}{cuandoVale(c)}
-                  {Number(c.min_amount) > 0 && ` · compra mínima ${dinero(c.min_amount)}`}{c.max_discount && ` · hasta ${dinero(c.max_discount)}`}
-                  {c.trigger_type === 'first_purchase' && ' · solo primera compra'}
+                  {restaurantes && <><strong>{deQuien(c)}</strong>. </>}{cuandoVale(c)}
+                  {Number(c.min_amount) > 0 && `, compra mínima ${dinero(c.min_amount)}`}{c.max_discount && `, hasta ${dinero(c.max_discount)}`}
+                  {c.trigger_type === 'first_purchase' && ', solo primera compra'}
                 </p>
-                <p className="form-hint">{c.current_uses} {c.current_uses === 1 ? 'uso' : 'usos'}{c.max_uses_total && ` de ${c.max_uses_total}`} · {c.max_uses_per_user} por persona</p>
+                <p className="form-hint">{c.current_uses} {c.current_uses === 1 ? 'uso' : 'usos'}{c.max_uses_total && ` de ${c.max_uses_total}`}, {c.max_uses_per_user} por persona</p>
               </div>
-              <div className="coupon-admin-actions">
-                <button className="btn btn-outline btn-sm" onClick={() => abrir(c)}>✏️ Editar</button>
-                <button className="btn btn-outline btn-sm" disabled={ocupado} onClick={() => hacer(() => cupones.update(c.id, { active: !c.active }), (t) => setAviso({ tipo: 'error', texto: t }))}>{c.active ? 'Apagar' : 'Encender'}</button>
+              <div className="panel-acciones">
+                <button className="btn btn-outline btn-sm" onClick={() => abrir(c)} aria-label={`Editar ${c.code}`}><Icono nombre="editar" /> Editar</button>
+                <button className="btn btn-outline btn-sm" disabled={ocupado} onClick={() => hacer(() => cupones.update(c.id, { active: !c.active }), avisar)} aria-label={`${c.active ? 'Apagar' : 'Encender'} ${c.code}`}>{c.active ? 'Apagar' : 'Encender'}</button>
               </div>
-            </article>
+            </li>
           ))}
-          {lista?.length === 0 && <p className="form-hint">Todavía no hay cupones.</p>}
-        </div>
+        </ul>
+        {lista?.length === 0 && <p className="panel-vacio">Todavía no hay cupones.</p>}
       </section>
 
       {formulario && (
@@ -115,7 +117,7 @@ function EditorCupones({ cupones, restaurantes }) {
             <>
               {restaurantes && (
                 <div className="form-group">
-                  <label className="form-label" htmlFor="k-owner">¿Quién lo ofrece y lo paga? *</label>
+                  <label className="form-label" htmlFor="k-owner">¿Quién lo ofrece y lo paga?</label>
                   <select id="k-owner" className="form-input" value={f.restaurant_id} onChange={(e) => setFormulario({ campos: { ...f, restaurant_id: e.target.value, first_purchase: false } })}>
                     <option value="">La plataforma, en todos los restaurantes</option>
                     {restaurantes.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
@@ -123,9 +125,9 @@ function EditorCupones({ cupones, restaurantes }) {
                 </div>
               )}
               <div className="form-row">
-                {campo('code', 'Código *', { required: true, maxLength: 20, pattern: '[A-Za-z0-9]{3,20}', title: 'De 3 a 20 letras y números', placeholder: 'Ej: AHORRA10' })}
+                {campo('code', 'Código', { required: true, maxLength: 20, pattern: '[A-Za-z0-9]{3,20}', title: 'De 3 a 20 letras y números', placeholder: 'Ej: AHORRA10' })}
                 <div className="form-group">
-                  <label className="form-label" htmlFor="k-type">Tipo *</label>
+                  <label className="form-label" htmlFor="k-type">Tipo</label>
                   <select id="k-type" className="form-input" value={f.type} onChange={(e) => poner('type', e.target.value)}>
                     <option value="percentage">Porcentaje</option>
                     <option value="fixed">Monto fijo</option>
@@ -135,12 +137,12 @@ function EditorCupones({ cupones, restaurantes }) {
               </div>
             </>
           )}
-          {campo('name', 'Nombre *', { required: true, maxLength: 100 })}
+          {campo('name', 'Nombre', { required: true, maxLength: 100 })}
           {campo('description', 'Descripción', { maxLength: 300 })}
           <div className="form-row">
-            {f.type === 'percentage' && campo('value', 'Descuento (%) *', { type: 'number', min: 1, max: 100, step: '0.01', required: true })}
+            {f.type === 'percentage' && campo('value', 'Descuento (%)', { type: 'number', min: 1, max: 100, step: '0.01', required: true })}
             {f.type === 'percentage' && campo('max_discount', 'Descuento máximo ($)', { ...MONTO, min: 0.01, placeholder: 'Sin tope' })}
-            {f.type === 'fixed' && campo('value', 'Descuento ($) *', { ...MONTO, min: 0.01, required: true })}
+            {f.type === 'fixed' && campo('value', 'Descuento ($)', { ...MONTO, min: 0.01, required: true })}
             {campo('min_amount', 'Compra mínima ($)', { ...MONTO, placeholder: 'Sin mínimo' })}
           </div>
           <div className="form-group">
@@ -156,11 +158,11 @@ function EditorCupones({ cupones, restaurantes }) {
             {campo('valid_until', 'Hasta', { type: 'date' })}
           </div>
           <div className="form-row">
-            {campo('max_uses_per_user', 'Usos por persona *', { type: 'number', min: 1, max: 100, required: true })}
+            {campo('max_uses_per_user', 'Usos por persona', { type: 'number', min: 1, max: 100, required: true })}
             {campo('max_uses_total', 'Usos en total', { type: 'number', min: 1, max: 100000, placeholder: 'Sin límite' })}
           </div>
           {restaurantes && !formulario.id && !f.restaurant_id && (
-            <label className="coupon-first"><input type="checkbox" checked={f.first_purchase} onChange={(e) => poner('first_purchase', e.target.checked)} /> Solo para la primera compra</label>
+            <label className="casilla"><input type="checkbox" checked={f.first_purchase} onChange={(e) => poner('first_purchase', e.target.checked)} /> Solo para la primera compra</label>
           )}
           <p className="form-hint">{restaurantes ? 'El descuento lo paga quien ofrece el cupón.' : 'El descuento sale de lo que recibes por cada pedido, y también baja la comisión.'}</p>
         </Dialogo>

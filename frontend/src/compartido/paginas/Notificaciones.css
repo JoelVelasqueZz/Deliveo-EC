@@ -1,0 +1,8 @@
+@layer paginas {
+  .avisitos { padding-top: 28px; }
+  .avisitos ul { overflow: hidden; background: var(--blanco); border: 1px solid var(--linea); border-radius: var(--r-2); }
+  .avisitos li { display: flex; align-items: center; padding-right: 6px; border-top: 1px solid var(--linea); }
+  .avisitos li:first-child { border-top: 0; }
+  .avisitos .avisito { flex: 1; min-width: 0; border-top: 0; }
+  .avisitos .btn-icon { color: var(--gris); }
+}
