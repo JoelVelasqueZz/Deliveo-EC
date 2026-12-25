@@ -3,6 +3,7 @@ const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const pool = require('./base-de-datos');
 const bcrypt = require('bcrypt');
 const crypto = require('crypto');
+const { leerApp } = require('../servicios/apps');
 
 // El "state" ata la ida y la vuelta de Google al mismo navegador, con una cookie.
 // Sin él, un atacante puede hacer que la víctima entre en la cuenta del atacante.
@@ -13,16 +14,18 @@ const opcionesCookie = {
   secure: (process.env.GOOGLE_CALLBACK_URL || '').startsWith('https:'),
   path: '/api/auth/google'
 };
+// La cookie es "state", o "state.app.reto" si empezó en una app del celular.
+const leerCookie = (req) => (req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1).split('.') ?? [];
 const estadoEnCookie = {
   store(req, callback) {
     const state = crypto.randomBytes(32).toString('hex');
-    req.res.cookie(COOKIE, state, { ...opcionesCookie, maxAge: 10 * 60 * 1000 });
+    const { app, reto } = req.deApp || {};
+    req.res.cookie(COOKIE, app ? `${state}.${app}.${reto}` : state, { ...opcionesCookie, maxAge: 10 * 60 * 1000 });
     callback(null, state);
   },
   verify(req, state, callback) {
-    const cookie = (req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(`${COOKIE}=`));
+    const [esperado] = leerCookie(req);
     req.res.clearCookie(COOKIE, opcionesCookie);
-    const esperado = cookie && cookie.slice(COOKIE.length + 1);
     if (!esperado || typeof state !== 'string' || esperado !== state) {
       return callback(null, false, { message: 'state inválido' });
     }
@@ -80,5 +83,11 @@ if (passport.googleActivo) passport.use(
     }
   )
 );
+
+/** La app del celular que empezó, según la cookie del navegador. Null si fue la web. */
+passport.appDeLaVuelta = (req) => {
+  const [, app, reto] = leerCookie(req);
+  return leerApp({ app, reto }) || null;
+};
 
 module.exports = passport;

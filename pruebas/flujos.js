@@ -3,8 +3,9 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const crypto = require('crypto');
 const T = require('./entorno');
-const { entrarConGoogle } = require('./ataques');
+const { entrarConGoogle, retoDe } = require('./ataques');
 const { pedir, crearUsuario, crearProducto, crearPedido, crearPago, crearCupon, pedidoDe, PUERTOS, CLAVE } = T;
 
 const ID = '00000000-0000-4000-8000-000000000000';
@@ -248,6 +249,25 @@ const flujos = [
     ok(await pedir('POST', '/api/auth/login', { cuerpo: { email: u.email, password: CLAVE } }), 401);
     ok(await pedir('POST', '/api/auth/login', { cuerpo: { email: u.email, password: 'Nueva-Clave-9' } }));
     return [true, 'el enlace sirve una sola vez'];
+  }],
+  ['F20', 'Google desde las apps: vuelve a la app que lo pidio, tambien si falla, y la web sigue igual', async (e) => {
+    const verificador = crypto.randomBytes(32).toString('base64url');
+    const canjear = (cuerpo) => pedir('POST', '/api/auth/google/exchange', { cuerpo });
+    for (const app of ['repartidor', 'cliente']) {
+      const u = await crearUsuario(e, { role: app === 'repartidor' ? 'delivery' : 'customer' });
+      const g = await entrarConGoogle({ sub: `app-${app}`, name: 'X', email: u.email }, { app, reto: retoDe(verificador) });
+      const vuelta = new URL(g.final); comprobar(vuelta.protocol === `ec.deliveo.${app}:` && vuelta.host === 'google' && !/eyJ/.test(g.final), `volvio a ${g.final}`);
+      const s = ok(await canjear({ code: vuelta.searchParams.get('code'), verificador })); comprobar(s.user.id === u.id && s.accessToken && s.refreshToken, 'no abrio la sesion');
+    }
+    const d = await crearUsuario(e, { two_factor_enabled: true, two_factor_method: 'email' });
+    const g2 = await entrarConGoogle({ sub: 'app-2p', name: 'D', email: d.email }, { app: 'cliente', reto: retoDe(verificador) });
+    comprobar(ok(await canjear({ code: new URL(g2.final).searchParams.get('code'), verificador })).requiresTwoFactor, 'no pidio dos pasos');
+    const mal = await entrarConGoogle({ sub: 'app-mal', name: 'M', email: 'mal@prueba.invalid', email_verified: false }, { app: 'repartidor', reto: retoDe(verificador) });
+    comprobar(mal.final === 'ec.deliveo.repartidor://google?error=google_auth_failed', `el error volvio a ${mal.final}`);
+    // Un inicio en la app que se abandona no cambia a donde vuelve el siguiente de la web
+    const web = await entrarConGoogle({ sub: 'app-web', name: 'W', email: 'web@prueba.invalid' }); comprobar(web.final.startsWith(`${T.FRONTEND}/auth/google/success#code=`), `la web volvio a ${web.final}`);
+    ok(await canjear({ code: new URL(web.final).hash.slice(6) }));
+    return [true, 'las dos apps, dos pasos, error y web'];
   }],
   ['F6', 'Google (simulado): cuenta nueva, cuenta existente y cuenta con dos pasos', async (e) => {
     const canjear = async (g) => { const code = new URLSearchParams(new URL(g.final).hash.slice(1)).get('code'); return [code, await pedir('POST', '/api/auth/google/exchange', { cuerpo: { code } })]; };
