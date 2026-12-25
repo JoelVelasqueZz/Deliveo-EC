@@ -4,6 +4,7 @@ const { avanzarComoSoporte } = require('../servicios/atencion');
 const { guardarEvento, enviarPendientes } = require('../servicios/eventos');
 const { anotarCambio } = require('../servicios/eventos-vivo');
 const { notificar } = require('../servicios/avisos');
+const { enviarDevolucion } = require('../servicios/correos-pedido');
 const { paraAdmin } = require('../servicios/vistas');
 const { conPersonas } = require('../servicios/usuarios');
 const { pedir, responderFallo, esUuid, enteroEntre } = require('../servicios/interno');
@@ -227,6 +228,7 @@ const resolveRefund = async (req, res) => {
     await enviarPendientes(order.id);
     await notificar(order.user_id, 'refund', '↩️ Devolución', result === 'returned'
       ? 'te devolvimos la transferencia' : 'revisamos el comprobante y la transferencia no llegó, así que no hay nada que devolver', order);
+    enviarDevolucion(order, result === 'returned'); // sale por su cuenta: la respuesta no espera a Gmail
     res.json({ message: result === 'returned' ? 'Devolución registrada' : 'Registrado: el dinero no llegó', order: paraAdmin(cerrado) });
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});

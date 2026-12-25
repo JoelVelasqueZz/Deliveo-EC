@@ -10,6 +10,7 @@
   .pedido-comanda .comanda-talon { padding-inline: 22px; }
   .pedido-comanda .comanda-cabeza h2 { font-size: 1.875rem; }
   .pedido-local { max-width: 45%; font-weight: 600; text-align: right; text-underline-offset: 3px; }
+  .pedido-pdf { margin-top: 18px; }
   .pedido-lado { display: grid; gap: 16px; }
 
   .pedido-dato { display: flex; gap: 14px; padding-block: 13px; border-top: 1px solid var(--linea); }

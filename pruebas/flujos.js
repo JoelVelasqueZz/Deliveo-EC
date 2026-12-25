@@ -376,14 +376,15 @@ const flujos = [
     ok(await pedir('PATCH', `/api/delivery/confirm-delivery/${id}`, { token: d.token, cuerpo: { pin } }));
     comprobar(ok(await pedir('GET', `/api/orders/${id}`, { token: u.token })).order.status === 'delivered', 'no quedo entregado');
     comprobar(ok(await pedir('GET', '/api/notifications', { token: u.token })).unread_count === 5, 'faltan avisos');
-    const correos = await T.correosDe(e, u.email); comprobar(correos.length === 5 && correos.some((m) => m.texto.includes('Total: $14.00') && m.texto.includes(`${T.FRONTEND}/orders/${id}`)), `faltan correos: ${correos.map((m) => m.asunto)}`);
+    // Un solo correo por pedido: el comprobante, al entregarse
+    const correos = await T.correosDe(e, u.email); comprobar(correos.length === 1 && correos[0].texto.includes('Total: $14.00') && correos[0].texto.includes(`${T.FRONTEND}/orders/${id}`), `correos: ${correos.map((m) => m.asunto)}`);
     // Lo que cancela el sistema, la tarjeta aprobada y lo que hace un administrador en lugar del restaurante tambien avisan, una sola vez
     const auto = ok(await pedir('POST', '/api/orders', { token: u.token, cuerpo: pedidoDe(p) }), 201).order; await e.pool.query("UPDATE orders SET placed_at = NOW() - INTERVAL '1 day' WHERE id=$1", [auto.id]); await T.ejecutarTareas(e);
     const soporte = ok(await pedir('POST', '/api/orders', { token: u.token, cuerpo: pedidoDe(p) }), 201).order; ok(await pedir('PATCH', `/api/admin/orders/${soporte.id}/status`, { token: a.token, cuerpo: { status: 'preparing' } }));
     const tarjeta = ok(await pedir('POST', '/api/orders', { token: u.token, cuerpo: pedidoDe(p, { payment_method: 'card' }) }), 201).order;
     ok(await pedir('POST', '/api/payments', { token: u.token, cuerpo: { order_id: tarjeta.id, payment_method: 'card', last_four: '4242' } }), 201);
     for (const o of [auto, soporte, tarjeta]) { const n = Number((await e.pool.query("SELECT count(*) FROM notifications WHERE related_order_id=$1 AND type='status_changed'", [o.id])).rows[0].count); comprobar(n === 1, `${n} avisos de confirmacion`); }
-    return [true, '6 avisos y 6 correos'];
+    return [true, '5 avisos y 1 correo por pedido'];
   }],
   ['F10', 'Panel de administrador: usuarios, pedidos con nombre, reportes y menu', async (e) => {
     const a = await crearUsuario(e, { role: 'admin' }); const u = await crearUsuario(e); await crearPedido(e, u);

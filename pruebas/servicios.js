@@ -232,6 +232,8 @@ const servicios = [
       'intermediarios/alcance.js': ['ms2-menu', 'ms3-pedidos'],
       'servicios/eventos.js': ['ms3-pedidos', 'ms4-pagos'],
       'servicios/correo.js': ['ms1-autenticacion', 'ms3-pedidos'],
+      'servicios/plantilla-correo.js': ['ms1-autenticacion', 'ms3-pedidos'],
+      'servicios/logo-correo.png': ['ms1-autenticacion', 'ms3-pedidos'],
     };
     const leer = (servicio, archivo) => require('fs').readFileSync(path.join(e.backend, servicio, 'src', archivo), 'utf8').replace(/\r\n/g, '\n');
     for (const [archivo, [primero, ...otros]] of Object.entries(COPIAS)) {

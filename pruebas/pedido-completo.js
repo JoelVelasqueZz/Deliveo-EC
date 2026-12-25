@@ -306,6 +306,31 @@ const pedidos = [
     }
     return [true, 'ok'];
   }],
+  ['D17', 'Un correo por pedido: el comprobante con su PDF al entregar o retirar, y el del dinero al cancelar', async (e) => {
+    const q = await equipo(e); const { l, u, cliente, admin, local, reparto } = q; const cupon = await crearCupon(e, { value: 20 });
+    const extra = (await e.bases.menu.query("INSERT INTO product_extras (product_id,name,price) VALUES ($1,'Queso extra',1.50) RETURNING id", [l.producto.id])).rows[0].id;
+    const correos = async (veces) => { for (let i = 0; i < 40; i++) { const c = await T.correosDe(e, u.email); if (c.length >= veces) return c; } return T.correosDe(e, u.email); };
+    const o = await pedirA(u, l, { items: [{ product_id: l.producto.id, quantity: 2, extras: [extra] }], couponId: cupon.id, tip: 1, delivery_address: { street: 'Av. Quito 1', city: 'Loja', reference: 'Porton verde' } });
+    const pdf = (quien, id) => quien('GET', `/api/orders/${id}/summary.pdf`);
+    ok(await pdf(cliente, o.id), 404); await llevarA(e, q, o, 'delivering'); comprobar((await T.correosDe(e, u.email)).length === 0, 'salio un correo antes de entregar');
+    ok(await reparto('PATCH', `/api/delivery/confirm-delivery/${o.id}`, { pin: (await fila(e, o.id)).delivery_pin }));
+    const [c] = await correos(1); const dice = ['Restaurante', '2 x Producto: $23.00', '+ Queso extra $1.50', 'Subtotal: $23.00', `Descuento (${cupon.code}): -$4.60`, 'IVA (15 %): $2.76', 'Envío: $2.50', 'Propina para el repartidor: $1.00', 'Total: $24.66', 'Efectivo', 'Av. Quito 1, Loja', 'Porton verde', 'Entregado:', 'no tiene validez tributaria', l.name];
+    const faltan = dice.filter((x) => !c.texto.includes(x)); comprobar(!faltan.length && /Comprobante/.test(c.asunto), `al comprobante le falta: ${faltan}`);
+    comprobar(c.adjuntos.length === 1 && c.adjuntos[0].endsWith('.pdf') && require('fs').readFileSync(require('path').join(e.correos, c.adjuntos[0])).subarray(0, 5).toString() === '%PDF-', 'sin su PDF');
+    // El PDF se descarga con los permisos del pedido
+    const mio = await pdf(cliente, o.id); comprobar(mio.estado === 200 && mio.texto.startsWith('%PDF-') && mio.cabeceras.get('content-type') === 'application/pdf' && /attachment.*comprobante/.test(mio.cabeceras.get('content-disposition')), 'el cliente no lo descarga');
+    ok(await pdf(admin, o.id)); for (const otro of [como(await crearUsuario(e)), local, reparto]) ok(await pdf(otro, o.id), 404); ok(await pedir('GET', `/api/orders/${o.id}/summary.pdf`), 401);
+    // Retiro: sin envio ni direccion del cliente
+    const r = await pedirA(u, l, { fulfillment: 'pickup', delivery_address: undefined }); await llevarA(e, q, r, 'ready'); ok(await local('POST', `/api/restaurant/orders/${r.id}/deliver`, { pin: (await fila(e, r.id)).delivery_pin }));
+    const retiro = (await correos(2)).find((m) => m.texto.includes(`#${r.id.slice(0, 8).toUpperCase()}`)); comprobar(retiro && /Retiro en el local/.test(retiro.texto) && /Retirado:/.test(retiro.texto) && !/Envío|Dirección de entrega/.test(retiro.texto), 'el del retiro no es correcto');
+    // Cancelado con tarjeta: el motivo y el reembolso
+    const t = await pedirA(u, l, { payment_method: 'card' }); ok(await pagar(u, t), 201); ok(await local('POST', `/api/restaurant/orders/${t.id}/reject`, { reason: 'Se acabó el arroz' }));
+    const cancelado = (await correos(3)).find((m) => /cancelado/i.test(m.asunto)); comprobar(cancelado?.texto.includes('Se acabó el arroz') && /Te devolvimos \$14\.00/.test(cancelado.texto) && !cancelado.adjuntos.length, 'el de cancelacion no es correcto');
+    // Transferencia cancelada: lo que se revisara, y despues la devolucion
+    const x = await pedirA(u, l, { payment_method: 'transfer' }); ok(await T.subirComprobante(x, u), 201); ok(await cliente('PATCH', `/api/orders/${x.id}/cancel`)); await correos(4); ok(await admin('POST', `/api/admin/orders/${x.id}/refund`, { result: 'returned' }));
+    const todos = await correos(5); comprobar(todos.some((m) => /Devolución realizada/.test(m.asunto) && m.texto.includes('$14.00')), 'falta el de la devolucion'); comprobar(todos.length === 5, `${todos.length} correos`);
+    return [true, '5 correos en 4 pedidos, PDF solo para su cliente y el administrador'];
+  }],
 ];
 
 module.exports = { pedidos, equipo, llevarA, pedirA, pagar, fila, poner, en };

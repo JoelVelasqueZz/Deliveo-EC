@@ -33,6 +33,14 @@ const TITULARES = {
 const TITULARES_ADMIN = { pending: 'Pendiente de pago', scheduled: 'Pedido programado' };
 const TONOS = { placed: 'nueva', confirmed: 'nueva', preparing: 'activa', ready: 'lista', delivering: 'activa' };
 
+const bajarPdf = (url, id) => {
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `comprobante-${id.slice(0, 8).toUpperCase()}.pdf`;
+  link.click();
+  URL.revokeObjectURL(url);
+};
+
 function DetallePedido() {
   const { id } = useParams();
   const [order, setOrder] = useState(null);
@@ -114,11 +122,7 @@ function DetallePedido() {
       const blob = await orderService.getReceipt(id);
       const url = URL.createObjectURL(blob);
       if (blob.type === 'application/pdf') {
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `comprobante-${id.slice(0, 8)}.pdf`;
-        link.click();
-        URL.revokeObjectURL(url);
+        bajarPdf(url, id);
       } else {
         setReceiptUrl(url);
       }
@@ -126,6 +130,20 @@ function DetallePedido() {
     } catch (err) {
       console.error('Error al abrir el comprobante:', err?.message);
       setActionError('No se pudo abrir el comprobante');
+    }
+  };
+
+  // El mismo PDF que va en el correo
+  const handleDownloadSummary = async () => {
+    setActionError('');
+    setWorking(true);
+    try {
+      bajarPdf(URL.createObjectURL(await orderService.getSummaryPdf(id)), id);
+    } catch (err) {
+      console.error('Error al descargar el comprobante:', err?.message);
+      setActionError('No se pudo descargar el comprobante. Inténtalo de nuevo');
+    } finally {
+      setWorking(false);
     }
   };
 
@@ -182,6 +200,7 @@ function DetallePedido() {
             </dl>
             {Number(order.tip_after_amount) > 0 && <p className="form-hint">Después de la entrega dejaste {dinero(order.tip_after_amount)} de propina, con tarjeta.</p>}
           </Comanda>
+          {order.status === 'delivered' && <button type="button" onClick={handleDownloadSummary} disabled={working} className="btn btn-outline btn-block pedido-pdf"><Icono nombre="descargar" /> Descargar comprobante</button>}
         </div>
 
         <div className="pedido-lado">

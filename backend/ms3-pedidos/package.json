@@ -12,6 +12,7 @@
     "express": "^4.18.2",
     "jsonwebtoken": "^9.0.2",
     "nodemailer": "^11.1.0",
+    "pdfkit": "^0.21.0",
     "pg": "^8.11.3"
   },
   "devDependencies": {
