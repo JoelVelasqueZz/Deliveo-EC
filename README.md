@@ -1,6 +1,8 @@
 # Deliveo EC
 
-Pedidos de comida en línea, con cliente, repartidor y administrador. Proyecto académico: los pagos con tarjeta son simulados.
+Plataforma de pedidos de comida con varios restaurantes. Un pedido pasa por cuatro cuentas: el cliente pide, el restaurante lo acepta y lo prepara, el repartidor lo entrega y el administrador controla la plataforma y su comisión.
+
+> **Proyecto académico. Datos de ejemplo, sin relación con negocios reales.** Los pagos, reembolsos, comisiones y liquidaciones son simulados: no se mueve dinero.
 
 | Parte | Carpeta | Puerto |
 | --- | --- | --- |
@@ -8,7 +10,7 @@ Pedidos de comida en línea, con cliente, repartidor y administrador. Proyecto a
 | Gateway: la única puerta de entrada a los servicios | `backend/ms0-api-gateway` | 3000 |
 | Cuentas y sesiones | `backend/ms1-autenticacion` | 3001 |
 | Restaurantes, menú y favoritos | `backend/ms2-menu` | 3002 |
-| Pedidos, direcciones, cupones, avisos y reportes | `backend/ms3-pedidos` | 3003 |
+| Pedidos, reparto del dinero, cupones, reseñas, reclamos, avisos y reportes | `backend/ms3-pedidos` | 3003 |
 | Pagos y tarjetas guardadas | `backend/ms4-pagos` | 3004 |
 
 Cada servicio con datos tiene su propia base. Más detalles en [base-de-datos/README.md](base-de-datos/README.md).
@@ -43,21 +45,25 @@ Pide la contraseña de `postgres`, que solo usa en ese momento y no guarda. Crea
 
 `--accesos` añade unas reglas a `pg_hba.conf` para que cada usuario solo pueda conectarse a su base. Afectan solo a los usuarios de Deliveo y deja al lado una copia del archivo anterior. Si no puede cambiarlo, muestra las líneas para que las añadas tú.
 
-### 3. Poner el menú de ejemplo
+### 3. Poner los restaurantes de ejemplo
 
 ```powershell
 node base-de-datos/ejemplo.js
 ```
 
-Crea "Restaurante principal" con 5 categorías, 17 productos, sus extras y 6 cupones. No incluye cuentas ni pedidos.
+Crea cinco restaurantes con su horario, su menú, extras y cupones. Dos abren las 24 horas y los otros tienen horario limitado, así que a cualquier hora hay donde pedir y se ve alguno cerrado. No incluye cuentas ni pedidos.
 
-### 4. Crear el primer administrador
+### 4. Crear las cuentas
+
+No hay ninguna cuenta por defecto. Para probar los cuatro roles:
 
 ```powershell
-node base-de-datos/crear-admin.js
+node base-de-datos/crear-cuenta-restaurante.js --demo
 ```
 
-Pide nombre, correo y contraseña. No hay ninguna cuenta por defecto.
+Pide una contraseña y crea con ella `cliente@deliveo.example`, `repartidor@deliveo.example`, `admin@deliveo.example` y una cuenta por restaurante, como `la-esquina-naranja@deliveo.example`. Esos correos no existen y nunca reciben mensajes.
+
+Para usar tus propios correos, crea el administrador con `node base-de-datos/crear-admin.js` y la cuenta de cada restaurante con `node base-de-datos/crear-cuenta-restaurante.js`. El administrador también puede crear restaurantes y sus cuentas desde su panel.
 
 ### 5. Encender
 
@@ -68,9 +74,42 @@ foreach ($c in 'ms0-api-gateway','ms1-autenticacion','ms2-menu','ms3-pedidos','m
 Start-Process cmd -ArgumentList '/k npm run dev' -WorkingDirectory frontend
 ```
 
-La web queda en <http://localhost:5173>. Los clientes se registran ahí. Para tener un repartidor, registra una cuenta y cámbiale el rol desde el panel de administrador, en Usuarios.
+La web queda en <http://localhost:5173>. Los clientes se registran ahí. Para tener otro repartidor, registra una cuenta y cámbiale el rol desde el panel de administrador, en Usuarios.
 
 Para apagar todo, cierra esas ventanas.
+
+## Probar un pedido completo
+
+Abre cada cuenta en una ventana de incógnito o un navegador distinto, porque la sesión se comparte entre pestañas.
+
+1. **Cliente:** elige un restaurante abierto, llena el carrito y paga. Con la tarjeta `4111 1111 1111 1111`, cualquier fecha futura y cualquier código, el pago se aprueba.
+2. **Restaurante:** el pedido aparece solo, con sonido. Acéptalo con los minutos de preparación y márcalo como listo. Si nadie responde en 10 minutos, se cancela y se devuelve el dinero.
+3. **Repartidor:** acepta la entrega, recógela y pide al cliente su PIN de 4 dígitos, que está en el detalle del pedido.
+4. **Cliente:** califica el pedido, deja una propina o reporta un problema.
+5. **Administrador:** mira la comisión, resuelve reclamos y revisa el efectivo de los repartidores y las liquidaciones.
+
+### Quién recibe qué
+
+Productos por 20,00, envío de 2,50, propina de 1,50 y comisión del 20 %, que se calcula sin IVA:
+
+| | Sin cupón | Cupón 20 % de la plataforma | Cupón 20 % del restaurante |
+| --- | --- | --- | --- |
+| **Paga el cliente** | **27,00** | **22,40** | **22,40** |
+| Restaurante | 19,00 | 18,40 | 15,20 |
+| Repartidor | 4,00 | 4,00 | 4,00 |
+| Plataforma | 4,00 | 0,00 | 3,20 |
+
+El cálculo está solo en `backend/ms3-pedidos/src/servicios/precios.js`. Cada pedido guarda sus montos, y la base no acepta uno cuyo reparto no sume el total.
+
+## Actualizar una instalación anterior
+
+Si ya tenías la versión de un solo restaurante, respalda las bases con `pg_dump`, apaga los servicios, baja el código nuevo y ejecuta:
+
+```powershell
+node base-de-datos/actualizar-sesion-5.js
+```
+
+Conserva pedidos, cuentas y pagos. Compara cada fila antes de guardar y, si algo cambió de más, no guarda nada.
 
 ## Opcional
 
@@ -91,7 +130,7 @@ Los cinco servicios tienen las mismas carpetas dentro de `src`; el gateway es el
 | `controladores` | Reciben la petición y responden |
 | `servicios` | Reglas del negocio y comunicación con otros servicios |
 
-En `frontend/src` hay una carpeta por área (`cuenta`, `menu`, `pago`, `pedidos`, `administracion` y `repartidor`) con sus páginas, componentes, estilos y llamadas a la API. En `compartido` está lo que usan todas, y no importa nada de ellas.
+En `frontend/src` hay una carpeta por área (`cuenta`, `menu`, `pago`, `pedidos`, `restaurante`, `administracion` y `repartidor`) con sus páginas, componentes, estilos y llamadas a la API. En `compartido` está lo que usan todas, y no importa nada de ellas.
 
 Reglas para que siga así:
 

@@ -5,8 +5,8 @@ Cada servicio con datos tiene su base y un usuario de PostgreSQL con el mismo no
 | Base y usuario | Servicio | Tablas |
 | --- | --- | --- |
 | `deliveo_autenticacion` | `ms1-autenticacion` | `users`, `refresh_tokens`, `password_reset_tokens`, `two_factor_codes` |
-| `deliveo_menu` | `ms2-menu` | `restaurants`, `categories`, `products`, `product_extras`, `favorites` |
-| `deliveo_pedidos` | `ms3-pedidos` | `orders`, `order_items`, `order_item_extras`, `order_status_history`, `addresses`, `coupons`, `coupon_usage`, `notifications`, `pending_events` |
+| `deliveo_menu` | `ms2-menu` | `restaurants`, `restaurant_hours`, `categories`, `products`, `product_extras`, `favorites` |
+| `deliveo_pedidos` | `ms3-pedidos` | `orders`, `order_items`, `order_item_extras`, `order_status_history`, `addresses`, `coupons`, `coupon_usage`, `reviews`, `review_products`, `order_issues`, `settlements`, `courier_cash_receipts`, `courier_locations`, `order_events`, `notifications`, `pending_events` |
 | `deliveo_pagos` | `ms4-pagos` | `payments`, `saved_cards`, `pending_events` |
 
 El usuario `deliveo_pruebas` solo sirve para las pruebas: crea y borra bases `deliveo_pruebas_*`.
@@ -17,8 +17,10 @@ El usuario `deliveo_pruebas` solo sirve para las pruebas: crea y borra bases `de
 | --- | --- |
 | `autenticacion.sql`, `menu.sql`, `pedidos.sql`, `pagos.sql` | Tablas de cada base |
 | `crear-bases.js` | Crea las bases, los usuarios y los `.env` que falten. Se puede repetir |
-| `ejemplo.js`, `ejemplo.json` | Menú y cupones de ejemplo, sin datos personales |
+| `ejemplo.js`, `ejemplo.json` | Restaurantes, menús y cupones de ejemplo, sin datos personales |
 | `crear-admin.js` | Crea una cuenta de administrador |
+| `crear-cuenta-restaurante.js` | Crea la cuenta de un restaurante. Con `--demo`, una por rol y por restaurante |
+| `actualizar-sesion-5.js`, `cambios/` | Pasan una instalación de un solo restaurante a la plataforma con varios. Se puede repetir |
 | `actualizar-nombres.js` | Cambia las rutas antiguas de las imágenes guardadas en la base por las actuales. Se puede repetir y deshacer |
 | `migrar.js` | Copia los datos de la base antigua a las cuatro nuevas y compara el resultado |
 | `esquema-antiguo.sql` | Esquema de la base antigua, `SistemaComida`. Lo usan las pruebas de `migrar.js` |
@@ -69,7 +71,7 @@ Solo hace falta si vienes de `SistemaComida`. El script la abre en modo de solo 
 ### Qué cambia en la copia
 
 - Los pedidos con tarjeta que tenían un pago completado, pero seguían como pendientes, quedan como pagados. Los totales no cambian.
-- Todo lo existente queda asignado al restaurante "Restaurante principal".
+- Todo lo existente queda asignado al restaurante "Restaurante principal". `actualizar-sesion-5.js` le pone después el nombre "La Esquina Naranja".
 - `users.has_password` dice si la cuenta tiene contraseña propia. Queda vacío cuando no se puede saber, y se completa la primera vez que la persona entra con contraseña.
 
 ### Qué no se copia
