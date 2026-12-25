@@ -35,6 +35,19 @@ const entrar = async (cuenta) => {
   return (metodo, ruta, cuerpo, archivo) => pedir(accessToken, metodo, ruta, cuerpo, archivo);
 };
 
+/** Si hay dos ejecuciones a la vez (una por ancho), solo una crea los pedidos y la otra espera y usa los mismos. */
+async function porTurno(tarea) {
+  const turno = path.join(require('os').tmpdir(), 'deliveo-pantallas.turno');
+  for (;;) {
+    try { fs.closeSync(fs.openSync(turno, 'wx')); break; } catch (error) { if (error.code !== 'EEXIST') throw error; }
+    // Un turno de hace más de dos minutos es de una ejecución que se cortó
+    const desde = fs.statSync(turno, { throwIfNoEntry: false })?.mtimeMs;
+    if (desde && Date.now() - desde > 120000) fs.rmSync(turno, { force: true });
+    await pausa(300);
+  }
+  try { return await tarea(); } finally { fs.rmSync(turno, { force: true }); }
+}
+
 /** Un pedido en cada estado. Devuelve el identificador de cada uno. */
 async function preparar() {
   const [cliente, local, reparto, admin] = await Promise.all(['otro', 'la-esquina-naranja', 'repartidor2', 'admin'].map(entrar));
@@ -128,7 +141,7 @@ const pasar = async (p, ruta) => {
 };
 
 (async () => {
-  const ids = await preparar();
+  const ids = await porTurno(preparar);
   const axe = fs.existsSync(AXE) ? fs.readFileSync(AXE, 'utf8') : null;
   if (!axe) console.log('Sin axe-core: no se mira el contraste (npm install en frontend)');
   const cierres = []; const problemas = []; let vistas = 0; const gasto = {}; const medir = async (n, f) => { const t = Date.now(); const r = await f(); gasto[n] = (gasto[n] || 0) + Date.now() - t; return r; };
