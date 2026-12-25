@@ -37,6 +37,13 @@ class _DeslizarState extends State<Deslizar> with SingleTickerProviderStateMixin
   bool _trabajando = false;
   double _desde = 0;
 
+  /// El siguiente paso empieza con el tirador en su sitio, aunque ocupe el mismo lugar en la pantalla.
+  @override
+  void didUpdateWidget(Deslizar antes) {
+    super.didUpdateWidget(antes);
+    if (antes.accion != widget.accion) _avance.value = 0;
+  }
+
   @override
   void dispose() {
     _avance.dispose();

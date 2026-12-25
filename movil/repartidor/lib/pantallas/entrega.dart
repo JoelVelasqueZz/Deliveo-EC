@@ -122,25 +122,29 @@ class _VistaEntregaState extends State<VistaEntrega> {
             child: Pila(
               hueco: 10,
               children: [
-                BotonesEnFila([
-                  Boton(
-                    'Mapa',
-                    icono: Trazo.ubicacion,
-                    tipo: TipoBoton.borde,
-                    grande: true,
-                    etiqueta: e.enCamino ? 'Ver la dirección del cliente en el mapa' : 'Ver el local en el mapa',
-                    alTocar: () => _abrir(e.enCamino ? e.mapaDelDestino : e.mapaDelLocal, 'No se pudo abrir el mapa'),
-                  ),
-                  if (e.enCamino && e.telefono != null)
+                // Con la letra al máximo siguen lado a lado: así queda sitio para la dirección
+                MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.25,
+                  child: BotonesEnFila([
                     Boton(
-                      'Llamar',
-                      icono: Trazo.telefono,
+                      'Mapa',
+                      icono: Trazo.ubicacion,
                       tipo: TipoBoton.borde,
                       grande: true,
-                      etiqueta: 'Llamar a ${e.cliente ?? 'el cliente'}',
-                      alTocar: () => _abrir(Uri(scheme: 'tel', path: e.telefono), 'No se pudo abrir el teléfono. Marca ${e.telefono}'),
+                      etiqueta: e.enCamino ? 'Ver la dirección del cliente en el mapa' : 'Ver el local en el mapa',
+                      alTocar: () => _abrir(e.enCamino ? e.mapaDelDestino : e.mapaDelLocal, 'No se pudo abrir el mapa'),
                     ),
-                ]),
+                    if (e.enCamino && e.telefono != null)
+                      Boton(
+                        'Llamar',
+                        icono: Trazo.telefono,
+                        tipo: TipoBoton.borde,
+                        grande: true,
+                        etiqueta: 'Llamar a ${e.cliente ?? 'el cliente'}',
+                        alTocar: () => _abrir(Uri(scheme: 'tel', path: e.telefono), 'No se pudo abrir el teléfono. Marca ${e.telefono}'),
+                      ),
+                  ]),
+                ),
                 _accion(duda),
               ],
             ),
@@ -153,7 +157,7 @@ class _VistaEntregaState extends State<VistaEntrega> {
   Widget _accion(bool duda) {
     if (duda) return Boton('Comprobar ahora', grande: true, icono: Trazo.refrescar, alTocar: _comprobar, ocupado: _comprobando ? 'Comprobando...' : null);
     if (!e.enCamino) return Deslizar('Desliza: ya lo tengo', accion: 'Ya tengo el pedido', alCompletar: _recoger, ocupado: 'Un momento...', icono: Trazo.bolsa);
-    if (!e.conPin)
+    if (!e.conPin) {
       return Deslizar(
         e.forma == Forma.puerta ? 'Desliza: ya lo dejé en la puerta' : 'Desliza: ya lo entregué',
         accion: e.forma == Forma.puerta ? 'Ya lo dejé en la puerta' : 'Ya lo entregué',
@@ -161,8 +165,10 @@ class _VistaEntregaState extends State<VistaEntrega> {
         ocupado: 'Confirmando...',
         icono: Trazo.puerta,
       );
-    if (e.pinBloqueado)
+    }
+    if (e.pinBloqueado) {
       return Boton('Ya generó otro PIN', grande: true, icono: Trazo.refrescar, alTocar: _comprobar, ocupado: _comprobando ? 'Comprobando...' : null);
+    }
     return Boton('Entregar con PIN', grande: true, alTocar: _pedirPin);
   }
 }
@@ -239,7 +245,7 @@ class _EnCamino extends StatelessWidget {
         if (e.instrucciones != null) Nota(e.instrucciones!, grande: true),
         if (e.programado != null) Nota('Programado para ${diaYHora(e.programado)}', icono: Trazo.calendario),
         const SizedBox(height: 2),
-        if (e.forma != null) Dato(e.forma!.icono, e.forma!.nombre),
+        if (e.forma != null) Dato(e.forma!.icono, e.forma!.indicacion),
         Dato(Trazo.persona, '${e.cliente ?? 'Cliente'}${e.telefono == null ? ', sin teléfono' : ''}'),
         Dato(Trazo.tienda, '${e.local}, ${e.numeroCorto}'),
       ],

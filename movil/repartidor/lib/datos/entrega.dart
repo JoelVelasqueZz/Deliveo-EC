@@ -2,12 +2,15 @@ import 'package:compartido/compartido.dart';
 
 /// Cómo quiere recibirlo el cliente. Los nombres son los de la web.
 enum Forma {
-  mano('En mano', Trazo.mano),
-  afuera('Afuera', Trazo.casa),
-  puerta('Dejar en la puerta', Trazo.puerta);
+  mano('En mano', 'Entrégalo en mano', Trazo.mano),
+  afuera('Afuera', 'Afuera: el cliente sale a recibirlo', Trazo.casa),
+  puerta('Dejar en la puerta', 'Déjalo en la puerta', Trazo.puerta);
 
-  const Forma(this.nombre, this.icono);
+  const Forma(this.nombre, this.indicacion, this.icono);
   final String nombre;
+
+  /// Lo que hay que hacer al llegar.
+  final String indicacion;
   final Trazo icono;
 
   static Forma? de(Object? valor) => switch (valor) {

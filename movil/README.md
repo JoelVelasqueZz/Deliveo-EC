@@ -1,0 +1,69 @@
+# Deliveo EC en Android
+
+Apps hechas en Flutter que usan el mismo backend que la web, por el gateway. Lo que se hace en una se ve al momento en la otra.
+
+| Carpeta | Qué es | Identificador |
+| --- | --- | --- |
+| `repartidor` | Deliveo Reparto, la app del repartidor | `ec.deliveo.repartidor` |
+| `compartido` | Diseño, conexión con la API, avisos en vivo y cuenta. Lo usan las apps | |
+
+## Instalar en un celular
+
+Hace falta [Flutter](https://docs.flutter.dev/get-started/install) 3.44 o posterior, el SDK de Android y los servicios encendidos en la computadora, como explica el [README principal](../README.md).
+
+1. En el celular, abre **Ajustes > Acerca del teléfono** y toca siete veces **Número de compilación**. Luego, en **Opciones para desarrolladores**, activa **Depuración por USB**.
+2. Conéctalo con el cable y acepta el aviso del celular. `adb` está en la carpeta `platform-tools` del SDK de Android. El celular debe salir como `device`:
+
+   ```powershell
+   adb devices
+   ```
+
+3. Compila e instala:
+
+   ```powershell
+   cd movil/repartidor
+   flutter build apk --release --target-platform android-arm64
+   adb install -r build/app/outputs/flutter-apk/app-release.apk
+   ```
+
+4. Dile al celular que `localhost` es tu computadora. **Se repite cada vez que lo desconectas:**
+
+   ```powershell
+   adb reverse tcp:3000 tcp:3000
+   adb reverse tcp:5173 tcp:5173
+   ```
+
+Las apps llaman a `http://localhost:3000/api` y piden las fotos a `http://localhost:5173`. Así el gateway no se abre a la red wifi, y Google vuelve a la misma dirección que ya usa la web. Para otras direcciones, compila con `--dart-define=API=https://.../api --dart-define=WEB=https://...`. Sin HTTPS, Android solo deja `localhost`, `127.0.0.1` y `10.0.2.2`.
+
+Para quitarla: `adb uninstall ec.deliveo.repartidor`.
+
+## Probar
+
+```powershell
+cd movil/compartido
+flutter analyze
+flutter test
+cd ../repartidor
+flutter analyze
+flutter test
+```
+
+Para usarla sin tocar tus datos, enciende el entorno de pruebas desde la carpeta del proyecto y apunta ahí el celular o el emulador:
+
+```powershell
+node pruebas/navegador.js
+adb reverse tcp:3000 tcp:5000
+adb reverse tcp:5173 tcp:4173
+```
+
+La contraseña de todas las cuentas sale en la terminal. `node pruebas/movil.js` hace de cliente y de restaurante: `listo` deja un pedido por recoger, `pin` dice su PIN y `tomar` hace que otro repartidor se adelante.
+
+## Entrar con Google
+
+La app abre el navegador, y al volver recibe un código de un solo uso en `ec.deliveo.repartidor://google`. Ese código solo sirve con un secreto que la app guardó antes de salir, así que otra app que lo escuche no puede entrar. Las apps que admite el servidor están en `backend/ms1-autenticacion/src/servicios/apps.js`. No hay que cambiar nada en la consola de Google.
+
+## Lo que falta para publicarla
+
+- **Avisos con la app cerrada.** Hoy los pedidos nuevos llegan con la app abierta. Hace falta un proyecto de Firebase, su `google-services.json` en `android/app`, el paquete `firebase_messaging`, guardar el token de cada celular en `ms1-autenticacion` y enviarlo desde `ms3-pedidos`, donde ya se crean los avisos (`servicios/avisos.js`).
+- **Firma de Play Store.** `android/app/build.gradle.kts` firma con la clave de pruebas de Flutter. Para publicar, crea la tuya con `keytool`, guárdala fuera del repositorio y cambia `signingConfig`.
+- **Un servidor con HTTPS**, compilado con `--dart-define`.

@@ -120,9 +120,11 @@ class _PantallaAvisosState extends State<PantallaAvisos> {
                       onRefresh: _bandeja.cargar,
                       child: b.lista.isEmpty
                           ? ListView(
+                              padding: EdgeInsets.zero,
                               children: [Vacio(icono: Trazo.campana, titulo: 'No tienes notificaciones', texto: widget.vacio)],
                             )
                           : ListView.separated(
+                              padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom),
                               itemCount: b.lista.length,
                               separatorBuilder: (_, _) => const Divider(height: 1, color: Colores.linea),
                               itemBuilder: (_, i) => _FilaAviso(b.lista[i], alTocar: () => _abrir(b.lista[i]), alBorrar: () => _borrar(b.lista[i])),

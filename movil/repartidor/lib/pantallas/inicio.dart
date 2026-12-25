@@ -75,7 +75,7 @@ class _InicioState extends State<Inicio> {
             BarraArriba(
               titulo: const ['Disponibles', 'Mis entregas', 'Mis ganancias'][pestana],
               acciones: [
-                const Campana(vacio: 'Aquí te avisamos de tus entregas, tus propinas y el efectivo que entregas.'),
+                const Campana(vacio: 'Aquí te avisamos cuando un cliente te deja propina después de la entrega.'),
                 BotonIcono(
                   Trazo.persona,
                   nombre: 'Tu cuenta',

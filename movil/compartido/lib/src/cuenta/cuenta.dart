@@ -335,6 +335,7 @@ class _PantallaGuardadosState<T> extends State<PantallaGuardados<T>> {
                 ? (_error == null
                       ? const Cargando('Cargando...')
                       : ListView(
+                          padding: EdgeInsets.zero,
                           children: [
                             Vacio(
                               icono: Trazo.alerta,
@@ -353,6 +354,7 @@ class _PantallaGuardadosState<T> extends State<PantallaGuardados<T>> {
                         ))
                 : lista.isEmpty
                 ? ListView(
+                    padding: EdgeInsets.zero,
                     children: [Vacio(icono: widget.icono, titulo: widget.vacio.$1, texto: widget.vacio.$2)],
                   )
                 : RefreshIndicator(

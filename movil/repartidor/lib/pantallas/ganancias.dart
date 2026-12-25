@@ -18,8 +18,9 @@ class VistaGanancias extends StatelessWidget {
       listenable: cargador,
       builder: (context, _) {
         final g = cargador.datos;
-        if (g == null)
+        if (g == null) {
           return cargador.error == null ? const Cargando('Cargando tus ganancias...') : NoCargo(cargador, titulo: 'No se pudieron cargar tus ganancias');
+        }
         return Column(
           children: [
             FranjaSinConexion(cargador),

@@ -48,6 +48,17 @@ void main() {
     await t.cerrar(s);
   });
 
+  testWidgets('después de recoger, el tirador de la puerta empieza en su sitio', (t) async {
+    final servidor = Servidor()..pedidos.add(Servidor.pedido('a1', de: 'yo', pago: 'card', entrega: 'door'));
+    final s = await t.abrir(servidor);
+    double tirador() => t.getCenter(find.descendant(of: find.byType(Deslizar), matching: find.byType(Icono)).first).dx;
+    final inicio = tirador();
+    await t.deslizar();
+    expect(ve('ya lo dejé en la puerta'), findsOneWidget);
+    expect(tirador(), inicio);
+    await t.cerrar(s);
+  });
+
   testWidgets('un toque o un roce no aceptan', (t) async {
     final servidor = Servidor()..pedidos.add(Servidor.pedido('a1'));
     final s = await t.abrir(servidor);
@@ -224,7 +235,9 @@ void main() {
       await t.deslizar();
       await t.deslizar();
       await t.tocar('Entregar con PIN');
+      expect(t.getRect(find.widgetWithText(Boton, 'Entregar')).bottom, lessThanOrEqualTo(tamano.height));
       await marcar(t, '1111');
+      expect(t.getRect(ve('El PIN no es correcto')).bottom, lessThan(t.getRect(find.bySemanticsLabel('1')).top));
       await marcar(t, servidor.pin);
       expect(ve('Entregado'), findsOneWidget);
       await t.tocar('Buscar otro pedido');

@@ -27,6 +27,8 @@ El pedido se dibuja como una comanda de cocina, la misma en las cuatro cuentas:
 
 ![Reporte de ventas del administrador](documentos/capturas/reportes.webp)
 
+En Android, el repartidor tiene además su propia app, hecha en Flutter: [cómo instalarla](movil/README.md).
+
 ## Probarla con Docker
 
 Es lo más rápido. Necesitas Git y [Docker Desktop](https://www.docker.com/products/docker-desktop/) encendido (en Linux sirve Docker Engine 25 o posterior). Los comandos son los mismos en Windows, Mac y Linux.

@@ -21,8 +21,9 @@ class Entregas extends StatelessWidget {
       listenable: cargador,
       builder: (context, _) {
         final lista = cargador.datos;
-        if (lista == null)
+        if (lista == null) {
           return cargador.error == null ? const Cargando('Cargando tus entregas...') : NoCargo(cargador, titulo: 'No se pudieron cargar tus entregas');
+        }
         return Column(
           children: [
             FranjaSinConexion(cargador),
@@ -79,8 +80,8 @@ class _EnLista extends StatelessWidget {
               const Icono(Trazo.derecha, color: Colores.mora),
             ],
           ),
-          Text(e.enCamino ? e.destino : (e.direccionLocal ?? e.local), style: Letra.asap(21, peso: 700, alto: 1.25)),
-          Text(e.enCamino ? (e.referencia ?? e.cliente ?? '') : e.local, style: Letra.asap(16, alto: 1.35)),
+          Text(e.enCamino ? e.destino : e.local, style: Letra.asap(21, peso: 700, alto: 1.25)),
+          Text(e.enCamino ? (e.referencia ?? e.cliente ?? '') : (e.direccionLocal ?? ''), style: Letra.asap(16, alto: 1.35)),
           if (e.cobrar != null) Nota(e.pago, icono: Trazo.efectivo),
         ],
       ),

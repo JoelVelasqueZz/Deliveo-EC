@@ -26,8 +26,9 @@ class Disponibles extends StatelessWidget {
       listenable: cargador,
       builder: (context, _) {
         final lista = cargador.datos;
-        if (lista == null)
+        if (lista == null) {
           return cargador.error == null ? const Cargando('Buscando pedidos...') : NoCargo(cargador, titulo: 'No se pudieron cargar los pedidos');
+        }
         return Column(
           children: [
             FranjaSinConexion(cargador),
