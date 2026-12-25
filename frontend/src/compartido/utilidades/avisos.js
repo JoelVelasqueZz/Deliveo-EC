@@ -16,11 +16,11 @@ export const apilarVentana = (ventana) => {
 };
 export const esLaDeArriba = (ventana) => estado.ventanas.at(-1) === ventana;
 
-/** Un mensaje corto que se va solo. tipo: 'error' | 'bien' | 'info' */
-export const avisar = (texto, tipo = 'error') => {
+/** Un mensaje corto que se va solo. tipo: 'error' | 'bien' | 'info'. accion: { texto, alPulsar }, un botón */
+export const avisar = (texto, tipo = 'error', accion = null) => {
   const id = ++numero;
-  poner({ avisos: [...estado.avisos.slice(-2), { id, texto, tipo }] });
-  setTimeout(() => cerrarAviso(id), tipo === 'error' ? 7000 : 4000);
+  poner({ avisos: [...estado.avisos.slice(-2), { id, texto, tipo, accion }] });
+  setTimeout(() => cerrarAviso(id), tipo === 'error' || accion ? 7000 : 4000);
 };
 
 /** Una pregunta de sí o no. Devuelve una promesa con la respuesta. */

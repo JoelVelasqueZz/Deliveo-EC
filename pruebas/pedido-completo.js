@@ -248,6 +248,10 @@ const pedidos = [
       comprobar(!cl.eventos().some((x) => x.order_id === sinPagar.id), 'se entera de uno sin pagar'); ok(await pagar(u, sinPagar), 201); await hasta(() => cl.eventos().some((x) => x.order_id === sinPagar.id), 'no se entera al pagarse');
       await llevarA(e, q, o, 'ready'); await hasta(() => cd.eventos().some((x) => x.type === 'available') && cu.eventos().some((x) => x.type === 'ready'), 'repartidor o cliente sin aviso'); comprobar(!cd.eventos().some((x) => x.order_id), 'el repartidor recibe datos de un pedido que no es suyo');
       await T.pausa(300); comprobar(cx.eventos().length === 0 && extrano.eventos().length === 0 && ca.eventos().length > 3, 'le llega a quien no debe, o no al administrador'); comprobar(![cu, cl, cd, ca].some((c) => /delivery_pin|email|street|user_id/.test(c.texto)), 'lleva datos personales');
+      // Una notificacion nueva le llega solo a su dueno, y cuando llega ya se puede leer
+      const avisos = (c) => c.eventos().filter((x) => x.type === 'notice'); await hasta(() => avisos(cu).length >= 2 && avisos(cl).length >= 1, 'las notificaciones no llegan en vivo');
+      const suyas = async (persona) => Number((await e.pool.query('SELECT count(*) FROM notifications WHERE user_id=$1', [persona.id])).rows[0].count); await T.pausa(200);
+      comprobar(avisos(cu).length === await suyas(u) && avisos(cl).length === await suyas(l.cuenta), 'avisos y notificaciones no coinciden'); comprobar(avisos(ca).length === await suyas(a) && !avisos(cd).length, 'el administrador o el repartidor reciben notificaciones ajenas');
       // Se pone al dia con el ultimo evento que vio
       const id = Number(cu.texto.match(/id: (\d+)/)[1]); const vuelve = await de(u.token, { 'Last-Event-ID': String(id) }); await hasta(() => vuelve.eventos().length === cu.eventos().length - 1, `no recupera: ${vuelve.eventos().length} de ${cu.eventos().length - 1}`);
       // Token que vence y cuenta desactivada

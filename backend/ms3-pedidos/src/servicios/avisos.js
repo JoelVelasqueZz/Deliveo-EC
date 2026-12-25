@@ -38,9 +38,11 @@ const PARA_EL_RESTAURANTE = {
   cancelled: ['order_cancelled', '❌ Pedido cancelado', (o) => (o.cancelled_by === 'customer' ? 'lo canceló el cliente' : o.cancel_reason || 'lo canceló un administrador')]
 };
 
+/** La guarda y, en la misma operación, se lo dice a su conexión en vivo: cuando el aviso llega, ya se puede leer. */
 const crearNotificacion = (userId, tipo, titulo, mensaje, orderId, url) => pool.query(
-  `INSERT INTO notifications (user_id, type, title, message, related_order_id, action_url)
-   VALUES ($1, $2, $3, $4, $5, $6)`,
+  `WITH nueva AS (INSERT INTO notifications (user_id, type, title, message, related_order_id, action_url)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING user_id, related_order_id)
+   INSERT INTO order_events (order_id, type, user_id) SELECT related_order_id, 'notice', user_id FROM nueva`,
   [userId, tipo, titulo, mensaje, orderId, url]
 );
 

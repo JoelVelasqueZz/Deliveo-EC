@@ -5,4 +5,10 @@
   .avisitos li:first-child { border-top: 0; }
   .avisitos .avisito { flex: 1; min-width: 0; border-top: 0; }
   .avisitos .btn-icon { color: var(--gris); }
+
+  .avisos-navegador { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; padding: 14px 16px; background: var(--panel); border-radius: var(--r-2); }
+  .avisos-navegador > .icono { flex: none; color: var(--mora); }
+  .avisos-navegador > div { flex: 1; }
+  .avisos-navegador h2 { font-size: var(--t-3); }
+  .avisos-navegador p { font-size: var(--t-2); color: var(--gris); }
 }
