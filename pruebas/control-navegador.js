@@ -106,7 +106,7 @@ async function abrir({ base, ancho = 1280, alto = 900, carpeta } = {}) {
     /** Guarda la página entera. Avisa si algo se sale de la pantalla a lo ancho. */
     async captura(nombre) {
       await pausa(700); // terminan las animaciones de entrada
-      const { alto: total, sobra } = await evaluar('({ alto: Math.min(document.documentElement.scrollHeight, 4000), sobra: document.documentElement.scrollWidth - innerWidth })');
+      const { alto: total, sobra } = await evaluar(`({ alto: Math.min(document.documentElement.scrollHeight, 4000), sobra: document.documentElement.scrollWidth - Math.min(${ancho}, document.documentElement.clientWidth) })`);
       if (sobra > 1) errores.push(`${nombre}: la página es ${sobra}px más ancha que la pantalla`);
       await cdp('Emulation.setDeviceMetricsOverride', { width: ancho, height: Math.max(alto, total), deviceScaleFactor: 1, mobile: ancho < 768 });
       const { data } = await cdp('Page.captureScreenshot', { format: 'png' });
@@ -122,7 +122,9 @@ async function abrir({ base, ancho = 1280, alto = 900, carpeta } = {}) {
     async cerrar() {
       await cdp('Browser.close').catch(() => {}); ws.close();
       await new Promise((ok) => { if (proceso.exitCode !== null) ok(); else { proceso.on('exit', ok); setTimeout(ok, 3000); } });
-      await pausa(300); fs.rmSync(perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      await pausa(300);
+      // El navegador puede tardar en soltar su carpeta temporal. Si no la suelta, se queda: no es motivo para fallar
+      try { fs.rmSync(perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* queda en la carpeta temporal */ }
     },
   };
   return pagina;

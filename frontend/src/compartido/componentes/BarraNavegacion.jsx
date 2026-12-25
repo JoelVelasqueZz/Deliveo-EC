@@ -160,7 +160,7 @@ function BarraNavegacion() {
                     className="profile-dropdown-trigger"
                     onClick={toggleProfileDropdown}
                   >
-                    👤 {user.name || 'Perfil'}
+                    👤 <span className="profile-name">{user.name || 'Perfil'}</span>
                     <span className={`dropdown-arrow ${profileDropdownOpen ? 'open' : ''}`}>
                       ▼
                     </span>
