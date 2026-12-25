@@ -336,7 +336,7 @@
               "name": "Chaulafán de pollo",
               "description": "Arroz salteado con pollo, huevo, cebollita y salsa de soya",
               "price": 5.5,
-              "image_url": null,
+              "image_url": "/imagenes/productos/chaulafan-pollo.webp",
               "preparation_time": 14,
               "calories": 720,
               "extras": [
@@ -576,7 +576,7 @@
               "name": "Ceviche de camarón",
               "description": "Camarón, cebolla, tomate, limón y cilantro",
               "price": 8.5,
-              "image_url": null,
+              "image_url": "/imagenes/productos/ceviche-camaron.webp",
               "preparation_time": 10,
               "calories": 320,
               "extras": [

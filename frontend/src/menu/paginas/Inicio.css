@@ -11,7 +11,7 @@
   .btn-sobre-mora:hover { background: var(--mora-fuerte); border-color: var(--blanco); }
   .inicio-portada :focus-visible { outline-color: var(--blanco); }
   .inicio-foto { position: relative; margin-right: calc(-1 * max(var(--margen), (100vw - var(--ancho)) / 2)); }
-  .inicio-foto > img { width: 100%; aspect-ratio: 5 / 4; object-fit: cover; border-radius: var(--r-3) 0 0 var(--r-3); }
+  .inicio-foto > img { width: 100%; height: auto; aspect-ratio: 5 / 4; object-fit: cover; border-radius: var(--r-3) 0 0 var(--r-3); }
   .inicio-comanda { position: absolute; bottom: -34px; left: -44px; width: 330px; color: var(--tinta); transform: rotate(-2deg); }
   .inicio-comanda .comanda-cabeza p:first-child { margin: 0; font: 700 1.5rem / 1.1 var(--letra); font-stretch: 78%; color: var(--tinta); }
 

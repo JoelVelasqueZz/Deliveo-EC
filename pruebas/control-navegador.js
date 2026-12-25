@@ -108,6 +108,8 @@ async function abrir({ base, ancho = 1280, alto = 900, carpeta } = {}) {
     /** Guarda la página entera. Avisa si algo se sale de la pantalla a lo ancho. */
     async captura(nombre, espera = 700) {
       await pausa(espera); // terminan las animaciones de entrada
+      // Las fotos de más abajo se cargan al acercarse: se recorre la página y se espera a todas
+      await evaluar(`(async () => { for (let y = 0; y < Math.min(document.documentElement.scrollHeight, 4000); y += 600) { scrollTo(0, y); await new Promise((ok) => setTimeout(ok, 30)); } scrollTo(0, 0); const fin = Date.now() + 3000; while (Date.now() < fin && [...document.images].some((i) => !i.complete && i.getBoundingClientRect().top < 4000)) await new Promise((ok) => setTimeout(ok, 50)); })()`);
       const { alto: total, sobra } = await evaluar(`({ alto: Math.min(document.documentElement.scrollHeight, 4000), sobra: document.documentElement.scrollWidth - Math.min(${ancho}, document.documentElement.clientWidth) })`);
       if (sobra > 1) errores.push(`${nombre}: la página es ${sobra}px más ancha que la pantalla`);
       await cdp('Emulation.setDeviceMetricsOverride', { width: ancho, height: Math.max(alto, total), deviceScaleFactor: 1, mobile: ancho < 768 });
