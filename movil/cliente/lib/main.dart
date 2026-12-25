@@ -6,8 +6,10 @@ import 'pantallas/inicio.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final almacen = AlmacenCifrado();
+  await Direcciones.recuperar(almacen);
   final servicios = Servicios(
-    Api(base: Direcciones.api, almacen: AlmacenCifrado()),
+    Api(base: Direcciones.api, almacen: almacen),
     app: 'cliente',
   );
   await servicios.api.recuperar();

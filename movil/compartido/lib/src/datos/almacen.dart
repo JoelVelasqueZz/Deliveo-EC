@@ -6,11 +6,12 @@ abstract interface class Almacen {
   Future<void> guardar(String clave, String valor);
   Future<void> borrar(String clave);
 
-  /// Olvida todo menos lo marcado como "visto_": lo que ya se enseñó una vez no se repite al volver a entrar.
+  /// Olvida lo de la cuenta. Queda lo del celular: a qué servidor llama y lo marcado como "visto_", que no se repite al volver a entrar.
   Future<void> borrarTodo();
 }
 
-const _visto = 'visto_';
+const claveServidor = 'servidor';
+bool _seQueda(String clave) => clave == claveServidor || clave.startsWith('visto_');
 
 class AlmacenCifrado implements Almacen {
   final _caja = const FlutterSecureStorage();
@@ -23,7 +24,7 @@ class AlmacenCifrado implements Almacen {
   Future<void> borrar(String clave) => _caja.delete(key: clave);
   @override
   Future<void> borrarTodo() async {
-    for (final clave in (await _caja.readAll()).keys.where((c) => !c.startsWith(_visto))) {
+    for (final clave in (await _caja.readAll()).keys.where((c) => !_seQueda(c))) {
       await _caja.delete(key: clave);
     }
   }
@@ -42,5 +43,5 @@ class AlmacenEnMemoria implements Almacen {
   @override
   Future<void> borrar(String clave) async => datos.remove(clave);
   @override
-  Future<void> borrarTodo() async => datos.removeWhere((clave, _) => !clave.startsWith(_visto));
+  Future<void> borrarTodo() async => datos.removeWhere((clave, _) => !_seQueda(clave));
 }

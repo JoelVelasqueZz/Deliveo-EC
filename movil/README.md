@@ -29,9 +29,21 @@ Hace falta [Flutter](https://docs.flutter.dev/get-started/install) 3.44 o poster
    adb install -r build/app/outputs/flutter-apk/app-release.apk
    ```
 
-Las apps llaman a `http://localhost:3000/api` y piden las fotos a `http://localhost:5173`, que `conectar.js` lleva hasta tu computadora por el cable. Así el gateway no se abre a la red wifi, y Google vuelve a la misma dirección que ya usa la web. Para otras direcciones, compila con `--dart-define=API=https://.../api --dart-define=WEB=https://...`. Sin HTTPS, Android solo deja `localhost`, `127.0.0.1` y `10.0.2.2`.
+Las apps llaman a `http://localhost:3000/api` y piden las fotos a `http://localhost:5173`, que `conectar.js` lleva hasta tu computadora por el cable. Así el gateway no se abre a la red wifi, y Google vuelve a la misma dirección que ya usa la web. Para un servidor fijo, compila con `--dart-define=API=https://.../api --dart-define=WEB=https://...`.
 
 Para quitarlas: `adb uninstall ec.deliveo.cliente` y `adb uninstall ec.deliveo.repartidor`.
+
+## Usarlas por el wifi, sin cable
+
+Enciende la computadora con `iniciar-deliveo.bat`, como explica el [README principal](../README.md#usarla-en-el-wifi-de-casa), y compila cada app con la dirección que muestra:
+
+```powershell
+flutter build apk --release --target-platform android-arm,android-arm64 --dart-define=SERVIDOR=192.168.1.5
+```
+
+El APK sale en `build/app/outputs/flutter-apk/app-release.apk` y se puede pasar a otros celulares. Si la IP cambia no hay que compilar otra vez: la app deja escribir la nueva en la pantalla de entrada, en la cuenta y donde diga «Sin conexión». Con `localhost` vuelve a funcionar por el cable.
+
+Entrar con Google no aparece en este modo: Google solo acepta volver a `localhost` o a un dominio con HTTPS.
 
 ## Probar
 

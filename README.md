@@ -142,6 +142,20 @@ La web queda en <http://localhost:5173>. Los clientes se registran ahí. Para te
 
 Para apagar todo, cierra esas ventanas.
 
+### Usarla en el wifi de casa
+
+En Windows, con los pasos 1 a 4 hechos, abre `iniciar-deliveo.bat` con doble clic. Enciende los servicios y la web, y muestra la dirección para entrar desde un celular u otra computadora del mismo wifi. Para apagarlos, cierra esa ventana o abre `detener-deliveo.bat`, que solo apaga lo que encendió el otro.
+
+- A la red solo salen la web (5173) y el gateway (3000). Los demás servicios escuchan en `127.0.0.1`.
+- Solo se abre si Windows tiene el wifi como **red privada**. En una red pública no enciende nada y explica cómo cambiarlo.
+- El firewall debe dejar entrar a esos dos puertos. En PowerShell como administrador:
+
+  ```powershell
+  New-NetFirewallRule -DisplayName 'Deliveo EC en casa' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 3000,5173 -Profile Private -RemoteAddress LocalSubnet
+  ```
+
+- Va sin HTTPS: úsalo solo en un wifi de confianza. Entrar con Google solo funciona desde `http://localhost:5173`, en la misma computadora.
+
 ## Probar un pedido completo
 
 Abre cada cuenta en una ventana de incógnito o un navegador distinto, porque la sesión se comparte entre pestañas.

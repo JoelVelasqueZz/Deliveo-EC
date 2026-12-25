@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import couponService from '../api/cupones';
 import { useAuth } from '../../compartido/contexto/ContextoAutenticacion';
 import Ventana from '../../compartido/componentes/Ventana';
+import { copiarTexto } from '../../compartido/utilidades/navegador';
 import Cupon from './Cupon';
 
 function ModalCuponBienvenida({ isOpen, onClose }) {
@@ -29,9 +30,8 @@ function ModalCuponBienvenida({ isOpen, onClose }) {
     }
   };
 
-  const handleCopyCode = () => {
-    if (firstPurchaseCoupon) {
-      navigator.clipboard.writeText(firstPurchaseCoupon.code);
+  const handleCopyCode = async () => {
+    if (firstPurchaseCoupon && await copiarTexto(firstPurchaseCoupon.code)) {
       setCopiedCode(true);
       setTimeout(() => setCopiedCode(false), 2000);
     }

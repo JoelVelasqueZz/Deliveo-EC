@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
@@ -31,6 +32,9 @@ class RetoGoogle {
 }
 
 const _guardado = 'google';
+
+/// Google no devuelve a nadie a una dirección con números, como la de una computadora del wifi: solo a localhost o a un dominio.
+bool puedeUsarGoogle(Servicios servicios) => InternetAddress.tryParse(Uri.parse(servicios.api.base).host) == null;
 
 /// Abre Google en el navegador. La app sigue en [VueltaDeGoogle] cuando el navegador la llama.
 Future<void> entrarConGoogle(Servicios servicios) async {

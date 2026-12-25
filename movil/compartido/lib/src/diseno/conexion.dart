@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../cuenta/servidor.dart';
 import '../datos/api.dart';
 import '../datos/cargador.dart';
 import '../datos/formato.dart';
@@ -56,7 +57,12 @@ class NoCargo extends StatelessWidget {
       texto: cargador.sinConexion
           ? 'Revisa tus datos o tu wifi. Se carga solo en cuanto vuelva.'
           : mensajeDe(cargador.error!, 'Inténtalo de nuevo en un momento.'),
-      salida: Boton('Intentar de nuevo', ancho: false, alTocar: cargador.cargar),
+      salida: Column(
+        children: [
+          Boton('Intentar de nuevo', ancho: false, alTocar: cargador.cargar),
+          if (cargador.sinConexion) const EnlaceServidor(),
+        ],
+      ),
     ),
   );
 }

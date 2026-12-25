@@ -16,6 +16,7 @@ import '../diseno/piezas.dart';
 import '../diseno/trazos.dart';
 import 'app.dart';
 import 'google.dart';
+import 'servidor.dart';
 
 /// El segundo paso que pide el servidor después de la contraseña o de Google.
 class Desafio {
@@ -238,9 +239,20 @@ class _PantallaEntrarState extends State<PantallaEntrar> {
       Center(
         child: Enlace('¿Olvidaste tu contraseña?', alTocar: () => irA(context, PantallaOlvide(correo: _correo.text.trim()))),
       ),
-      const _O(),
-      _BotonGoogle(alTocar: () => entrarConGoogle(Servicios.de(context))),
+      ListenableBuilder(
+        listenable: Servicios.de(context).api, // cambia con el servidor
+        builder: (context, _) => puedeUsarGoogle(Servicios.de(context))
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const _O(),
+                  _BotonGoogle(alTocar: () => entrarConGoogle(Servicios.de(context))),
+                ],
+              )
+            : const SizedBox.shrink(),
+      ),
       if (widget.pie != null) Padding(padding: const EdgeInsets.only(top: 14), child: widget.pie),
+      const Center(child: EnlaceServidor()),
     ],
   );
 }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Sin cifrar solo se habla con esta misma máquina: por USB, "localhost" llega a la computadora (adb reverse).
-     Para un servidor en otra dirección hace falta https, o añadir aquí esa dirección. -->
+<!-- Vale para lo que hace Android. Las peticiones de la app salen de Dart, que no mira este archivo: por eso la versión
+     para el wifi de casa habla con la computadora sin cifrar y no hace falta abrirlo más. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false"/>
     <domain-config cleartextTrafficPermitted="true">

@@ -53,12 +53,20 @@ class Usuario {
 /// Se comporta como frontend/src/compartido/api/api.js: si el token venció se renueva una sola vez, aunque fallen varias
 /// peticiones a la vez, y se repiten. Una diferencia: quedarse sin red al renovar no cierra la sesión.
 class Api extends ChangeNotifier {
-  Api({required this.base, required this.almacen, http.Client? cliente, this.espera = const Duration(seconds: 15)})
+  Api({required this._base, required this.almacen, http.Client? cliente, this.espera = const Duration(seconds: 15)})
     : _cliente = cliente ?? IOClient(HttpClient()..idleTimeout = const Duration(seconds: 3));
 
   static const _guardada = 'sesion';
 
-  final String base;
+  String _base;
+
+  /// El gateway, con "/api" al final.
+  String get base => _base;
+  set base(String nueva) {
+    _base = nueva;
+    notifyListeners();
+  }
+
   final Almacen almacen;
   final Duration espera;
 
@@ -131,6 +139,17 @@ class Api extends ChangeNotifier {
       } on ErrorApi catch (error) {
         debugPrint('El servidor no supo del cierre de sesión: ${error.estado}');
       }
+    }
+  }
+
+  /// Si en esa dirección hay un gateway de Deliveo.
+  Future<bool> responde(String otra) async {
+    try {
+      final r = await _cliente.get(Uri.parse('$otra/').resolve('../health')).timeout(const Duration(seconds: 6));
+      return r.statusCode == 200 && r.body.contains('API Gateway');
+    } catch (error) {
+      debugPrint('$otra no responde: ${error.runtimeType}');
+      return false;
     }
   }
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../datos/api.dart';
+import '../datos/direcciones.dart';
 import '../datos/formato.dart';
 import '../datos/servicios.dart';
 import '../diseno/avisos.dart';
@@ -16,6 +17,7 @@ import '../diseno/trazos.dart';
 import 'app.dart';
 import 'direcciones.dart';
 import 'dos_pasos.dart';
+import 'servidor.dart';
 import 'tarjetas.dart';
 
 /// Una línea de la cuenta que lleva a otra pantalla.
@@ -141,6 +143,8 @@ class PantallaCuenta extends StatelessWidget {
                       Renglon(icono: Trazo.ubicacion, nombre: 'Direcciones', alTocar: () => irA(context, const PantallaDirecciones())),
                       Renglon(icono: Trazo.tarjeta, nombre: 'Tarjetas', alTocar: () => irA(context, const PantallaTarjetas())),
                       Renglon(icono: Trazo.escudo, nombre: 'Verificación en dos pasos', alTocar: () => irA(context, const PantallaAjustesDosPasos())),
+                      if (Direcciones.servidor != null)
+                        Renglon(icono: Trazo.ajustes, nombre: 'Servidor', detalle: Direcciones.servidor, alTocar: () => cambiarServidor(context)),
                     ]),
                     const SizedBox(height: 28),
                     Renglones([Renglon(icono: Trazo.salir, nombre: 'Cerrar sesión', peligro: true, alTocar: () => _salir(context))]),

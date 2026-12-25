@@ -4,6 +4,7 @@ import couponService from '../api/cupones';
 import Cupon from '../componentes/Cupon';
 import Mensaje from '../../compartido/componentes/Mensaje';
 import { Cargando, Vacio } from '../../compartido/componentes/Vacio';
+import { copiarTexto } from '../../compartido/utilidades/navegador';
 
 // Cuándo se podrá usar un cupón que hoy no está disponible
 const getNextAvailableText = (coupon) => {
@@ -45,8 +46,8 @@ function Promociones() {
     loadCoupons();
   }, []);
 
-  const copyCode = (code) => {
-    navigator.clipboard.writeText(code);
+  const copyCode = async (code) => {
+    if (!await copiarTexto(code)) return;
     setCopiedCode(code);
     setTimeout(() => setCopiedCode(null), 2000);
   };
