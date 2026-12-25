@@ -26,7 +26,7 @@ class Plato {
       minutos = numero(d['preparation_time']).toInt(),
       calorias = numero(d['calories']).toInt(),
       agotado = d['sold_out'] == true || d['is_available'] == false,
-      conExtras = d['has_extras'] == true,
+      conExtras = d['has_extras'] != false, // Favoritos no lo dice: se abre el plato, que es donde se eligen
       nota = numero(d['rating']),
       resenas = numero(d['rating_count']).toInt(),
       restaurante = _texto(local ?? d['restaurant_id']),

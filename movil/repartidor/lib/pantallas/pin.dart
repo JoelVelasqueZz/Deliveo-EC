@@ -74,86 +74,89 @@ class _HojaPinState extends State<HojaPin> {
     final alto = bajo ? 52.0 : 60.0;
     return PopScope(
       canPop: !_enviando,
-      child: MediaQuery.withClampedTextScaling(
-        maxScaleFactor: bajo ? 1.15 : 1.3,
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(margen, 10, margen, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: Text('PIN de ${widget.entrega.cliente?.split(' ').first ?? 'entrega'}', style: Letra.asap(21, peso: 700, alto: 1.2)),
+      child: SinArrastre(
+        activo: _enviando,
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: bajo ? 1.15 : 1.3,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(margen, 10, margen, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: Text('PIN de ${widget.entrega.cliente?.split(' ').first ?? 'entrega'}', style: Letra.asap(21, peso: 700, alto: 1.2)),
+                        ),
                       ),
-                    ),
-                    BotonIcono(Trazo.cerrar, nombre: 'Cerrar', alTocar: _enviando ? null : () => Navigator.pop(context, false)),
-                  ],
-                ),
-                // Lo que puede crecer se desplaza; las teclas y Entregar se quedan siempre a la vista
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        if (cobrar != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Nota('Cobra ${dinero(cobrar)} antes de entregar', icono: Trazo.efectivo, grande: true),
-                          ),
-                        const SizedBox(height: 14),
-                        _Casillas(_pin, mal: _error != null),
-                        // Siempre ocupa su sitio: las teclas no se mueven debajo del dedo
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 44),
-                          child: Center(
-                            child: Semantics(
-                              liveRegion: true,
-                              child: Text(
-                                _error ?? 'Pídeselo al cliente. Lo ve en su pedido.',
-                                textAlign: TextAlign.center,
-                                style: Letra.asap(16, peso: _error == null ? 400 : 600, alto: 1.25, color: _error == null ? Colores.gris : Colores.rojo),
+                      BotonIcono(Trazo.cerrar, nombre: 'Cerrar', alTocar: _enviando ? null : () => Navigator.pop(context, false)),
+                    ],
+                  ),
+                  // Lo que puede crecer se desplaza; las teclas y Entregar se quedan siempre a la vista
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        children: [
+                          if (cobrar != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Nota('Cobra ${dinero(cobrar)} antes de entregar', icono: Trazo.efectivo, grande: true),
+                            ),
+                          const SizedBox(height: 14),
+                          _Casillas(_pin, mal: _error != null),
+                          // Siempre ocupa su sitio: las teclas no se mueven debajo del dedo
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 44),
+                            child: Center(
+                              child: Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  _error ?? 'Pídeselo al cliente. Lo ve en su pedido.',
+                                  textAlign: TextAlign.center,
+                                  style: Letra.asap(16, peso: _error == null ? 400 : 600, alto: 1.25, color: _error == null ? Colores.gris : Colores.rojo),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                for (final fila in const ['123', '456', '789', ' 0<'])
-                  Row(
-                    children: [
-                      for (final t in fila.split(''))
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.all(4),
-                            child: switch (t) {
-                              ' ' => SizedBox(height: alto),
-                              '<' => _Tecla(
-                                alto: alto,
-                                nombre: 'Borrar',
-                                alTocar: _pin.isEmpty || _enviando ? null : _borrar,
-                                child: Icono(Trazo.atras, tamano: 28, color: _pin.isEmpty ? Colores.borde : Colores.tinta),
-                              ),
-                              _ => _Tecla(
-                                alto: alto,
-                                nombre: t,
-                                alTocar: _enviando ? null : () => _escribir(t),
-                                child: Text(t, textScaler: TextScaler.noScaling, style: Letra.asap(30, peso: 600, alto: 1, cifras: true)),
-                              ),
-                            },
+                  for (final fila in const ['123', '456', '789', ' 0<'])
+                    Row(
+                      children: [
+                        for (final t in fila.split(''))
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: switch (t) {
+                                ' ' => SizedBox(height: alto),
+                                '<' => _Tecla(
+                                  alto: alto,
+                                  nombre: 'Borrar',
+                                  alTocar: _pin.isEmpty || _enviando ? null : _borrar,
+                                  child: Icono(Trazo.atras, tamano: 28, color: _pin.isEmpty ? Colores.borde : Colores.tinta),
+                                ),
+                                _ => _Tecla(
+                                  alto: alto,
+                                  nombre: t,
+                                  alTocar: _enviando ? null : () => _escribir(t),
+                                  child: Text(t, textScaler: TextScaler.noScaling, style: Letra.asap(30, peso: 600, alto: 1, cifras: true)),
+                                ),
+                              },
+                            ),
                           ),
-                        ),
-                    ],
-                  ),
-                const SizedBox(height: 10),
-                Boton('Entregar', grande: true, alTocar: _pin.length == _largo ? _entregar : null, ocupado: _enviando ? 'Comprobando...' : null),
-              ],
+                      ],
+                    ),
+                  const SizedBox(height: 10),
+                  Boton('Entregar', grande: true, alTocar: _pin.length == _largo ? _entregar : null, ocupado: _enviando ? 'Comprobando...' : null),
+                ],
+              ),
             ),
           ),
         ),

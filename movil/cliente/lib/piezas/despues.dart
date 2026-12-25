@@ -172,7 +172,7 @@ class _DejarPropinaState extends State<DejarPropina> {
       context,
       PantallaPagoTarjeta(
         titulo: 'Propina para $_quien',
-        monto: _monto,
+        monto: () => _monto,
         alPagar: (tarjeta) async {
           await api.post('/payments/tip', {'order_id': widget.pedido.id, 'amount': _monto, ...tarjeta});
           return true;

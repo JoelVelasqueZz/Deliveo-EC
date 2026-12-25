@@ -7,54 +7,60 @@ import '../datos/menu.dart';
 import '../datos/pedido.dart';
 import '../piezas/cupon.dart';
 
-/// Las direcciones guardadas y, al final, escribir otra.
-class HojaElegirDireccion extends StatelessWidget {
-  const HojaElegirDireccion(this.guardadas, this.actual, {super.key});
+/// Pregunta a dónde llevarlo. La que se escribe aquí la guarda el servidor en la cuenta al hacer el pedido.
+Future<Direccion?> elegirDireccion(BuildContext context, List<Direccion> guardadas, Direccion? actual) =>
+    abrirHoja<Direccion>(context, (_) => guardadas.isEmpty ? _HojaOtraDireccion(actual) : _HojaElegirDireccion(guardadas, actual));
+
+/// Las direcciones guardadas, la que se acaba de escribir si la hay y, al final, escribir otra.
+class _HojaElegirDireccion extends StatelessWidget {
+  const _HojaElegirDireccion(this.guardadas, this.actual);
 
   final List<Direccion> guardadas;
   final Direccion? actual;
 
   @override
-  Widget build(BuildContext context) => guardadas.isEmpty
-      ? const _HojaOtraDireccion()
-      : Hoja(
-          titulo: '¿A dónde te lo llevamos?',
-          child: Pila(
-            hueco: 10,
-            children: [
-              for (final d in guardadas)
-                Opcion(
-                  icono: Trazo.ubicacion,
-                  nombre: d.calle,
-                  detalle: [d.ciudad, if (d.referencia.isNotEmpty) d.referencia].join(', '),
-                  elegida: actual?.id == d.id,
-                  alElegir: () => Navigator.pop(context, d),
-                ),
-              Boton(
-                'Otra dirección',
-                icono: Trazo.mas,
-                tipo: TipoBoton.fantasma,
-                alTocar: () async {
-                  final d = await abrirHoja<Direccion>(context, (_) => const _HojaOtraDireccion());
-                  if (d != null && context.mounted) Navigator.pop(context, d);
-                },
-              ),
-            ],
+  Widget build(BuildContext context) {
+    final escrita = actual != null && !guardadas.any((d) => d.id == actual!.id) ? actual : null;
+    return Hoja(
+      titulo: '¿A dónde te lo llevamos?',
+      child: Pila(
+        hueco: 10,
+        children: [
+          for (final d in [?escrita, ...guardadas])
+            Opcion(
+              icono: Trazo.ubicacion,
+              nombre: d.calle,
+              detalle: [d.ciudad, if (d.referencia.isNotEmpty) d.referencia].join(', '),
+              elegida: actual?.id == d.id,
+              alElegir: () => Navigator.pop(context, d),
+            ),
+          Boton(
+            escrita == null ? 'Otra dirección' : 'Corregir la que escribiste',
+            icono: escrita == null ? Trazo.mas : Trazo.editar,
+            tipo: TipoBoton.fantasma,
+            alTocar: () async {
+              final d = await abrirHoja<Direccion>(context, (_) => _HojaOtraDireccion(escrita));
+              if (d != null && context.mounted) Navigator.pop(context, d);
+            },
           ),
-        );
+        ],
+      ),
+    );
+  }
 }
 
 class _HojaOtraDireccion extends StatefulWidget {
-  const _HojaOtraDireccion();
+  const _HojaOtraDireccion(this.escrita);
+
+  /// La que ya se había escrito, para corregirla sin empezar de nuevo.
+  final Direccion? escrita;
 
   @override
   State<_HojaOtraDireccion> createState() => _HojaOtraDireccionState();
 }
 
 class _HojaOtraDireccionState extends State<_HojaOtraDireccion> {
-  final _campos = CamposDireccion();
-  bool _guardar = true;
-  bool _ocupada = false;
+  late final _campos = CamposDireccion(widget.escrita);
 
   @override
   void dispose() {
@@ -62,33 +68,20 @@ class _HojaOtraDireccionState extends State<_HojaOtraDireccion> {
     super.dispose();
   }
 
-  Future<void> _listo() async {
-    if (_ocupada || !_campos.revisar()) return setState(() {});
-    if (_guardar) {
-      setState(() => _ocupada = true);
-      try {
-        await Servicios.de(context).api.post('/addresses', {..._campos.datos, 'is_default': false});
-      } on ErrorApi catch (e) {
-        // Para este pedido sirve igual
-        avisar(mensajeDe(e, 'No se guardó en tu cuenta, pero la usamos en este pedido'), TipoAviso.info);
-      }
-    }
-    if (!mounted) return;
-    setState(() => _ocupada = false);
-    // Con la hoja libre otra vez: ocupada no se deja cerrar
-    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? Navigator.pop(context, Direccion(_campos.datos)) : null);
+  void _listo() {
+    if (!_campos.revisar()) return setState(() {});
+    Navigator.pop(context, Direccion(_campos.datos));
   }
 
   @override
   Widget build(BuildContext context) => Hoja(
     titulo: '¿A dónde te lo llevamos?',
-    ocupada: _ocupada,
-    pie: [Boton('Usar esta dirección', alTocar: _listo, ocupado: _ocupada ? 'Guardando...' : null)],
+    pie: [Boton('Usar esta dirección', alTocar: _listo)],
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ..._campos.dibujar(alEnviar: _listo),
-        Casilla('Guardarla para otros pedidos', marcada: _guardar, alCambiar: (v) => setState(() => _guardar = v)),
+        Text('Al hacer el pedido queda guardada en tu cuenta.', style: Letra.gris),
       ],
     ),
   );
@@ -436,7 +429,7 @@ class _HojaCuponState extends State<HojaCupon> {
   @override
   Widget build(BuildContext context) => Hoja(
     titulo: 'Usar un cupón',
-    pie: [Boton('Aplicar', alTocar: () => _aplicar(_codigo.text), ocupado: _probando ? 'Revisando...' : null)],
+    pie: [Boton('Aplicar código', alTocar: () => _aplicar(_codigo.text), ocupado: _probando ? 'Revisando...' : null)],
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

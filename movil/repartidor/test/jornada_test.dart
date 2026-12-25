@@ -91,6 +91,36 @@ void main() {
     await t.cerrar(s);
   });
 
+  // Al que lo acepta el servidor le avisa del pedido; a los demás, de que cambió la lista
+  for (final aviso in ['ready', 'available']) {
+    testWidgets('si el pedido que se mira ya es suyo, lleva a Entregas en vez de darlo por perdido ($aviso)', (t) async {
+      final servidor = Servidor()..pedidos.add(Servidor.pedido('a1'));
+      final s = await t.abrir(servidor);
+      await t.tocar('Ver y aceptar');
+      servidor.pedidos.single['courier'] = 'yo';
+      servidor.avisar(aviso);
+      await t.asentar();
+      expect(ve('Este pedido ya no está'), findsNothing);
+      expect(ve('Pide este número en el mostrador'), findsOneWidget);
+      await t.cerrar(s);
+    });
+  }
+
+  testWidgets('se corta al aceptar pero quedó hecho: al volver la red aparece como suyo', (t) async {
+    final servidor = Servidor()..pedidos.add(Servidor.pedido('a1'));
+    final s = await t.abrir(servidor);
+    await t.tocar('Ver y aceptar');
+    servidor.seVa = true;
+    await t.deslizar();
+    expect(ve('no sabemos si quedó aceptado'), findsOneWidget);
+    servidor.sinRed = false;
+    for (var i = 0; i < 9; i++) {
+      await t.asentar();
+    }
+    expect(ve('Pide este número en el mostrador'), findsOneWidget);
+    await t.cerrar(s);
+  });
+
   testWidgets('el PIN: dice cuántos intentos quedan, se bloquea y se desbloquea solo', (t) async {
     final servidor = Servidor()..pedidos.add(Servidor.pedido('a1', estado: 'delivering', de: 'yo'));
     final s = await t.abrir(servidor);

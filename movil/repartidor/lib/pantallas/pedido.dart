@@ -22,24 +22,49 @@ class _PantallaPedidoState extends State<PantallaPedido> {
   /// Ya no se puede llevar: lo que dijo el servidor.
   String? _perdido;
   bool _aceptando = false;
+  bool _mirando = false;
 
   @override
   void initState() {
     super.initState();
-    widget.reparto.disponibles.addListener(_alCambiar);
+    widget.reparto
+      ..disponibles.addListener(_alCambiar)
+      ..entregas.addListener(_alCambiar)
+      ..addListener(_alCambiar);
   }
 
   @override
   void dispose() {
-    widget.reparto.disponibles.removeListener(_alCambiar);
+    widget.reparto
+      ..disponibles.removeListener(_alCambiar)
+      ..entregas.removeListener(_alCambiar)
+      ..removeListener(_alCambiar);
     super.dispose();
   }
 
   bool get _sigue => widget.reparto.disponibles.datos?.any((e) => e.id == widget.pedido.id) ?? true;
+  bool get _esMio => widget.reparto.entregas.datos?.any((e) => e.id == widget.pedido.id) ?? false;
 
   /// Mientras se mira, otro repartidor puede tomarlo: se dice en vez de dejar deslizar en vano.
-  void _alCambiar() {
-    if (!_aceptando && _perdido == null && !_sigue) setState(() => _perdido = 'Otro repartidor lo tomó, o el restaurante lo canceló.');
+  /// Antes se comprueba que no sea suyo: pudo quedar aceptado aunque la respuesta no volviera.
+  Future<void> _alCambiar() async {
+    if (_aceptando || _mirando || _perdido != null || widget.reparto.dudaDe(widget.pedido.id)) return;
+    if (_esMio) return _yaEsMio();
+    if (_sigue) return;
+    _mirando = true;
+    final entregas = widget.reparto.entregas;
+    await entregas.cargar();
+    _mirando = false;
+    if (!mounted || _aceptando || _perdido != null) return;
+    if (_esMio) return _yaEsMio();
+    // Sin poder preguntar no se da por perdido: se vuelve a mirar con el siguiente aviso
+    if (entregas.error == null) setState(() => _perdido = 'Otro repartidor lo tomó, o el restaurante lo canceló.');
+  }
+
+  void _yaEsMio() {
+    if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
+    avisar('Ya es tuyo: ${widget.pedido.numeroCorto}', TipoAviso.bien);
+    Navigator.pop(context, true);
   }
 
   Future<bool> _aceptar() async {
@@ -55,6 +80,10 @@ class _PantallaPedidoState extends State<PantallaPedido> {
       if (mounted) setState(() => _error = 'Se cortó la conexión y no sabemos si quedó aceptado. Lo comprobamos en cuanto vuelva: míralo en Entregas.');
     } on ErrorApi catch (error) {
       if (!mounted) return false;
+      if (_esMio) {
+        _yaEsMio();
+        return true;
+      }
       setState(
         () => error.estado == 400 || error.estado == 404 || error.estado == 409
             ? _perdido = mensajeDe(error, 'Ya no está disponible.')

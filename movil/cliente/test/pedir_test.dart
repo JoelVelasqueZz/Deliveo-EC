@@ -143,6 +143,117 @@ void main() {
     await t.cerrar(tienda);
   });
 
+  testWidgets('con tarjeta, si el total cambia el botón dice lo que se va a cobrar', (t) async {
+    final s = Servidor();
+    final tienda = await t.abrir(s);
+    await t.tocar('La Esquina Naranja');
+    await t.tocarNombre('Agregar Burger');
+    await t.tocar('Agregar \$7.50');
+    await t.tocarNombre('Ver carrito');
+    await t.tocar('Ir a pagar');
+    await t.tocar('Cómo pagas');
+    await t.tocar(RegExp(r'^Tarjeta$'));
+    await t.tocar('Continuar al pago');
+    expect(ve('Pagar \$11.13'), findsOneWidget);
+    s
+      ..precioBurger = 10
+      ..falla['POST /orders'] = (409, 'El total cambió de \$11.13 a \$14.00. Revísalo antes de continuar');
+    await pagarCon(t, '4111111111111111');
+    expect(ve('El total cambió'), findsOneWidget);
+    expect(ve('Pagar \$14.00'), findsOneWidget);
+    s.falla.clear();
+    await t.tocar('Pagar \$14.00');
+    expect(s.cuerpos('POST /orders').last['expected_total'], 14);
+    expect(ve('Esperando al restaurante'), findsWidgets);
+    await t.cerrar(tienda);
+  });
+
+  testWidgets('con tarjeta, si un plato se agota vuelve al pedido, dice por qué y no se queda procesando', (t) async {
+    final s = Servidor();
+    final tienda = await hastaPagar(t, s);
+    await t.tocar('Cómo pagas');
+    await t.tocar(RegExp(r'^Tarjeta$'));
+    await t.tocar('Continuar al pago');
+    const agotado = (409, 'Un producto de tu carrito ya no está disponible');
+    s.falla.addAll({'POST /orders': agotado, 'POST /orders/quote': agotado});
+    await pagarCon(t, '4111111111111111');
+    expect(ve('Procesando el pago'), findsNothing);
+    expect(ve('Tu pedido'), findsOneWidget);
+    expect(ve('ya no está disponible'), findsOneWidget);
+    expect(s.cuerpos('POST /payments'), isEmpty);
+    await t.cerrar(tienda);
+  });
+
+  testWidgets('tras un corte, salir y volver a intentarlo tampoco hace otro pedido', (t) async {
+    final s = Servidor()..pierde = 'POST /orders';
+    final almacen = AlmacenEnMemoria();
+    final tienda = await t.abrir(s, almacen: almacen);
+    await t.agregarPapas();
+    await t.tocarNombre('Ver carrito');
+    await t.tocar('Ir a pagar');
+    await t.tocar('Confirmar pedido');
+    expect(s.pedidos, hasLength(1));
+    await t.cerrar(tienda);
+    final otra = await t.abrir(s, almacen: almacen);
+    await t.tocarNombre('Ver carrito');
+    await t.tocar('Ir a pagar');
+    await t.tocar('Confirmar pedido');
+    expect(s.pedidos, hasLength(1));
+    expect(otra.carrito.vacio, true);
+    await t.cerrar(otra);
+  });
+
+  testWidgets('quien crea su cuenta para pagar ve ahí mismo el cupón de su primera compra', (t) async {
+    final s = Servidor()
+      ..cupones.add({
+        'id': 'c1',
+        'code': 'PRIMERA20',
+        'name': 'Primera compra',
+        'type': 'percentage',
+        'value': '20',
+        'available_today': true,
+        'uses_left': 1,
+        'trigger_type': 'first_purchase',
+      });
+    final tienda = await t.abrir(s, conSesion: false);
+    await t.agregarPapas();
+    await t.tocarNombre('Ver carrito');
+    await t.tocar('Entrar para pedir');
+    await t.escribir('Correo electrónico', 'carla@prueba.test');
+    await t.escribir('Contraseña', 'bien');
+    await t.tocar(RegExp(r'^Entrar$'));
+    await t.asentar(40);
+    expect(ve('Tu primer pedido, con descuento'), findsOneWidget);
+    await t.tocar('Usarlo');
+    expect(ve('Ahorras \$1.20'), findsOneWidget);
+    await t.cerrar(tienda);
+  });
+
+  testWidgets('en Favoritos el más abre el plato, porque puede tener extras', (t) async {
+    final s = Servidor()..favoritos.add('burger');
+    final tienda = await t.abrir(s);
+    await t.tocar(RegExp(r'^Favoritos$'));
+    await t.tocarNombre('Agregar Burger');
+    expect(ve('Tocino extra'), findsOneWidget);
+    expect(tienda.carrito.vacio, true);
+    await t.cerrar(tienda);
+  });
+
+  testWidgets('elegir retiro y efectivo después de «en la puerta» no deja las dos cosas puestas', (t) async {
+    final s = Servidor();
+    final tienda = await hastaPagar(t, s);
+    await t.tocar('Cómo te lo entregamos');
+    await t.tocar('Dejar en la puerta');
+    await t.tocar(RegExp(r'^Listo$'));
+    await t.tocar('Lo retiro');
+    await t.tocar('Cómo pagas');
+    await t.tocar(RegExp(r'^Efectivo$'));
+    await t.tocar('A domicilio');
+    await t.tocar('Confirmar pedido');
+    expect(s.cuerpos('POST /orders').single['delivery_option'], 'hand');
+    await t.cerrar(tienda);
+  });
+
   testWidgets('dejar en la puerta no admite efectivo, y retirar no lleva dirección ni propina', (t) async {
     final s = Servidor();
     final tienda = await hastaPagar(t, s);
@@ -194,18 +305,18 @@ void main() {
     final tienda = await hastaPagar(t, s);
     await t.tocar('Agregar un cupón');
     await t.escribir('Código', 'nada');
-    await t.pulsar(find.widgetWithText(Boton, 'Aplicar'));
+    await t.tocar('Aplicar código');
     expect(ve('Ese cupón no existe'), findsOneWidget);
     await t.escribir('Código', 'primera20');
     expect(ve('Ese cupón no existe'), findsNothing);
-    await t.pulsar(find.widgetWithText(Boton, 'Aplicar'));
+    await t.tocar('Aplicar código');
     expect(ve('Ahorras \$1.20'), findsOneWidget);
     await t.tocar('Confirmar pedido');
     expect(s.cuerpos('POST /orders').single['couponId'], 'c1');
     await t.cerrar(tienda);
   });
 
-  testWidgets('sin direcciones guardadas, confirmar la pide y la guarda', (t) async {
+  testWidgets('sin direcciones guardadas, confirmar la pide y se puede corregir sin escribirla de nuevo', (t) async {
     final s = Servidor()..direcciones.clear();
     final tienda = await hastaPagar(t, s);
     expect(ve('¿A dónde te lo llevamos?'), findsOneWidget);
@@ -213,9 +324,13 @@ void main() {
     await t.escribir('Calle y número', 'Calle Nueva 12');
     await t.escribir('Ciudad', 'Quito');
     await t.tocar('Usar esta dirección');
-    expect(s.cuerpos('POST /addresses').single['street'], 'Calle Nueva 12');
+    await t.tocar('Calle Nueva 12');
+    await t.escribir('Calle y número', 'Calle Nueva 14');
+    await t.tocar('Usar esta dirección');
     await t.tocar('Confirmar pedido');
-    expect((s.cuerpos('POST /orders').single['delivery_address'] as Map)['city'], 'Quito');
+    expect(s.cuerpos('POST /addresses'), isEmpty); // la guarda el servidor con el pedido: dos veces quedaría repetida
+    expect(s.cuerpos('POST /orders').single['delivery_address'], containsPair('street', 'Calle Nueva 14'));
+    expect(s.cuerpos('POST /orders').single['delivery_address'], containsPair('city', 'Quito'));
     await t.cerrar(tienda);
   });
 

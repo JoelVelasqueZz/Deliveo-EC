@@ -94,7 +94,27 @@ class _PantallaPromocionesState extends State<PantallaPromociones> {
   );
 }
 
-/// El cupón de la primera compra, una sola vez al crear la cuenta.
+/// Ofrece el cupón de la primera compra, una sola vez por cuenta. Devuelve el código si lo quiere usar.
+Future<String?> ofrecerBienvenida(BuildContext context, Tienda tienda, {String? restaurante}) async {
+  final usuario = tienda.api.usuario;
+  if (usuario?.rol != 'customer') return null;
+  final visto = 'visto_bienvenida_${usuario!.id}';
+  try {
+    if (await tienda.api.almacen.leer(visto) != null) return null;
+    final cupon = Cupon.de(
+      await tienda.api.get('/coupons/available'),
+    ).where((c) => c.primeraCompra && !c.agotado && (restaurante == null || c.restaurante == null || c.restaurante == restaurante)).firstOrNull;
+    // Solo si sigue en la misma pantalla: encima de otra cosa estorbaría
+    if (cupon == null || !context.mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return null;
+    await tienda.api.almacen.guardar(visto, 'si');
+    if (!context.mounted) return null;
+    return await abrirHoja<bool>(context, (_) => HojaBienvenida(cupon)) ?? false ? cupon.codigo : null;
+  } on ErrorApi catch (e) {
+    debugPrint('Sin cupón de bienvenida: ${e.estado}');
+    return null;
+  }
+}
+
 class HojaBienvenida extends StatelessWidget {
   const HojaBienvenida(this.cupon, {super.key});
 

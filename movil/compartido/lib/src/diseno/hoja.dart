@@ -21,6 +21,18 @@ Future<T?> abrirHoja<T>(BuildContext context, WidgetBuilder construir) => showMo
   builder: construir,
 );
 
+/// Mientras algo se envía, la hoja no se puede cerrar arrastrándola: PopScope no detiene ese gesto.
+class SinArrastre extends StatelessWidget {
+  const SinArrastre({super.key, required this.activo, required this.child});
+
+  final bool activo;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      GestureDetector(behavior: activo ? HitTestBehavior.opaque : null, onVerticalDragStart: activo ? (_) {} : null, child: child);
+}
+
 /// Título y botón de cerrar arriba, lo que se lee en medio y los botones fijos abajo, sobre el teclado.
 class Hoja extends StatelessWidget {
   const Hoja({super.key, required this.titulo, required this.child, this.pie, this.ocupada = false, this.relleno = const EdgeInsets.fromLTRB(18, 8, 18, 20)});
@@ -36,41 +48,44 @@ class Hoja extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !ocupada,
-    child: Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 10, 6, 0),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Semantics(header: true, child: Text(titulo, style: Letra.asap(21, peso: 700, alto: 1.25))),
+    child: SinArrastre(
+      activo: ocupada,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 10, 6, 0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Semantics(header: true, child: Text(titulo, style: Letra.asap(21, peso: 700, alto: 1.25))),
+                    ),
                   ),
-                ),
-                BotonIcono(Trazo.cerrar, nombre: 'Cerrar', alTocar: ocupada ? null : () => Navigator.pop(context)),
-              ],
-            ),
-          ),
-          Flexible(
-            child: SingleChildScrollView(padding: relleno, child: child),
-          ),
-          if (pie != null)
-            Container(
-              padding: EdgeInsets.fromLTRB(18, 12, 18, 16 + MediaQuery.viewPaddingOf(context).bottom * (MediaQuery.viewInsetsOf(context).bottom > 0 ? 0 : 1)),
-              decoration: const BoxDecoration(
-                border: Border(top: BorderSide(color: Colores.linea)),
+                  BotonIcono(Trazo.cerrar, nombre: 'Cerrar', alTocar: ocupada ? null : () => Navigator.pop(context)),
+                ],
               ),
-              child: BotonesEnFila(pie!),
-            )
-          else
-            SizedBox(height: MediaQuery.viewPaddingOf(context).bottom),
-        ],
+            ),
+            Flexible(
+              child: SingleChildScrollView(padding: relleno, child: child),
+            ),
+            if (pie != null)
+              Container(
+                padding: EdgeInsets.fromLTRB(18, 12, 18, 16 + MediaQuery.viewPaddingOf(context).bottom * (MediaQuery.viewInsetsOf(context).bottom > 0 ? 0 : 1)),
+                decoration: const BoxDecoration(
+                  border: Border(top: BorderSide(color: Colores.linea)),
+                ),
+                child: BotonesEnFila(pie!),
+              )
+            else
+              SizedBox(height: MediaQuery.viewPaddingOf(context).bottom),
+          ],
+        ),
       ),
     ),
   );

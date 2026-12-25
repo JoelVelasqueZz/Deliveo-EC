@@ -12,7 +12,8 @@ import '../datos/validar_tarjeta.dart';
 class PantallaPagoTarjeta extends StatefulWidget {
   const PantallaPagoTarjeta({super.key, required this.monto, required this.alPagar, this.titulo = 'Pagar con tarjeta'});
 
-  final double monto;
+  /// Se vuelve a preguntar tras cada intento: el total pudo cambiar.
+  final double Function() monto;
   final Future<bool> Function(Datos tarjeta) alPagar;
   final String titulo;
 
@@ -88,7 +89,8 @@ class _PantallaPagoTarjetaState extends State<PantallaPagoTarjeta> {
       final cobrado = await widget.alPagar(_nueva ? {'last_four': digitos.substring(digitos.length - 4)} : {'card_id': _elegida!.id});
       if (cobrado && _nueva && _recordar) await _guardar(digitos.substring(digitos.length - 4), vence!);
       if (mounted) Navigator.pop(context, cobrado);
-    } on ErrorApi catch (error) {
+    } catch (error) {
+      if (error is! ErrorApi) debugPrint('Fallo inesperado al pagar: $error');
       if (mounted) {
         setState(() {
           _error = mensajeDe(error, 'No se pudo procesar el pago');
@@ -180,7 +182,7 @@ class _PantallaPagoTarjetaState extends State<PantallaPagoTarjeta> {
                   hueco: 10,
                   children: [
                     if (_error != null) Mensaje(_error!),
-                    Boton('Pagar ${dinero(widget.monto)}', grande: true, alTocar: _pagar, ocupado: _pagando ? 'Procesando el pago...' : null),
+                    Boton('Pagar ${dinero(widget.monto())}', grande: true, alTocar: _pagar, ocupado: _pagando ? 'Procesando el pago...' : null),
                   ],
                 ),
               ),

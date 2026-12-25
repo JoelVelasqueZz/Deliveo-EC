@@ -106,7 +106,7 @@ class _PantallaPedidoState extends State<PantallaPedido> {
     await irA<bool>(
       context,
       PantallaPagoTarjeta(
-        monto: p.total,
+        monto: () => p.total,
         alPagar: (tarjeta) async {
           await _tienda.api.post('/payments', {'order_id': p.id, 'payment_method': 'card', ...tarjeta});
           return true;
@@ -161,6 +161,10 @@ class _PantallaPedidoState extends State<PantallaPedido> {
                       ),
                     ),
             ),
+            if (p != null && p.faltaPagar && p.metodo == MetodoPago.tarjeta)
+              PieFijo(
+                child: Boton('Pagar ${dinero(p.total)} con tarjeta', icono: Trazo.tarjeta, grande: true, alTocar: () => _pagar(p)),
+              ),
           ],
         );
       },
@@ -169,9 +173,7 @@ class _PantallaPedidoState extends State<PantallaPedido> {
 
   List<Widget> _contenido(Pedido p) => [
     _Cabeza(p, llego: _llego),
-    if (_aviso != null) Mensaje(_aviso!),
-    if (p.faltaPagar && p.metodo == MetodoPago.tarjeta)
-      Boton('Pagar ${dinero(p.total)} con tarjeta', icono: Trazo.tarjeta, grande: true, alTocar: () => _pagar(p)),
+    if (_aviso != null && p.faltaPagar) Mensaje(_aviso!),
     if (p.faltaPagar && p.metodo == MetodoPago.transferencia) DatosTransferencia(p, alSubir: _pedido.cargar),
     if (p.avance != null && !p.entregado || p.conPin)
       CorrePorElRiel(

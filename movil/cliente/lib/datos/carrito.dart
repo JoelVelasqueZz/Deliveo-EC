@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:compartido/compartido.dart';
 import 'package:flutter/foundation.dart';
@@ -73,6 +74,28 @@ class Carrito extends ChangeNotifier {
   ({String id, String nombre})? restaurante;
   List<Linea> lineas = const [];
 
+  /// Lo último que se intentó pedir, con su identificador. Se guarda con el carrito: si la respuesta se pierde y se vuelve a
+  /// intentar más tarde, aunque sea desde otra pantalla, el servidor reconoce el mismo pedido y no crea otro.
+  ({String contenido, String identificador})? _intento;
+
+  /// El mismo para el mismo contenido; al cambiar algo del pedido, también cambia.
+  String identificadorDe(String contenido) {
+    if (_intento?.contenido != contenido) {
+      _intento = (contenido: contenido, identificador: _uuid());
+      unawaited(_guardar());
+    }
+    return _intento!.identificador;
+  }
+
+  static String _uuid() {
+    final azar = Random.secure();
+    final b = List.generate(16, (_) => azar.nextInt(256));
+    b[6] = b[6] & 0x0f | 0x40;
+    b[8] = b[8] & 0x3f | 0x80;
+    final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+    return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
+  }
+
   bool get vacio => lineas.isEmpty;
   int get unidades => lineas.fold(0, (n, l) => n + l.cantidad);
 
@@ -89,6 +112,8 @@ class Carrito extends ChangeNotifier {
       _dueno = d['dueno'] as String?;
       restaurante = (id: '${r['id']}', nombre: '${r['nombre']}');
       lineas = lista(d['lineas'], Linea.de);
+      final i = d['intento'] as Map?;
+      _intento = i == null ? null : (contenido: '${i['contenido']}', identificador: '${i['identificador']}');
     } catch (e) {
       debugPrint('Carrito ilegible: ${e.runtimeType}');
       _poner(const []);
@@ -159,7 +184,7 @@ class Carrito extends ChangeNotifier {
 
   void _poner(List<Linea> nuevas) {
     lineas = nuevas;
-    if (nuevas.isEmpty) restaurante = null;
+    if (nuevas.isEmpty) restaurante = _intento = null;
     unawaited(_guardar());
     notifyListeners();
   }
@@ -173,6 +198,7 @@ class Carrito extends ChangeNotifier {
         'dueno': _dueno,
         'restaurante': {'id': r.id, 'nombre': r.nombre},
         'lineas': [for (final l in lineas) l.datos],
+        if (_intento != null) 'intento': {'contenido': _intento!.contenido, 'identificador': _intento!.identificador},
       }),
     );
   }

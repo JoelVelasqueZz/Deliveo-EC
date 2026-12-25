@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:compartido/compartido.dart';
 import 'package:flutter/material.dart';
 
-import '../datos/menu.dart';
 import '../datos/tienda.dart';
 import '../piezas/carrito.dart';
 import '../piezas/entrada.dart';
@@ -50,28 +49,17 @@ class _InicioState extends State<Inicio> {
     // Primero se cierran las pantallas de entrar; después se sigue con lo que se estaba haciendo
     if (seguir != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? seguir(context) : null));
-      return;
     }
-    if (_tienda.api.usuario?.rol == 'customer') _espera = Timer(const Duration(seconds: 1), () => _bienvenida(usuario));
+    // Si lo que seguía era pagar, lo ofrece esa pantalla
+    _espera = Timer(const Duration(seconds: 1), _bienvenida);
   }
 
-  Future<void> _bienvenida(String usuario) async {
-    final visto = 'visto_bienvenida_$usuario';
-    try {
-      if (await _tienda.api.almacen.leer(visto) != null) return;
-      final cupon = Cupon.de(await _tienda.api.get('/coupons/available')).where((c) => c.primeraCompra && !c.agotado).firstOrNull;
-      // Solo si sigue en la primera pantalla: encima de otra cosa estorbaría
-      if (cupon == null || !mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
-      await _tienda.api.almacen.guardar(visto, 'si');
-      if (!mounted) return;
-      final usar = await abrirHoja<bool>(context, (_) => HojaBienvenida(cupon));
-      if (usar != true) return;
-      _tienda.cupon = cupon.codigo;
-      _tienda.pestana.value = 0;
-      avisar('Al pagar ya estará puesto ${cupon.codigo}', TipoAviso.bien);
-    } on ErrorApi catch (e) {
-      debugPrint('Sin cupón de bienvenida: ${e.estado}');
-    }
+  Future<void> _bienvenida() async {
+    final codigo = await ofrecerBienvenida(context, _tienda);
+    if (codigo == null) return;
+    _tienda.cupon = codigo;
+    _tienda.pestana.value = 0;
+    avisar('Al pagar ya estará puesto $codigo', TipoAviso.bien);
   }
 
   @override

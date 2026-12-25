@@ -34,6 +34,7 @@ class Servidor {
 
   /// Responde este error a esa petición.
   final falla = <String, (int, String)>{};
+  final favoritos = <String>[];
   double precioBurger = 7.5;
   bool abierto = true;
   StreamController<List<int>>? vivo;
@@ -244,7 +245,12 @@ class Servidor {
         pedidos.firstWhere((x) => x['id'] == c['order_id'])['tip_after_amount'] = c['amount'];
         return json({'success': true}, 201);
       case 'GET /favorites':
-        return json({'favorites': <Object>[]});
+        // Como el servidor de verdad, que aquí no dice si el plato tiene extras
+        return json({
+          'favorites': [
+            for (final id in favoritos) {...plato(id), 'restaurant_id': 'esquina', 'restaurant_name': 'La Esquina Naranja'}..remove('has_extras'),
+          ],
+        });
       case 'GET /notifications':
         return json({'notifications': <Object>[], 'unread_count': 0});
       case 'POST /auth/login' || 'POST /auth/register':

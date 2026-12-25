@@ -262,6 +262,29 @@ void main() {
       'Lo canceló el restaurante: Sin gas. Tu dinero se devuelve completo.',
     );
   });
+
+  testWidgets('el aviso de un pago rechazado se va cuando el pedido queda pagado', (t) async {
+    final s = Servidor();
+    final tienda = await t.abrir(s);
+    await t.agregarPapas();
+    await t.tocarNombre('Ver carrito');
+    await t.tocar('Ir a pagar');
+    await t.tocar('Cómo pagas');
+    await t.tocar(RegExp(r'^Tarjeta$'));
+    await t.tocar('Continuar al pago');
+    await t.escribir('Número de tarjeta', '4000000000000002');
+    await t.escribir('Nombre del titular', 'CARLA CLIENTE');
+    await t.escribir('Vence', '1230');
+    await t.escribir('CVV', '123');
+    await t.tocar('Pagar \$');
+    expect(ve('La tarjeta fue rechazada'), findsOneWidget);
+    s.pedidos.single.addAll({'status': 'placed', 'payment_status': 'completed'});
+    s.avisar(s.pedidos.single);
+    await t.asentar();
+    expect(ve('La tarjeta fue rechazada'), findsNothing);
+    expect(ve('con tarjeta'), findsNothing);
+    await t.cerrar(tienda);
+  });
 }
 
 String _ruta(Servidor s) => '/orders/${s.pedidos.single['id']}';

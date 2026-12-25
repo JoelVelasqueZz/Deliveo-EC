@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:compartido/compartido.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +13,7 @@ import '../piezas/platos_pedido.dart';
 import 'opciones_pago.dart';
 import 'pago_tarjeta.dart';
 import 'pedido.dart';
+import 'promociones.dart';
 
 /// Todo en una página, con lo habitual ya elegido: cada línea se toca solo si hay que cambiarla.
 class PantallaPagar extends StatefulWidget {
@@ -47,10 +47,7 @@ class _PantallaPagarState extends State<PantallaPagar> {
   String? _error;
   String? _porAplicar;
 
-  // Si la respuesta se pierde y se vuelve a intentar, el servidor reconoce el mismo pedido por este identificador
-  // y no crea otro. Al cambiar algo del pedido, también cambia.
-  String? _contenido;
-  String _identificador = '';
+  Timer? _espera;
 
   @override
   void initState() {
@@ -59,10 +56,20 @@ class _PantallaPagarState extends State<PantallaPagar> {
     _cotizador.addListener(_alCotizar);
     _cotizar();
     _buscarDirecciones();
+    // Quien crea su cuenta para terminar su primera compra llega aquí directo
+    if (_porAplicar == null) _espera = Timer(const Duration(seconds: 1), _bienvenida);
+  }
+
+  Future<void> _bienvenida() async {
+    final codigo = await ofrecerBienvenida(context, _tienda, restaurante: _carrito.restaurante?.id);
+    if (codigo == null || !mounted) return;
+    final motivo = await _validar(codigo);
+    if (motivo != null) avisar(motivo);
   }
 
   @override
   void dispose() {
+    _espera?.cancel();
     _cotizador.dispose();
     _arriba.dispose();
     super.dispose();
@@ -110,7 +117,7 @@ class _PantallaPagarState extends State<PantallaPagar> {
       await _buscarDirecciones();
       if (!mounted || _direccion != null) return; // era la principal: ya quedó puesta
     }
-    final d = await abrirHoja<Direccion>(context, (_) => HojaElegirDireccion(_guardadas ?? const [], _direccion));
+    final d = await elegirDireccion(context, _guardadas ?? const [], _direccion);
     if (d == null || !mounted) return;
     setState(() {
       _direccion = d;
@@ -188,7 +195,9 @@ class _PantallaPagarState extends State<PantallaPagar> {
   }
 
   Future<Datos> _crearPedido() async {
-    final c = _cotizador.actual!;
+    final c = _cotizador.actual;
+    // No se pudo saber el total, por ejemplo porque se agotó un plato: el motivo ya está en la pantalla del pedido
+    if (c == null) throw ErrorApi(409, mensajeDe(_cotizador.error ?? '', 'No pudimos calcular el total. Inténtalo de nuevo.'));
     final contenido = {
       'items': _carrito.pedido,
       'fulfillment': _retiro ? 'pickup' : 'delivery',
@@ -198,31 +207,20 @@ class _PantallaPagarState extends State<PantallaPagar> {
       'special_instructions': _nota,
       'couponId': ?c.cupon,
     };
-    final clave = jsonEncode(contenido);
-    if (_contenido != clave) {
-      _contenido = clave;
-      _identificador = _uuid();
-    }
+    final identificador = _carrito.identificadorDe(jsonEncode(contenido));
     try {
       // El total que está en pantalla: si ya no es ese, el servidor no crea el pedido y lo avisa
-      final d = await _tienda.api.post('/orders', {...contenido, 'request_id': _identificador, 'expected_total': c.total});
+      final d = await _tienda.api.post('/orders', {...contenido, 'request_id': identificador, 'expected_total': c.total});
       return (d['order'] as Map).cast();
     } on ErrorApi catch (e) {
-      if (e.estado == 400 || e.estado == 409) _cotizador.refrescar();
+      // Cambió un precio o se agotó algo: cuando se diga por qué, el total ya será el nuevo
+      if (e.estado == 400 || e.estado == 409) await _cotizador.ahoraMismo();
       if (e is SinConexion || e.estado >= 502) {
+        unawaited(_tienda.pedidos?.cargar());
         throw ErrorApi(e.estado, 'Se cortó la conexión y no sabemos si tu pedido quedó hecho. Inténtalo otra vez: no se hará dos veces.');
       }
       rethrow;
     }
-  }
-
-  static String _uuid() {
-    final azar = Random.secure();
-    final b = List.generate(16, (_) => azar.nextInt(256));
-    b[6] = b[6] & 0x0f | 0x40;
-    b[8] = b[8] & 0x3f | 0x80;
-    final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
-    return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
   }
 
   /// Una vez creado, el pedido sigue en su propia página: así nunca se crea dos veces.
@@ -255,24 +253,38 @@ class _PantallaPagarState extends State<PantallaPagar> {
       }
       if (mounted) _irAlPedido(id);
     } on ErrorApi catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = mensajeDe(e, 'No se pudo hacer el pedido. Inténtalo de nuevo.');
-        _enviando = false;
-      });
-      if (_arriba.hasClients) unawaited(_arriba.animateTo(0, duration: const Duration(milliseconds: 200), curve: Movimiento.curva));
+      if (mounted) _noSePudo(e);
     }
+  }
+
+  void _noSePudo(ErrorApi e) {
+    setState(() {
+      // Si ya no se puede pedir, el motivo y cómo arreglarlo salen solos en los avisos del cobro
+      _error = _cotizador.actual?.sePuede ?? false ? mensajeDe(e, 'No se pudo hacer el pedido. Inténtalo de nuevo.') : null;
+      _enviando = false;
+    });
+    if (_arriba.hasClients) unawaited(_arriba.animateTo(0, duration: const Duration(milliseconds: 200), curve: Movimiento.curva));
   }
 
   Future<void> _pagarConTarjeta() async {
     String? id;
     String? aviso;
+    ErrorApi? sinPedido;
+    var total = _cotizador.actual!.total;
     await irA<bool>(
       context,
       PantallaPagoTarjeta(
-        monto: _cotizador.actual!.total,
+        monto: () => total = _cotizador.actual?.total ?? total,
         alPagar: (tarjeta) async {
-          final hecho = '${(await _crearPedido())['id']}'; // si falla, no hay pedido y se ve el motivo
+          final String hecho;
+          try {
+            hecho = '${(await _crearPedido())['id']}';
+          } on ErrorApi catch (e) {
+            // Con el total nuevo se puede seguir aquí mismo; si ya no se puede pedir, se arregla en el pedido
+            if (_cotizador.actual?.sePuede ?? false) rethrow;
+            sinPedido = e;
+            return false;
+          }
           id = hecho;
           try {
             await _tienda.api.post('/payments', {'order_id': hecho, 'payment_method': 'card', ...tarjeta});
@@ -286,7 +298,9 @@ class _PantallaPagarState extends State<PantallaPagar> {
         },
       ),
     );
-    if (id != null && mounted) _irAlPedido(id!, aviso: aviso);
+    if (!mounted) return;
+    if (id != null) return _irAlPedido(id!, aviso: aviso);
+    if (sinPedido != null) _noSePudo(sinPedido!);
   }
 
   @override
@@ -328,7 +342,14 @@ class _PantallaPagarState extends State<PantallaPagar> {
                       AvisosCobro(_cotizador, _carrito, alProgramar: _programado == null ? _cambiarHora : null),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(margen, 16, margen, 0),
-                        child: _DosOpciones(retiro: _retiro, alCambiar: (v) => _elegir(() => _retiro = v)),
+                        child: _DosOpciones(
+                          retiro: _retiro,
+                          alCambiar: (v) => _elegir(() {
+                            _retiro = v;
+                            // Al retirar se puede elegir efectivo, que en la puerta no va
+                            if (v) _forma = FormaEntrega.mano;
+                          }),
+                        ),
                       ),
                       const SizedBox(height: 16),
                       Renglones([

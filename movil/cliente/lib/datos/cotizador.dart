@@ -88,6 +88,15 @@ class Cotizador extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Como "refrescar", pero sin esperar y avisando cuando ya se sabe.
+  Future<void> ahoraMismo() async {
+    _espera?.cancel();
+    if (_carrito.vacio) return;
+    calculando = true;
+    notifyListeners();
+    await _pedir();
+  }
+
   Future<void> _pedir() async {
     final turno = ++_turno;
     final cuerpo = {'items': _carrito.pedido, ..._opciones};
