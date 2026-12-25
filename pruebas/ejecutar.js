@@ -24,7 +24,7 @@ async function lote() {
   const listas = [[ataques.filter(toca), false], [permisos.filter(toca), true], [flujos.filter(toca), true], [servicios.filter(toca), true], [restaurantes.filter(toca), true], [pedidos.filter(toca), true], [plataforma.filter(toca), true]];
   if (!listas.some(([l]) => l.length)) return process.send({ salida: [], mal: 0 });
   const e = await T.levantar({ backend: path.join(T.RAIZ, 'backend'), secreto: crypto.randomBytes(48).toString('hex') });
-  const salida = []; let mal = 0;
+  const salida = []; let mal = 0; let sinProbar = 0;
   try {
     for (const [lista, esperado] of listas) for (const [id, nombre, fn] of lista) {
       try {
@@ -32,10 +32,12 @@ async function lote() {
         if (logrado !== esperado) mal++;
         const estado = esperado ? (logrado ? 'FUNCIONA ' : 'FALLA    ') : (logrado ? 'LOGRADO  ' : 'RECHAZADO');
         salida.push([id, `${estado} ${id.padEnd(4)} ${nombre}  [${detalle}]`]);
-      } catch (err) { mal++; if (process.env.PRUEBAS_VER) console.error(id, e.registro.filter((l) => /rror/.test(l)).slice(-8).join('')); salida.push([id, `ERROR     ${id.padEnd(4)} ${nombre}  [${err.message}]`]); }
+      } catch (err) {
+        if (err.sinProbar) { sinProbar++; salida.push([id, `SIN PROBAR ${id.padEnd(3)} ${nombre}  [${err.message}]`]); continue; }
+        mal++; if (process.env.PRUEBAS_VER) console.error(id, e.registro.filter((l) => /rror/.test(l)).slice(-8).join('')); salida.push([id, `ERROR     ${id.padEnd(4)} ${nombre}  [${err.message}]`]); }
     }
   } finally { await e.cerrar(); }
-  process.send({ salida, mal });
+  process.send({ salida, mal, sinProbar });
 }
 
 async function principal() {
@@ -58,6 +60,8 @@ async function principal() {
     anterior = t; console.log(linea);
   }
   const mal = partes.reduce((n, p) => n + p.mal, 0);
+  const sinProbar = partes.reduce((n, p) => n + (p.sinProbar || 0), 0);
+  if (sinProbar) console.log(`\n${sinProbar} SIN PROBAR`);
   console.log(`\n${mal === 0 ? 'TODO BIEN' : mal + ' PROBLEMA(S)'}`, `(${Math.round((Date.now() - inicio) / 1000)} s)`);
   process.exit(mal === 0 ? 0 : 1);
 }

@@ -9,7 +9,7 @@ const net = require('net');
 const http = require('http');
 const path = require('path');
 const crypto = require('crypto');
-const { spawn, execFileSync } = require('child_process');
+const { spawn } = require('child_process');
 
 process.env.TZ = 'America/Guayaquil'; // la misma que usan los servicios
 const RAIZ = path.resolve(__dirname, '..');
@@ -29,11 +29,16 @@ const PUERTOS = { 'ms0-api-gateway': P0, 'ms1-autenticacion': P0 + 1, 'ms2-menu'
 const PUERTO_GOOGLE = P0 + 90;
 const FRONTEND = 'http://localhost:4173';
 const GW = `http://127.0.0.1:${PUERTOS['ms0-api-gateway']}`;
-// El secreto que estuvo escrito en el codigo. Se lee del historial para no volver a publicarlo.
-const SECRETO_PUBLICADO = (() => {
-  const viejo = execFileSync('git', ['show', '6b98176:backend/api-gateway/src/index.js'], { cwd: RAIZ, encoding: 'utf8' });
-  return viejo.match(/JWT_SECRET\s*\|\|\s*'([^']+)'/)[1];
-})();
+// La clave de sesiones que estuvo escrita en el codigo. No esta en Git: se lee de pruebas/.env, y su huella
+// tiene que ser una de las que rechazan los servicios. Sin ella, las pruebas que la usan salen como no probadas.
+const secretoPublicado = () => {
+  const secreto = BASES.leerVariable(path.join(__dirname, '.env'), 'SECRETO_ANTIGUO');
+  if (!secreto) throw Object.assign(new Error('falta SECRETO_ANTIGUO en pruebas/.env'), { sinProbar: true });
+  const huella = crypto.createHash('sha256').update(secreto).digest('hex');
+  const rechazadas = fs.readFileSync(path.join(RAIZ, 'backend/ms1-autenticacion/src/configuracion/entorno.js'), 'utf8');
+  if (!rechazadas.includes(huella)) throw new Error('SECRETO_ANTIGUO no es la clave que rechazan los servicios');
+  return secreto;
+};
 const CLAVE = 'Clave-De-Prueba-1';
 
 function urlBase() {
@@ -282,4 +287,4 @@ async function correosDe(e, para) {
   return fs.readdirSync(e.correos).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(e.correos, f), 'utf8'))).filter((m) => m.para === para);
 }
 
-module.exports = { BASES, baseDe, correosDe, RAIZ, GW, BD, modulo, urlDe, comoAdmin, borrarBases, envDe, PUERTOS, FRONTEND, CLAVE, SECRETO_PUBLICADO, google, jwt, speakeasy, bcrypt, lanzar, levantar, abierto, pausa, pedir, crearUsuario, crearRestaurante, crearLocal, ponerHorario, turnoRelativo, TODO_EL_DIA, crearProducto, crearPedido, crearPago, crearCupon, pedidoDe, direccion, leerCorreo, ARCHIVOS, subirComprobante, ejecutarTareas };
+module.exports = { BASES, baseDe, correosDe, RAIZ, GW, BD, modulo, urlDe, comoAdmin, borrarBases, envDe, PUERTOS, FRONTEND, CLAVE, secretoPublicado, google, jwt, speakeasy, bcrypt, lanzar, levantar, abierto, pausa, pedir, crearUsuario, crearRestaurante, crearLocal, ponerHorario, turnoRelativo, TODO_EL_DIA, crearProducto, crearPedido, crearPago, crearCupon, pedidoDe, direccion, leerCorreo, ARCHIVOS, subirComprobante, ejecutarTareas };

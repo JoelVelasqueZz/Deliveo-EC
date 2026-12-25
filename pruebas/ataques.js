@@ -264,7 +264,7 @@ const ataques = [
   // ---------- 7. Secretos en el codigo ----------
   ['7a', 'Fabricar una sesion de administrador con el secreto publicado en GitHub', async (e) => {
     const a = await crearUsuario(e, { role: 'admin' });
-    const falso = T.jwt.sign({ userId: a.id, email: a.email, role: 'admin' }, T.SECRETO_PUBLICADO);
+    const falso = T.jwt.sign({ userId: a.id, email: a.email, role: 'admin' }, T.secretoPublicado());
     const r = await pedir('GET', '/api/users', { token: falso });
     return [r.estado === 200, `HTTP ${r.estado}`];
   }],
@@ -278,7 +278,7 @@ const ataques = [
       p.kill();
       return vivo ? `${s}${secreto ? ' (con el publicado)' : ''}` : null;
     };
-    const arrancan = (await Promise.all(Object.entries(PUERTOS).flatMap(([s, p]) => [probar(s, p + 50), probar(s, p + 60, T.SECRETO_PUBLICADO)]))).filter(Boolean);
+    const arrancan = (await Promise.all(Object.entries(PUERTOS).flatMap(([s, p]) => [probar(s, p + 50), probar(s, p + 60, T.secretoPublicado())]))).filter(Boolean);
     return [arrancan.length > 0, arrancan.length ? `arrancan: ${arrancan.join(', ')}` : 'ninguno arranca'];
   }],
 

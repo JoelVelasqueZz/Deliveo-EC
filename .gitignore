@@ -31,3 +31,6 @@ build/
 # Correos guardados en desarrollo y comprobantes de los clientes
 /backend/*/correos-locales/
 /backend/ms3-pedidos/comprobantes/
+
+# Configuración local de herramientas
+.claude/

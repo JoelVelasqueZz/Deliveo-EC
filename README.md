@@ -147,4 +147,6 @@ node pruebas/ejecutar.js
 
 Crea bases temporales `deliveo_pruebas_*`, las borra al terminar y no toca los datos reales ni envía correos. Una de ellas comprueba que ningún usuario entra a la base de otro, así que necesita haber usado `--accesos` en el paso 2.
 
+Las pruebas `7a` y `7b` intentan entrar con una clave antigua que ya no está en el repositorio. Si no pones `SECRETO_ANTIGUO` en `pruebas/.env`, salen como `SIN PROBAR`.
+
 Para probar la aplicación a mano con cuentas de prueba: `node pruebas/navegador.js`.

@@ -6,7 +6,7 @@ process.env.TZ = 'America/Guayaquil';
 const crypto = require('crypto');
 
 const OBLIGATORIAS = ['JWT_SECRET', 'INTERNAL_API_SECRET', 'DATABASE_URL'];
-// Huella SHA-256 de los secretos que estuvieron en el repositorio: siguen en su historial.
+// Huella SHA-256 de los secretos que estuvieron escritos en el repositorio.
 const PUBLICADOS = [
   '9616d29ed4f297c20cb01b6a038fe574d87d776b5f6302b587bf0bce58a55e6f',
   '048af2438891a89a3536ac09cc96ccbd34a1714e88cf8fdb63e6186dcc3ff89d',
