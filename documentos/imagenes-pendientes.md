@@ -17,12 +17,9 @@ Descripción base, igual para todas para que parezcan de la misma sesión de fot
 | Restaurante | Plato | Archivo | `[PLATO]` |
 | --- | --- | --- | --- |
 | Palillo Cometa | Arroz con verduras al wok | `arroz-verduras.webp` | a white bowl of wok-fried rice with broccoli, carrot, bell pepper and spring onion |
-| Palillo Cometa | Wantán frito | `wantan-frito.webp` | a white plate with eight crispy fried wontons and a small bowl of dipping sauce |
 | Palillo Cometa | Té frío de jazmín | `te-jazmin.webp` | a clear glass of iced jasmine tea with ice cubes and a few white jasmine flowers |
 | Brote Contento | Ensalada de la huerta | `ensalada-huerta.webp` | a white bowl of garden salad with lettuce, tomato, cucumber, radish and carrot |
 | Brote Contento | Ensalada tibia de vegetales | `ensalada-tibia.webp` | a white plate of warm roasted vegetables with zucchini, eggplant, bell pepper and herbs |
-| Limón Marinero | Ceviche de pescado | `ceviche-pescado.webp` | a white bowl of white fish ceviche in lime juice with red onion, cilantro and chili slices |
-| Dulce Trasnoche | Waffle con frutas | `waffle-frutas.webp` | a white plate with a golden waffle topped with strawberries, banana and blueberries |
 | Dulce Trasnoche | Café pasado | `cafe-pasado.webp` | a white ceramic cup of black filter coffee on a saucer |
 | Dulce Trasnoche | Capuchino | `capuchino.webp` | a white ceramic cup of cappuccino with milk foam on a saucer |
 

@@ -389,7 +389,7 @@
               "name": "Wantán frito (8 unidades)",
               "description": "Relleno de cerdo y cebollita, con salsa de tamarindo",
               "price": 3.75,
-              "image_url": null,
+              "image_url": "/imagenes/productos/wantan-frito.webp",
               "preparation_time": 10,
               "calories": 420,
               "extras": []
@@ -600,7 +600,7 @@
               "name": "Ceviche de pescado",
               "description": "Pescado blanco curtido en limón",
               "price": 7.5,
-              "image_url": null,
+              "image_url": "/imagenes/productos/ceviche-pescado.webp",
               "preparation_time": 10,
               "calories": 290,
               "extras": [
@@ -723,7 +723,7 @@
               "name": "Waffle con frutas",
               "description": "Frutilla, banano y miel",
               "price": 4.95,
-              "image_url": null,
+              "image_url": "/imagenes/productos/waffle-frutas.webp",
               "preparation_time": 12,
               "calories": 520,
               "extras": [
