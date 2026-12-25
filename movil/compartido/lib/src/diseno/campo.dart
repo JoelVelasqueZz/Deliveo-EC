@@ -61,6 +61,15 @@ class _CampoState extends State<Campo> {
   late final _foco = widget.foco ?? FocusNode();
   bool _visible = false;
 
+  /// Se está corrigiendo: el error se esconde hasta que la pantalla lo vuelva a revisar.
+  bool _corrigiendo = false;
+
+  @override
+  void didUpdateWidget(Campo antes) {
+    super.didUpdateWidget(antes);
+    _corrigiendo = false;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -81,7 +90,7 @@ class _CampoState extends State<Campo> {
   @override
   Widget build(BuildContext context) {
     final c = widget;
-    final mal = c.error != null;
+    final mal = c.error != null && !_corrigiendo;
     final enfocado = _foco.hasFocus;
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),
@@ -123,12 +132,15 @@ class _CampoState extends State<Campo> {
                       enabled: c.activo,
                       obscureText: c.clave && !_visible,
                       enableSuggestions: !c.clave,
-                      autocorrect: false,
+                      autocorrect: c.lineas > 1, // solo donde se escriben frases
                       keyboardType: c.teclado ?? (c.lineas > 1 ? TextInputType.multiline : null),
                       textInputAction: c.lineas > 1 ? null : (c.siguiente ? TextInputAction.next : TextInputAction.done),
                       autofillHints: c.sugerencias,
                       onSubmitted: c.alEnviar == null ? null : (_) => c.alEnviar!(),
-                      onChanged: c.alCambiar,
+                      onChanged: (texto) {
+                        if (mal) setState(() => _corrigiendo = true);
+                        c.alCambiar?.call(texto);
+                      },
                       inputFormatters: c.formatos,
                       maxLength: c.maximo,
                       minLines: c.lineas > 1 ? c.lineas : null,
@@ -339,7 +351,7 @@ class Ficha extends StatelessWidget {
     elegido: elegida,
     construir: (context, pulsado) => AnimatedContainer(
       duration: Movimiento.de(context, 120),
-      constraints: const BoxConstraints(minHeight: 48),
+      constraints: const BoxConstraints(minHeight: 48, minWidth: 56),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
         color: elegida ? Colores.mora : (pulsado ? Colores.panel : Colores.blanco),
@@ -348,6 +360,7 @@ class Ficha extends StatelessWidget {
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           if (icono != null) ...[Icono(icono!, tamano: 20, color: elegida ? Colores.blanco : Colores.mora), const SizedBox(width: 8)],
           Flexible(

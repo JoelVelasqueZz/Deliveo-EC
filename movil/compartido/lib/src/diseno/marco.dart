@@ -122,11 +122,9 @@ class BarraAbajo extends StatelessWidget {
                       const SizedBox(height: 3),
                       MediaQuery.withClampedTextScaling(
                         maxScaleFactor: 1.3,
-                        child: Text(
-                          p.nombre,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Letra.asap(13, peso: 600, alto: 1.2, color: i == actual ? Colores.mora : Colores.gris),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(p.nombre, maxLines: 1, style: Letra.asap(13, peso: 600, alto: 1.2, color: i == actual ? Colores.mora : Colores.gris)),
                         ),
                       ),
                     ],

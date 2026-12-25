@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import '../datos/entrega.dart';
 import '../datos/reparto.dart';
-import 'inicio.dart';
 import 'pedido.dart';
 import 'ruta.dart';
 

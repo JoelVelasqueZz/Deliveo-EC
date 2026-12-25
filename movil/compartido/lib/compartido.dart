@@ -19,6 +19,7 @@ export 'src/datos/servicios.dart';
 export 'src/diseno/avisos.dart';
 export 'src/diseno/campo.dart';
 export 'src/diseno/comanda.dart';
+export 'src/diseno/conexion.dart';
 export 'src/diseno/deslizar.dart';
 export 'src/diseno/estilo.dart';
 export 'src/diseno/hoja.dart';

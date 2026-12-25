@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 
 import 'almacen.dart';
 
@@ -52,13 +53,16 @@ class Usuario {
 /// Se comporta como frontend/src/compartido/api/api.js: si el token venció se renueva una sola vez, aunque fallen varias
 /// peticiones a la vez, y se repiten. Una diferencia: quedarse sin red al renovar no cierra la sesión.
 class Api extends ChangeNotifier {
-  Api({required this.base, required this.almacen, http.Client? cliente, this.espera = const Duration(seconds: 15)}) : _cliente = cliente ?? http.Client();
+  Api({required this.base, required this.almacen, http.Client? cliente, this.espera = const Duration(seconds: 15)})
+    : _cliente = cliente ?? IOClient(HttpClient()..idleTimeout = const Duration(seconds: 3));
 
   static const _guardada = 'sesion';
 
   final String base;
   final Almacen almacen;
   final Duration espera;
+
+  /// Suelta las conexiones quietas a los 3 s: el servidor las cierra a los 5, y usar una ya cerrada parece falta de red.
   final http.Client _cliente;
 
   String? _token;

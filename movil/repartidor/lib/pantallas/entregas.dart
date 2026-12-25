@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import '../datos/entrega.dart';
 import '../datos/reparto.dart';
 import 'entrega.dart';
-import 'inicio.dart';
 
 /// Lo que lleva. Con un solo pedido se ve ese; con varios, primero la lista.
 class Entregas extends StatelessWidget {

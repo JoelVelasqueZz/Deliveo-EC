@@ -45,6 +45,25 @@ void main() {
     expect(almacen.datos, isEmpty);
   });
 
+  test('tras una pausa abre otra conexión: la anterior el servidor ya la cerró', () async {
+    final servidor = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final puertos = <int>[];
+    servidor.listen((r) {
+      puertos.add(r.connectionInfo!.remotePort);
+      r.response
+        ..write('{}')
+        ..close();
+    });
+    final api = Api(base: 'http://127.0.0.1:${servidor.port}', almacen: AlmacenEnMemoria());
+    await api.get('/a');
+    await api.get('/b');
+    await Future<void>.delayed(const Duration(milliseconds: 3300)); // el gateway las cierra a los 5 s
+    await api.get('/c');
+    await servidor.close(force: true);
+    expect(puertos[1], puertos[0]);
+    expect(puertos[2], isNot(puertos[0]));
+  });
+
   test('quedarse sin red al renovar no cierra la sesión', () async {
     final api = await conSesion((r) async => r.url.path.endsWith('refresh-token') ? throw const SocketException('sin red') : json({}, 401));
     await expectLater(api.get('/a'), throwsA(isA<SinConexion>()));

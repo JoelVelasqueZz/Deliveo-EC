@@ -10,6 +10,34 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('todo texto se lee sobre su fondo: contraste de 4,5 o más', () {
+    double contraste(Color a, Color b) {
+      final [claro, oscuro] = [a.computeLuminance(), b.computeLuminance()]..sort((x, y) => y.compareTo(x));
+      return (claro + .05) / (oscuro + .05);
+    }
+
+    for (final (texto, fondo) in const [
+      (Colores.gris, Colores.blanco),
+      (Colores.gris, Colores.panel),
+      (Colores.gris, Colores.desactivado),
+      (Colores.mora, Colores.blanco),
+      (Colores.mora, Colores.panel),
+      (Colores.mora, Colores.moraSuave),
+      (Colores.blanco, Colores.mora),
+      (Colores.blanco, Colores.rojo),
+      (Colores.tinta, Colores.maracuya),
+      (Colores.maracuyaTexto, Colores.maracuyaSuave),
+      (Colores.hoja, Colores.blanco),
+      (Colores.hojaFuerte, Colores.hojaSuave),
+      (Colores.rojo, Colores.blanco),
+      (Colores.rojo, Colores.panel),
+      (Colores.rojoFuerte, Colores.rojoSuave),
+      (Colores.bienSobreTinta, Colores.tinta),
+    ]) {
+      expect(contraste(texto, fondo), greaterThanOrEqualTo(4.5), reason: '$texto sobre $fondo');
+    }
+  });
+
   group('Igual que la web', () {
     test('los colores', () {
       final css = File('../../frontend/src/compartido/estilos/sistema-diseno.css').readAsStringSync();

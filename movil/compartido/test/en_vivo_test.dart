@@ -155,5 +155,16 @@ void main() {
       expect(mensajeDe(c.error!, ''), 'Caído');
       c.dispose();
     });
+
+    testWidgets('sin conexión vuelve a probar sola, y se carga en cuanto vuelve', (t) async {
+      var conRed = false;
+      final c = Cargador<String>(pedir: () async => conRed ? {'v': 'bien'} : throw SinConexion(), leer: (d) => d['v'] as String);
+      await c.empezar();
+      expect(c.sinConexion, true);
+      conRed = true;
+      await t.pump(Cargador.sinRed);
+      expect((c.datos, c.error), ('bien', null));
+      c.dispose();
+    });
   });
 }

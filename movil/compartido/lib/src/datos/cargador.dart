@@ -35,6 +35,9 @@ class Cargador<T> extends ChangeNotifier {
   final Duration respaldo;
   final void Function(T datos)? alCargar;
 
+  /// Sin conexión se vuelve a probar seguido: la pantalla promete cargarse sola en cuanto vuelva.
+  static const sinRed = Duration(seconds: 5);
+
   T? datos;
   Object? error;
 
@@ -83,6 +86,10 @@ class Cargador<T> extends ChangeNotifier {
       if (_cerrado || turno != _turno) return;
       if (e is! ErrorApi) debugPrint('Respuesta inesperada: $e');
       error = e;
+      if (sinConexion && _cada != null) {
+        _pronto?.cancel();
+        _pronto = Timer(sinRed, cargar);
+      }
     }
     cargando = false;
     notifyListeners();

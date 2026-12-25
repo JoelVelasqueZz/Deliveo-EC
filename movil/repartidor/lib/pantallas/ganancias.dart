@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import '../datos/ganancias.dart';
 import '../datos/reparto.dart';
-import 'inicio.dart';
 
 /// Primero las dos cifras del cierre del día: lo ganado hoy y el efectivo que hay que entregar.
 class VistaGanancias extends StatelessWidget {
