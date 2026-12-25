@@ -28,18 +28,21 @@ const leerTarjeta = async (userId, { card_id: cardId, last_four: lastFour }) => 
 const YA_PAGADA = 'Esta orden ya ha sido pagada';
 
 // El cobro y el aviso a pedidos se guardan juntos: si pedidos no responde, el aviso saldrá después.
-const guardarCobro = async (order, metodo, estado, transaccion, motivo) => {
+const guardarCobro = async (order, metodo, estado, transaccion, motivo, propina = null) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     const { rows: [payment] } = await client.query(
       `INSERT INTO payments
-       (order_id, user_id, restaurant_id, amount, status, payment_method, transaction_id, payment_data, error_message)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, '{}', $8)
+       (order_id, user_id, restaurant_id, amount, status, payment_method, transaction_id, payment_data, error_message, kind)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, '{}', $8, $9)
        RETURNING *`,
-      [order.id, order.user_id, order.restaurant_id, order.total, estado, metodo, transaccion, motivo]
+      [order.id, order.user_id, order.restaurant_id, propina ?? order.total, estado, metodo, transaccion, motivo, propina === null ? 'order' : 'tip']
     );
-    if (estado === 'completed') await guardarEvento(client, order.id, 'cobro_aprobado', { payment_id: payment.id });
+    if (estado === 'completed') {
+      const datos = { payment_id: payment.id };
+      await guardarEvento(client, order.id, ...(propina === null ? ['cobro_aprobado', datos] : ['propina_cobrada', { ...datos, amount: propina }]));
+    }
     await client.query('COMMIT');
     return payment;
   } catch (error) {
@@ -47,6 +50,16 @@ const guardarCobro = async (order, metodo, estado, transaccion, motivo) => {
     throw error;
   } finally {
     client.release();
+  }
+};
+
+/** El pedido, con lo que pedidos diga de él en esa ruta. Si no existe, devuelve un objeto vacío. */
+const buscarPedido = async (id, ruta = '') => {
+  try {
+    return await pedir('orders', `/pedidos/${encodeURIComponent(id)}${ruta}`);
+  } catch (error) {
+    if (!(error instanceof RespuestaInterna)) throw error;
+    return {};
   }
 };
 
@@ -68,13 +81,8 @@ const processPayment = async (req, res) => {
       return res.status(400).json({ error: 'Método de pago inválido' });
     }
 
-    // 1. Verificar que la orden existe y pertenece al usuario
-    let order;
-    try {
-      ({ pedido: order } = await pedir('orders', `/pedidos/${encodeURIComponent(order_id)}`));
-    } catch (error) {
-      if (!(error instanceof RespuestaInterna)) throw error;
-    }
+    // 1. Verificar que la orden existe y pertenece al usuario. Con tarjeta, también que el restaurante la pueda atender
+    const { pedido: order, motivo: impedimento } = await buscarPedido(order_id, payment_method === 'card' ? '/cobrable' : '');
     if (order?.user_id !== userId) return res.status(404).json({ error: 'Orden no encontrada' });
 
     if (['cancelled', 'delivered'].includes(order.status)) {
@@ -88,12 +96,13 @@ const processPayment = async (req, res) => {
     // 2. Verificar que la orden no haya sido pagada ya.
     // Si dos pagos llegan a la vez, el segundo choca al guardarse: solo puede haber un cobro completado por pedido.
     const existingPayment = await pool.query(
-      "SELECT 1 FROM payments WHERE order_id = $1 AND status = 'completed'", [order.id]
+      "SELECT 1 FROM payments WHERE order_id = $1 AND kind = 'order' AND status = 'completed'", [order.id]
     );
 
     if (existingPayment.rows.length > 0 || order.payment_status !== 'pending') {
       return res.status(400).json({ error: YA_PAGADA });
     }
+    if (impedimento) return res.status(400).json({ error: `No se cobró nada. ${impedimento}` });
 
     // 3. Simular procesamiento de pago según el método
     let paymentStatus = 'pending';
@@ -172,6 +181,37 @@ const processPayment = async (req, res) => {
 };
 
 // ============================================
+// PROPINA DESPUÉS DE LA ENTREGA
+// ============================================
+const MAX_PROPINA = 100;
+
+const payTip = async (req, res) => {
+  try {
+    const { order_id: orderId, amount } = req.body;
+    if (typeof amount !== 'number' || !(amount > 0 && amount <= MAX_PROPINA) || Math.round(amount * 100) / 100 !== amount) {
+      return res.status(400).json({ error: `La propina debe estar entre $0.01 y $${MAX_PROPINA}` });
+    }
+    const { pedido: order, motivo } = await buscarPedido(orderId, '/propina');
+    if (order?.user_id !== req.user.userId) return res.status(404).json({ error: 'Orden no encontrada' });
+    if (motivo) return res.status(400).json({ error: motivo });
+
+    const tarjeta = await leerTarjeta(req.user.userId, req.body);
+    if (tarjeta.error) return res.status(400).json({ error: tarjeta.error });
+    if (tarjeta.digitos === TARJETA_RECHAZADA) {
+      const rechazo = 'La tarjeta fue rechazada. Prueba con otra';
+      await guardarCobro(order, 'card', 'failed', null, rechazo, amount);
+      return res.status(400).json({ error: rechazo });
+    }
+    await guardarCobro(order, 'card', 'completed', `TIP-${crypto.randomUUID()}`, null, amount);
+    await enviarPendientes(order.id);
+    res.status(201).json({ message: 'Gracias. La propina es para tu repartidor', amount });
+  } catch (error) {
+    if (error.constraint === 'payments_un_cobro_por_pedido') return res.status(400).json({ error: 'Ya dejaste una propina en este pedido' });
+    responderFallo(res, error, 'Error al cobrar la propina');
+  }
+};
+
+// ============================================
 // OBTENER PAGO POR ORDER ID
 // ============================================
 const getPaymentByOrderId = async (req, res) => {
@@ -183,7 +223,7 @@ const getPaymentByOrderId = async (req, res) => {
       `SELECT id, order_id, amount, status, payment_method, 
               transaction_id, created_at, updated_at
        FROM payments
-       WHERE order_id = $1 AND user_id = $2
+       WHERE order_id = $1 AND user_id = $2 AND kind = 'order'
        ORDER BY created_at DESC
        LIMIT 1`,
       [orderId, userId]
@@ -208,7 +248,7 @@ const getUserPayments = async (req, res) => {
     const userId = req.user.userId;
 
     const result = await pool.query(
-      `SELECT id, order_id, amount, status, payment_method, transaction_id, created_at
+      `SELECT id, order_id, kind, amount, status, payment_method, transaction_id, created_at
        FROM payments
        WHERE user_id = $1 AND order_id IS NOT NULL
        ORDER BY created_at DESC`,
@@ -234,6 +274,16 @@ const getUserPayments = async (req, res) => {
 // ============================================
 // También cancela el pedido: ms3-pedidos se entera por un evento.
 const refundPayment = async (req, res) => {
+  try {
+    // Un pedido entregado ya repartió su dinero: ahí se compensa con un reclamo
+    const { rows: [previo] } = await pool.query('SELECT order_id, kind FROM payments WHERE id::text = $1', [req.params.id]);
+    if (previo?.kind === 'tip') return res.status(400).json({ error: 'Una propina no se reembolsa: ya es del repartidor' });
+    if (previo && (await buscarPedido(previo.order_id)).pedido?.status === 'delivered') {
+      return res.status(400).json({ error: 'El pedido ya se entregó y su pago no se puede reembolsar' });
+    }
+  } catch (error) {
+    return responderFallo(res, error, 'Error al reembolsar pago');
+  }
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -315,6 +365,7 @@ const paymentWebhook = async (req, res) => {
 
 module.exports = {
   processPayment,
+  payTip,
   getPaymentByOrderId,
   getUserPayments,
   refundPayment,

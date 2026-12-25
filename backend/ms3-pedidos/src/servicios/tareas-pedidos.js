@@ -1,86 +1,70 @@
+// Lo que ocurre con el paso del tiempo. Corre al arrancar y cada minuto: si los servicios estuvieron
+// apagados, al volver se pone al día. Repetirlo no cambia nada, porque cada cambio comprueba el estado del pedido.
 const pool = require('../configuracion/base-de-datos');
-const { cambiarEstado, CambioInvalido } = require('./estados');
+const { cambiarSiSigue, NO_DISPONIBLE, HORA_PASADA, SIN_HORARIO } = require('./estados');
+const { MINUTOS_PARA_ACEPTAR, MINUTOS_ANTES } = require('./tiempos');
+const { comoEstan, restauranteDe } = require('./restaurantes');
 
-// ============================================
-// SCHEDULER PARA CAMBIOS AUTOMÁTICOS DE ESTADO
-// ============================================
+const NUEVO = 'fulfillment IS NOT NULL'; // los pedidos anteriores a la sesión 5 no se cancelan solos
+const SIN_ACEPTAR = ['pending', 'scheduled', 'placed'];
 
-// Entre la consulta y el cambio, alguien puede haber movido el pedido: se vuelve a comprobar ya bloqueado.
-const cambiarSiSigue = async (id, previo, nuevo, notas) => {
-  try {
-    await cambiarEstado(id, nuevo, {
-      revisar: (o) => { if (o.status !== previo) throw new CambioInvalido(409, 'El pedido cambió'); },
-      notas
-    });
-    console.log(`Pedido ${id}: ${previo} -> ${nuevo} (automático)`);
-  } catch (error) {
-    if (!(error instanceof CambioInvalido)) console.error(`Error al pasar el pedido ${id} a ${nuevo}:`, error.message);
+const cancelar = async (id, desde, motivo) => {
+  if (await cambiarSiSigue(id, desde, 'cancelled', { motivo })) console.log(`Pedido ${id}: cancelado por el sistema`);
+};
+
+/** Lo que se les pasó la hora. No necesita a nadie más: se revisa primero, para no mandar al restaurante algo vencido. */
+const cancelarVencidos = async () => {
+  const { rows } = await pool.query(
+    `SELECT id, status FROM orders WHERE ${NUEVO} AND (
+       (status = 'placed' AND placed_at <= NOW() - MAKE_INTERVAL(mins => $1))
+       OR (status IN ('pending', 'scheduled') AND scheduled_for <= NOW()))`, [MINUTOS_PARA_ACEPTAR]);
+  for (const { id, status } of rows) {
+    await cancelar(id, [status], {
+      placed: `El restaurante no respondió en ${MINUTOS_PARA_ACEPTAR} minutos`,
+      pending: HORA_PASADA,
+      scheduled: 'No pudimos enviar tu pedido al restaurante antes de la hora que elegiste'
+    }[status]);
   }
 };
 
-/**
- * Confirma los pedidos que llevan 2 minutos en 'pending', solo si son en efectivo o ya están pagados.
- * Una tarjeta rechazada o una transferencia sin revisar se quedan esperando.
- */
-const autoConfirmOrders = async () => {
-  try {
-    const { rows } = await pool.query(
-      `SELECT id FROM orders
-       WHERE status = 'pending' AND created_at < NOW() - INTERVAL '2 minutes'
-         AND (payment_method IS NULL OR payment_method = 'cash' OR payment_status = 'completed')`
-    );
-    for (const { id } of rows) await cambiarSiSigue(id, 'pending', 'confirmed', 'Confirmación automática después de 2 minutos');
-  } catch (error) {
-    console.error('❌ Error en auto-confirmación:', error.message);
+const cancelarPorSuspension = async (restaurantId) => {
+  const { rows } = await pool.query(`SELECT id FROM orders WHERE ${NUEVO} AND restaurant_id = $1 AND status = ANY($2)`, [restaurantId, SIN_ACEPTAR]);
+  for (const { id } of rows) await cancelar(id, SIN_ACEPTAR, NO_DISPONIBLE);
+};
+
+/** Por si la suspensión llegó con este servicio apagado. */
+const revisarSuspendidos = async () => {
+  const { rows } = await pool.query(`SELECT DISTINCT restaurant_id AS id FROM orders WHERE ${NUEVO} AND status = ANY($1)`, [SIN_ACEPTAR]);
+  for (const [id, r] of await comoEstan(rows.map((o) => o.id))) if (r.status !== 'active') await cancelarPorSuspension(id);
+};
+
+const enviarProgramados = async () => {
+  const { rows } = await pool.query(
+    `SELECT id, restaurant_id, scheduled_for FROM orders
+     WHERE status = 'scheduled' AND scheduled_for > NOW() AND scheduled_for <= NOW() + MAKE_INTERVAL(mins => $1)`, [MINUTOS_ANTES]);
+  for (const order of rows) {
+    // Una pausa no lo detiene: el restaurante decide si lo acepta
+    if ((await restauranteDe(order))?.abierto_entonces) await cambiarSiSigue(order.id, ['scheduled'], 'placed', { notas: 'Enviado al restaurante una hora antes' });
+    else await cancelar(order.id, ['scheduled'], SIN_HORARIO);
   }
 };
 
-/**
- * Cambia órdenes de 'preparing' a 'ready' después del preparation_time
- * Usa el tiempo de preparación MÁS LARGO de los productos en la orden, guardado al crear el pedido
- * El cambio a 'delivering' debe ser manual por el repartidor
- */
-const autoMarkAsReady = async () => {
-  try {
-    const { rows } = await pool.query(
-      `SELECT o.id, MAX(COALESCE(oi.preparation_minutes, 0)) AS minutos
-       FROM orders o
-       JOIN order_items oi ON o.id = oi.order_id
-       WHERE o.status = 'preparing'
-       GROUP BY o.id
-       HAVING COALESCE(o.preparing_at, o.updated_at) < NOW() - MAKE_INTERVAL(mins => MAX(COALESCE(oi.preparation_minutes, 0)))`
-    );
-    for (const { id, minutos } of rows) {
-      await cambiarSiSigue(id, 'preparing', 'ready', `Pedido listo para entregar después de ${minutos} minutos de preparación`);
-    }
-  } catch (error) {
-    console.error('❌ Error en auto-ready:', error.message);
-  }
+/** Los avisos en vivo solo sirven para ponerse al día después de un corte breve. */
+const limpiarEventos = () => pool.query("DELETE FROM order_events WHERE created_at < NOW() - INTERVAL '1 day'");
+
+const TAREAS = [cancelarVencidos, revisarSuspendidos, enviarProgramados, limpiarEventos];
+let enCurso = false;
+/** Si una falla, por ejemplo porque el menú no responde, las demás siguen y esa se reintenta en un minuto. */
+const revisarPedidos = async () => {
+  if (enCurso) return;
+  enCurso = true;
+  for (const tarea of TAREAS) await tarea().catch((error) => console.error(`Error en ${tarea.name}:`, error.message));
+  enCurso = false;
 };
 
-/**
- * Inicia los schedulers
- */
-const startSchedulers = () => {
-  console.log('🔄 Iniciando schedulers de órdenes...');
-
-  // Auto-confirmar órdenes cada 1 minuto
-  setInterval(autoConfirmOrders, 60 * 1000); // 1 minuto
-
-  // Auto-marcar como 'ready' cada 1 minuto (después del tiempo de preparación)
-  setInterval(autoMarkAsReady, 60 * 1000); // 1 minuto
-
-  // Ejecutar inmediatamente al inicio
-  autoConfirmOrders();
-  autoMarkAsReady();
-
-  console.log('✅ Schedulers iniciados:');
-  console.log('   - Auto-confirmación (pending → confirmed): cada 1 minuto');
-  console.log('   - Auto-listo (preparing → ready): cada 1 minuto');
+const iniciarTareas = () => {
+  revisarPedidos();
+  setInterval(revisarPedidos, 60 * 1000);
 };
 
-module.exports = {
-  startSchedulers,
-  autoConfirmOrders,
-  autoMarkAsReady
-};
+module.exports = { iniciarTareas, revisarPedidos, cancelarPorSuspension };

@@ -8,6 +8,10 @@ router.use(exigirClaveInterna);
 
 router.get('/pedidos/:id', ruta(interno.pedidoPorId));
 router.post('/pedidos/lote', ruta(interno.pedidosPorId));
+router.get('/pedidos/:id/cobrable', ruta(interno.sePuedeCobrar));
+router.get('/pedidos/:id/propina', ruta(interno.sePuedeDarPropina));
+router.post('/restaurantes/:id/suspendido', ruta(interno.restauranteSuspendido));
+router.get('/calificaciones', ruta(interno.calificaciones));
 router.post('/eventos', ruta(interno.recibirEvento));
 router.delete('/usuarios/:id', ruta(interno.olvidarUsuario));
 

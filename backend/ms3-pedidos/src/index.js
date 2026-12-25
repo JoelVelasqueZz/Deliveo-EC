@@ -8,9 +8,12 @@ const deliveryRoutes = require('./rutas/entregas');
 const notificationRoutes = require('./rutas/notificaciones');
 const addressRoutes = require('./rutas/direcciones');
 const couponRoutes = require('./rutas/cupones');
+const restaurantRoutes = require('./rutas/panel-restaurante');
+const liveRoutes = require('./rutas/en-vivo');
 const internoRoutes = require('./rutas/interno');
 const pool = require('./configuracion/base-de-datos');
-const { startSchedulers } = require('./servicios/tareas-pedidos');
+const { iniciarTareas } = require('./servicios/tareas-pedidos');
+const { escucharEventos } = require('./controladores/en-vivo');
 const { iniciarEventos } = require('./servicios/eventos');
 
 const app = express();
@@ -50,6 +53,8 @@ app.use('/api/delivery', deliveryRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/addresses', addressRoutes);
 app.use('/api/coupons', couponRoutes);
+app.use('/api/restaurant', restaurantRoutes);
+app.use('/api/live', liveRoutes);
 app.use('/interno', internoRoutes);
 
 app.use((req, res) => {
@@ -67,7 +72,7 @@ app.listen(PORT, HOST, () => {
   console.log(`Order Service corriendo en http://localhost:${PORT}`);
   console.log(`Environment: ${process.env.NODE_ENV}`);
 
-  // Iniciar schedulers para cambios automáticos de estado
-  startSchedulers();
+  iniciarTareas();
+  escucharEventos();
   iniciarEventos('payments');
 });

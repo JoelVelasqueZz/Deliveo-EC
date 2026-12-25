@@ -1,6 +1,9 @@
 // Lo que otros servicios pueden pedir a pedidos. No se publica en el gateway.
 const pool = require('../configuracion/base-de-datos');
-const { registrarPago, registrarReembolso } = require('../servicios/estados');
+const { registrarPago, registrarReembolso, destinoAlPagar, esAnterior } = require('../servicios/estados');
+const { restauranteDe } = require('../servicios/restaurantes');
+const { cancelarPorSuspension } = require('../servicios/tareas-pedidos');
+const { revisarPropina, registrarPropina } = require('../servicios/propina');
 const { rechazar, esUuid } = require('../servicios/interno');
 
 const CAMPOS = 'id, user_id, restaurant_id, status, total, payment_method, payment_status';
@@ -19,8 +22,38 @@ const pedidosPorId = async (req) => {
   return { pedidos: rows };
 };
 
+// Antes de cobrar con tarjeta: si el restaurante ya no puede atender el pedido, no se cobra nada
+const sePuedeCobrar = async (req) => {
+  const { pedido } = await pedidoPorId(req);
+  const { rows: [order] } = await pool.query('SELECT * FROM orders WHERE id = $1', [pedido.id]);
+  const { estado, motivo } = order.status === 'pending' ? destinoAlPagar(order, esAnterior(order) ? null : await restauranteDe(order)) : {};
+  return { pedido, motivo: estado === 'cancelled' ? motivo : null };
+};
+
+const sePuedeDarPropina = async (req) => {
+  const { pedido } = await pedidoPorId(req);
+  const { rows: [order] } = await pool.query('SELECT * FROM orders WHERE id = $1', [pedido.id]);
+  return { pedido, motivo: revisarPropina(order) };
+};
+
+/** El menú avisa de que un restaurante fue suspendido. */
+const restauranteSuspendido = async (req) => {
+  if (!esUuid(req.params.id)) throw rechazar(400, 'Restaurante inválido');
+  await cancelarPorSuspension(req.params.id);
+};
+
+/** Promedio y número de calificaciones de cada restaurante y producto. */
+const calificaciones = async () => {
+  const [restaurantes, productos] = await Promise.all([
+    pool.query('SELECT restaurant_id AS id, ROUND(AVG(restaurant_rating), 1)::float AS promedio, COUNT(*)::int AS total FROM reviews GROUP BY 1'),
+    pool.query('SELECT product_id AS id, ROUND(AVG(rating), 1)::float AS promedio, COUNT(*)::int AS total FROM review_products GROUP BY 1')
+  ]);
+  const porId = ({ rows }) => Object.fromEntries(rows.map(({ id, ...nota }) => [id, nota]));
+  return { restaurantes: porId(restaurantes), productos: porId(productos) };
+};
+
 // Lo que pasó con un cobro en ms4-pagos. Recibir dos veces lo mismo no tiene efecto.
-const EVENTOS = { cobro_aprobado: registrarPago, pago_reembolsado: registrarReembolso };
+const EVENTOS = { cobro_aprobado: registrarPago, pago_reembolsado: registrarReembolso, propina_cobrada: registrarPropina };
 const recibirEvento = async (req) => {
   const { order_id: id, tipo, datos = {} } = req.body;
   if (!esUuid(id) || !Object.hasOwn(EVENTOS, tipo)) throw rechazar(400, 'Evento desconocido');
@@ -39,6 +72,9 @@ const olvidarUsuario = async (req) => {
                 OR EXISTS (SELECT 1 FROM coupon_usage WHERE user_id = $1) AS con_historial`, [id]);
     if (uso.en_curso) throw rechazar(409, 'No se puede eliminar: tiene pedidos en curso. Puedes desactivar la cuenta');
     if (uso.con_historial) throw rechazar(409, 'No se puede eliminar: su historial de pedidos o entregas depende de esta cuenta. Puedes desactivarla');
+    await client.query('DELETE FROM courier_locations WHERE courier_id = $1', [id]);
+    await client.query('UPDATE reviews SET user_id = NULL WHERE user_id = $1', [id]);
+    await client.query('UPDATE order_issues SET user_id = NULL WHERE user_id = $1', [id]);
     await client.query('DELETE FROM addresses WHERE user_id = $1', [id]);
     await client.query('DELETE FROM notifications WHERE user_id = $1', [id]);
     await client.query('UPDATE order_status_history SET changed_by = NULL WHERE changed_by = $1', [id]);
@@ -52,4 +88,4 @@ const olvidarUsuario = async (req) => {
   }
 };
 
-module.exports = { pedidoPorId, pedidosPorId, recibirEvento, olvidarUsuario };
+module.exports = { pedidoPorId, pedidosPorId, sePuedeCobrar, sePuedeDarPropina, restauranteSuspendido, calificaciones, recibirEvento, olvidarUsuario };

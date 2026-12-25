@@ -7,11 +7,15 @@ class CuponInvalido extends Error {}
 const DIAS = ['domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados'];
 
 /**
- * Comprueba que el usuario puede usar el cupón y devuelve { descuento, envioGratis }.
+ * Comprueba que el usuario puede usar el cupón y devuelve { descuento, envioGratis, pagadoPor }.
  * @param db pool, o el client de la transacción que tiene bloqueada la fila del cupón
+ * @param restaurantId de quién es el pedido
  */
-const calcularDescuento = async (db, coupon, userId, subtotal) => {
-  if (!coupon || !coupon.active) throw new CuponInvalido('Cupón no válido');
+const calcularDescuento = async (db, coupon, userId, subtotal, { restaurantId, retiro = false }) => {
+  // El de otra persona responde igual que uno que no existe
+  if (!coupon || !coupon.active || (coupon.user_id && coupon.user_id !== userId)) throw new CuponInvalido('Cupón no válido');
+  if (coupon.restaurant_id && coupon.restaurant_id !== restaurantId) throw new CuponInvalido('Este cupón es de otro restaurante');
+  if (coupon.type === 'free_shipping' && retiro) throw new CuponInvalido('Este cupón es de envío gratis y no sirve para un retiro en el local');
 
   const now = new Date();
   if (coupon.valid_from && new Date(coupon.valid_from) > now) throw new CuponInvalido('Cupón aún no es válido');
@@ -56,7 +60,8 @@ const calcularDescuento = async (db, coupon, userId, subtotal) => {
   }
   return {
     descuento: centavos(Math.min(Math.max(descuento, 0), subtotal)),
-    envioGratis: coupon.type === 'free_shipping'
+    envioGratis: coupon.type === 'free_shipping',
+    pagadoPor: coupon.restaurant_id ? 'restaurant' : 'platform'
   };
 };
 

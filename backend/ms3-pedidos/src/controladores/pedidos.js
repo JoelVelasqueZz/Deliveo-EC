@@ -1,64 +1,45 @@
 const pool = require('../configuracion/base-de-datos');
-const { calcularDescuento, CuponInvalido } = require('../servicios/reglas-cupon');
-const { IVA, ENVIO, centavos, calcularTotales } = require('../servicios/precios');
-const { avisar, avisarComprobante } = require('../servicios/avisos');
-const { cambiarEstado, CambioInvalido, responderError, revisarCambioDeAdmin } = require('../servicios/estados');
+const { CuponInvalido } = require('../servicios/reglas-cupon');
+const { revisarLoPedido, consultarMenu, calcular, vistaPrevia, PedidoInvalido } = require('../servicios/cotizacion');
+const { avisar, avisarComprobante, notificar } = require('../servicios/avisos');
+const { cambiarEstado, CambioInvalido, responderError, destinoAlPagar } = require('../servicios/estados');
+const { avanzarReparto } = require('../servicios/reparto');
+const { avanzarComoSoporte } = require('../servicios/atencion');
+const { restauranteDe } = require('../servicios/restaurantes');
+const { anotarCambio } = require('../servicios/eventos-vivo');
+const { paraCliente, paraAdmin } = require('../servicios/vistas');
+const { nuevoPin } = require('../servicios/pin');
 const comprobantes = require('../servicios/comprobantes');
 const { conPersonas } = require('../servicios/usuarios');
-const { pedir, responderFallo, esUuid } = require('../servicios/interno');
+const { responderFallo, esUuid } = require('../servicios/interno');
 
 const METODOS_PAGO = ['cash', 'card', 'transfer'];
-const MAX_POR_PRODUCTO = 50;
-const MAX_PRODUCTOS = 50;
+const OPCIONES_ENTREGA = ['hand', 'door', 'outside'];
 const esTexto = (valor, maximo) => typeof valor === 'string' && valor.trim().length > 0 && valor.length <= maximo;
 const esTextoOpcional = (valor, maximo) => valor == null || (typeof valor === 'string' && valor.length <= maximo);
 
 // Devuelve el motivo por el que el pedido no es válido, o null
-const revisarPedido = ({ items, payment_method, special_instructions, delivery_address: dir, couponId, request_id: requestId }) => {
-  if (!Array.isArray(items) || items.length === 0) return 'Debe incluir al menos un producto';
-  if (items.length > MAX_PRODUCTOS) return `No se pueden pedir más de ${MAX_PRODUCTOS} productos distintos`;
-  for (const item of items) {
-    if (!item || !esUuid(item.product_id)) return 'Producto inválido';
-    if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > MAX_POR_PRODUCTO) {
-      return `La cantidad debe ser un número entero entre 1 y ${MAX_POR_PRODUCTO}`;
+const revisarPedido = (datos) => {
+  const { payment_method, special_instructions, delivery_address: dir, request_id: requestId } = datos;
+  const { fulfillment = 'delivery', delivery_option: opcion = 'hand', delivery_instructions, expected_total: esperado } = datos;
+  const motivo = revisarLoPedido(datos);
+  if (motivo) return motivo;
+  if (fulfillment === 'delivery') {
+    if (!dir || !esTexto(dir.street, 255) || !esTexto(dir.city, 100)
+      || !esTextoOpcional(dir.postal_code, 20) || !esTextoOpcional(dir.reference, 255)) {
+      return 'Debe proporcionar una dirección de entrega válida';
     }
-    if (item.extras != null && !(Array.isArray(item.extras) && item.extras.every(esUuid))) return 'Extras inválidos';
-  }
-  if (!dir || !esTexto(dir.street, 255) || !esTexto(dir.city, 100)
-    || !esTextoOpcional(dir.postal_code, 20) || !esTextoOpcional(dir.reference, 255)) {
-    return 'Debe proporcionar una dirección de entrega válida';
+    if (!OPCIONES_ENTREGA.includes(opcion)) return 'La opción de entrega no es válida';
+    if (!esTextoOpcional(delivery_instructions, 300)) return 'Las instrucciones de entrega son demasiado largas';
   }
   if (payment_method != null && !METODOS_PAGO.includes(payment_method)) return 'Método de pago inválido';
+  if (fulfillment === 'delivery' && opcion === 'door' && (payment_method ?? 'cash') === 'cash') {
+    return 'Para dejar el pedido en la puerta hay que pagarlo antes: elige tarjeta o transferencia';
+  }
   if (!esTextoOpcional(special_instructions, 1000)) return 'Las instrucciones son demasiado largas';
-  if (couponId != null && !esUuid(couponId)) return 'Cupón no válido';
+  if (esperado != null && typeof esperado !== 'number') return 'El total esperado no es válido';
   if (requestId != null && !esUuid(requestId)) return 'Petición inválida';
   return null;
-};
-
-class PedidoInvalido extends Error {}
-
-/** Pregunta al menú por los productos y calcula su precio. Lanza PedidoInvalido si alguno no se puede pedir. */
-const consultarProductos = async (items) => {
-  const { productos, extras } = await pedir('menu', '/productos/consulta', {
-    metodo: 'POST',
-    cuerpo: { productos: items.map((i) => i.product_id), extras: items.flatMap((i) => i.extras || []) }
-  });
-  const porId = new Map(productos.map((p) => [p.id, p]));
-  const validados = items.map((item) => {
-    const producto = porId.get(item.product_id.toLowerCase());
-    if (!producto?.disponible) {
-      throw new PedidoInvalido('Un producto de tu carrito ya no está disponible. Quítalo e inténtalo de nuevo');
-    }
-    const pedidos = new Set((item.extras || []).map((id) => id.toLowerCase()));
-    const elegidos = extras.filter((e) => pedidos.has(e.id) && e.product_id === producto.id && e.disponible);
-    if (elegidos.length !== pedidos.size) throw new PedidoInvalido('Alguno de los extras ya no está disponible');
-    const precioExtras = elegidos.reduce((suma, e) => suma + parseFloat(e.price), 0);
-    return { producto, cantidad: item.quantity, extras: elegidos, total: (parseFloat(producto.price) + precioExtras) * item.quantity };
-  });
-  if (new Set(validados.map((v) => v.producto.restaurant_id)).size > 1) {
-    throw new PedidoInvalido('Todos los productos del pedido deben ser del mismo restaurante');
-  }
-  return validados;
 };
 
 // El checkout manda un request_id. Si la respuesta se perdió y se repite, el pedido ya existe: se devuelve ese.
@@ -70,11 +51,17 @@ const responderCreado = (res, codigo, order) => res.status(codigo).json({
   order: {
     id: order.id,
     status: order.status,
+    restaurant_id: order.restaurant_id,
+    restaurant_name: order.restaurant_name,
     subtotal: parseFloat(order.subtotal),
+    discount_amount: parseFloat(order.discount_amount),
     delivery_fee: parseFloat(order.delivery_fee),
     tax: parseFloat(order.tax),
+    tip_amount: parseFloat(order.tip_amount),
     total: parseFloat(order.total),
     payment_method: order.payment_method,
+    fulfillment: order.fulfillment,
+    scheduled_for: order.scheduled_for,
     street: order.street,
     city: order.city,
     created_at: order.created_at
@@ -82,85 +69,94 @@ const responderCreado = (res, codigo, order) => res.status(codigo).json({
 });
 
 // ============================================
+// COTIZAR: EL DESGLOSE ANTES DE PAGAR
+// ============================================
+const responderInvalido = (res, error, mensaje) => {
+  if (error instanceof PedidoInvalido) return res.status(400).json({ error: error.message, ...error.datos });
+  responderFallo(res, error, mensaje);
+};
+
+const quoteOrder = async (req, res) => {
+  const motivo = revisarLoPedido(req.body);
+  if (motivo) return res.status(400).json({ error: motivo });
+  try {
+    res.json({ quote: await vistaPrevia(pool, req.body, req.user.userId) });
+  } catch (error) {
+    responderInvalido(res, error, 'Error al calcular el pedido');
+  }
+};
+
+// ============================================
 // CREAR ORDEN
 // ============================================
+// Los precios, el descuento, la comisión y el estado que pudiera traer la petición se ignoran: los pone el servidor.
 const createOrder = async (req, res) => {
   const motivo = revisarPedido(req.body);
-  if (motivo) {
-    return res.status(400).json({ error: motivo });
-  }
+  if (motivo) return res.status(400).json({ error: motivo });
 
   const { userId } = req.user;
-  // req.body.discountAmount se ignora a propósito: el descuento lo calcula el servidor.
-  const { items, payment_method, special_instructions, delivery_address, couponId, request_id: requestId } = req.body;
+  const { special_instructions, delivery_address: dir, couponId, request_id: requestId, expected_total: esperado } = req.body;
+  const metodo = req.body.payment_method || 'cash';
+  const retiro = req.body.fulfillment === 'pickup';
+  const opcion = retiro ? null : req.body.delivery_option || 'hand';
+  const programado = req.body.scheduled_for ?? null;
 
   // El menú se consulta antes de abrir la transacción: si no responde, no se ha guardado nada
-  let productos;
+  let menu;
   try {
     const repetido = await buscarRepetido(userId, requestId);
     if (repetido) return responderCreado(res, 200, repetido);
-    productos = await consultarProductos(items);
+    menu = await consultarMenu(req.body);
   } catch (error) {
-    if (error instanceof PedidoInvalido) return res.status(400).json({ error: error.message });
-    return responderFallo(res, error, 'Error al crear orden');
+    return responderInvalido(res, error, 'Error al crear orden');
   }
-  const restaurantId = productos[0].producto.restaurant_id;
-  const subtotal = centavos(productos.reduce((suma, p) => suma + p.total, 0));
+  if (menu.motivo) return res.status(400).json({ error: menu.motivo });
+  const { restaurante, pedidos } = menu;
 
   const client = await pool.connect();
-
+  let order;
   try {
     await client.query('BEGIN');
+    const { cupon, cobro } = await calcular(client, menu, req.body, userId, { bloquear: true });
 
-    // La fila del cupón queda bloqueada hasta el COMMIT: dos pedidos a la vez no pueden gastarlo dos veces
-    let discount = 0;
-    let envioGratis = false;
-    if (couponId) {
-      const { rows: [cupon] } = await client.query('SELECT * FROM coupons WHERE id = $1 FOR UPDATE', [couponId]);
-      if (cupon?.restaurant_id && cupon.restaurant_id !== restaurantId) throw new CuponInvalido('Este cupón es de otro restaurante');
-      ({ descuento: discount, envioGratis } = await calcularDescuento(client, cupon, userId, subtotal));
+    // Un precio cambió desde que vio el desglose: se le enseña el nuevo antes de cobrar nada
+    if (esperado != null && esperado !== cobro.total) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: `El total cambió de $${esperado.toFixed(2)} a $${cobro.total.toFixed(2)}. Revísalo antes de continuar`,
+        quote: await vistaPrevia(pool, req.body, userId)
+      });
     }
 
-    // Calcular totales
-    const { envio: deliveryFee, iva: tax, total } = calcularTotales(subtotal, discount, envioGratis);
-
-    // Crear la orden (con campos de cupón)
-    const orderResult = await client.query(
+    // En efectivo le llega ya al restaurante. Con tarjeta o transferencia, cuando esté pagado
+    const estado = metodo !== 'cash' ? 'pending' : programado ? 'scheduled' : 'placed';
+    ({ rows: [order] } = await client.query(
       `INSERT INTO orders
-       (user_id, status, subtotal, delivery_fee, tax, total, payment_method, special_instructions,
-        street, city, postal_code, reference, coupon_id, discount_amount, restaurant_id, request_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+       (user_id, status, placed_at, subtotal, delivery_fee, tax, total, payment_method, special_instructions,
+        street, city, postal_code, reference, coupon_id, discount_amount, restaurant_id, request_id,
+        restaurant_name, fulfillment, delivery_option, delivery_instructions, scheduled_for, delivery_pin,
+        tax_rate, commission_rate, coupon_funded_by, tip_amount, commission_amount, courier_fee, restaurant_payout, platform_net)
+       VALUES ($1, $2::varchar, CASE WHEN $2::varchar = 'placed' THEN NOW() END, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
+        $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30)
        RETURNING *`,
       [
-        userId,
-        'pending',
-        subtotal,
-        deliveryFee,
-        tax,
-        total,
-        payment_method || 'cash',
-        special_instructions || null,
-        delivery_address.street,
-        delivery_address.city,
-        delivery_address.postal_code || '',
-        delivery_address.reference || '',
-        couponId || null,
-        discount,
-        restaurantId,
-        requestId || null
+        userId, estado, cobro.subtotal, cobro.envio, cobro.iva, cobro.total, metodo, special_instructions || null,
+        ...(retiro ? [null, null, null, null] : [dir.street, dir.city, dir.postal_code || '', dir.reference || '']),
+        cupon?.id ?? null, cobro.descuento, restaurante.id, requestId || null,
+        restaurante.name, retiro ? 'pickup' : 'delivery', opcion, (!retiro && req.body.delivery_instructions) || null, programado,
+        opcion === 'door' ? null : nuevoPin(),
+        restaurante.tax_rate, restaurante.commission_rate, cupon && (cupon.restaurant_id ? 'restaurant' : 'platform'),
+        cobro.propina, cobro.comision, cobro.paraRepartidor, cobro.paraRestaurante, cobro.paraPlataforma
       ]
-    );
+    ));
 
-    const order = orderResult.rows[0];
-
-    // Insertar items de la orden
-    for (const { producto, cantidad, extras, total: totalItem } of productos) {
+    for (const { producto, cantidad, extras, total } of pedidos) {
       const { rows: [{ id: orderItemId }] } = await client.query(
         `INSERT INTO order_items
          (order_id, product_id, product_name, quantity, unit_price, subtotal, preparation_minutes)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
          RETURNING id`,
-        [order.id, producto.id, producto.name, cantidad, producto.price, centavos(totalItem), producto.preparation_time]
+        [order.id, producto.id, producto.name, cantidad, producto.price, total, producto.preparation_time]
       );
       for (const extra of extras) {
         await client.query(
@@ -171,68 +167,43 @@ const createOrder = async (req, res) => {
     }
 
     // Registrar el uso del cupón junto con el pedido: o se guardan los dos, o ninguno
-    if (couponId) {
+    if (cupon) {
       await client.query(
         `INSERT INTO coupon_usage (coupon_id, user_id, order_id, discount_amount)
          VALUES ($1, $2, $3, $4)`,
-        [couponId, userId, order.id, envioGratis ? ENVIO : discount]
+        [cupon.id, userId, order.id, cupon.type === 'free_shipping' ? cobro.paraRepartidor : cobro.descuento]
       );
-      await client.query('UPDATE coupons SET current_uses = current_uses + 1 WHERE id = $1', [couponId]);
+      await client.query('UPDATE coupons SET current_uses = current_uses + 1 WHERE id = $1', [cupon.id]);
     }
-
+    await anotarCambio(client, order);
     await client.query('COMMIT');
-
-    // Guardar dirección automáticamente si no existe
-    try {
-
-      // Verificar si ya existe una dirección idéntica
-      const existingAddress = await pool.query(
-        `SELECT id FROM addresses
-         WHERE user_id = $1
-         AND street = $2
-         AND city = $3
-         AND COALESCE(postal_code, '') = COALESCE($4, '')
-         LIMIT 1`,
-        [userId, delivery_address.street, delivery_address.city, delivery_address.postal_code || '']
-      );
-
-      if (existingAddress.rows.length === 0) {
-
-        // Verificar si el usuario tiene direcciones
-        const userAddressesCount = await pool.query(
-          'SELECT COUNT(*) as count FROM addresses WHERE user_id = $1',
-          [userId]
-        );
-
-        const isFirstAddress = parseInt(userAddressesCount.rows[0].count) === 0;
-
-        await pool.query(
-          `INSERT INTO addresses (user_id, street, city, postal_code, reference, is_default)
-           VALUES ($1, $2, $3, $4, $5, $6)`,
-          [userId, delivery_address.street, delivery_address.city, delivery_address.postal_code, delivery_address.reference, isFirstAddress]
-        );
-
-      }
-    } catch (addressError) {
-      // No fallar la orden si hay error al guardar la dirección
-      console.error('⚠️  [Order] Error al guardar dirección (no crítico):', addressError.message);
-    }
-
-    await avisar(order, 'created');
-
-    responderCreado(res, 201, order);
-
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
     // Dos peticiones iguales a la vez: la segunda choca con la primera y devuelve su pedido
     const repetido = await buscarRepetido(userId, requestId).catch(() => null);
     if (repetido) return responderCreado(res, 200, repetido);
-    if (error instanceof CuponInvalido) {
-      return res.status(400).json({ error: error.message });
-    }
-    responderFallo(res, error, 'Error al crear orden');
+    if (error instanceof CuponInvalido) return res.status(400).json({ error: error.message });
+    return responderFallo(res, error, 'Error al crear orden');
   } finally {
     client.release();
+  }
+
+  if (!retiro) await guardarDireccion(userId, dir);
+  await avisar(order, 'created');
+  responderCreado(res, 201, order);
+};
+
+/** Guarda la dirección si es nueva. Si falla, el pedido ya está hecho: no pasa nada. */
+const guardarDireccion = async (userId, { street, city, postal_code: postal, reference }) => {
+  try {
+    await pool.query(
+      `INSERT INTO addresses (user_id, street, city, postal_code, reference, is_default)
+       SELECT $1, $2::varchar, $3::varchar, $4::varchar, $5, NOT EXISTS (SELECT 1 FROM addresses WHERE user_id = $1)
+       WHERE NOT EXISTS (SELECT 1 FROM addresses WHERE user_id = $1 AND street = $2 AND city = $3 AND COALESCE(postal_code, '') = COALESCE($4, ''))`,
+      [userId, street, city, postal || '', reference || '']
+    );
+  } catch (error) {
+    console.error('Error al guardar la dirección:', error.message);
   }
 };
 
@@ -241,38 +212,16 @@ const createOrder = async (req, res) => {
 // ============================================
 const getUserOrders = async (req, res) => {
   try {
-    const userId = req.user.userId;
     const { status } = req.query;
-
-    let query = `
-      SELECT
-        o.id, o.status, o.subtotal, o.delivery_fee, o.tax, o.total,
-        o.payment_method, o.payment_status, o.discount_amount, o.created_at, o.estimated_delivery,
-        o.street, o.city, o.postal_code, o.reference,
-        o.confirmed_at, o.preparing_at, o.ready_at, o.picked_up_at, o.delivered_at, o.delivery_person_id
-      FROM orders o
-      WHERE o.user_id = $1
-    `;
-
-    const values = [userId];
-
-    if (status) {
-      query += ' AND o.status = $2';
-      values.push(status);
-    }
-
-    query += ' ORDER BY o.created_at DESC';
-
-    const result = await pool.query(query, values);
-    const orders = await conPersonas(result.rows, {
-      delivery_person_id: { delivery_person_name: 'name', delivery_person_phone: 'phone' }
-    });
-
+    const { rows } = await pool.query(
+      'SELECT * FROM orders WHERE user_id = $1 AND ($2::text IS NULL OR status = $2) ORDER BY created_at DESC',
+      [req.user.userId, status || null]
+    );
+    const orders = await conPersonas(rows, { delivery_person_id: { delivery_person_name: 'name', delivery_person_phone: 'phone' } });
     res.json({
-      orders: orders.map(({ delivery_person_id, ...order }) => order),
+      orders: orders.map((o) => ({ ...paraCliente(o), delivery_person_name: o.delivery_person_name, delivery_person_phone: o.delivery_person_phone })),
       total: orders.length
     });
-
   } catch (error) {
     responderFallo(res, error, 'Error al obtener órdenes');
   }
@@ -281,49 +230,47 @@ const getUserOrders = async (req, res) => {
 // ============================================
 // OBTENER ORDEN POR ID (con items)
 // ============================================
+/** Qué pasará si el administrador aprueba ahora esta transferencia, cuando ya no se puede atender. */
+const avisoAlAprobar = async (order) => {
+  if (order.status !== 'pending' || order.payment_method !== 'transfer' || order.fulfillment === null) return null;
+  const { estado, motivo } = destinoAlPagar(order, await restauranteDe(order));
+  return estado === 'cancelled' ? `Si apruebas el pago ahora, el pedido se cancelará y habrá que devolver el dinero. ${motivo}` : null;
+};
+
+const itemsDe = async (orderId) => (await pool.query(
+  `SELECT oi.id, oi.product_id, oi.product_name, oi.quantity, oi.unit_price, oi.subtotal,
+          (SELECT json_agg(json_build_object('id', oie.id, 'name', oie.name, 'price', oie.price))
+           FROM order_item_extras oie
+           WHERE oie.order_item_id = oi.id) as extras
+   FROM order_items oi
+   WHERE oi.order_id = $1
+   ORDER BY oi.product_name, oi.id`, [orderId])).rows;
+
 const getOrderById = async (req, res) => {
   try {
     const { id } = req.params;
-    const userId = req.user.userId;
-    const userRole = req.user.role;
+    const { userId, role } = req.user;
+    const esAdmin = role === 'admin';
+    if (!esUuid(id)) return res.status(404).json({ error: 'Orden no encontrada' });
 
-    // Si es admin, puede ver cualquier pedido
-    // Si es customer, solo puede ver sus propios pedidos
-    const params = userRole === 'admin' ? [id] : [id, userId];
-    const query = `SELECT * FROM orders WHERE id = $1${userRole === 'admin' ? '' : ' AND user_id = $2'}`;
+    // El administrador ve cualquiera; los demás, solo los que pidieron ellos
+    const { rows } = await pool.query('SELECT * FROM orders WHERE id = $1 AND ($2 OR user_id = $3)', [id, esAdmin, userId]);
+    if (rows.length === 0) return res.status(404).json({ error: 'Orden no encontrada' });
+    if (esAdmin) console.log(`[AUDIT] Admin ${userId} accediendo al pedido ${id}`);
 
-    // Log de auditoría para admins
-    if (userRole === 'admin') {
-      console.log(`[AUDIT] Admin ${userId} accediendo al pedido ${id}`);
-    }
-
-    const orderResult = await pool.query(query, params);
-
-    if (orderResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Orden no encontrada' });
-    }
-
-    const [order] = await conPersonas(orderResult.rows, {
+    const [fila] = await conPersonas(rows, {
       user_id: { user_name: 'name', user_email: 'email', user_phone: 'phone' },
-      delivery_person_id: { delivery_person_name: 'name', delivery_person_phone: 'phone', delivery_person_email: 'email' }
+      delivery_person_id: { delivery_person_name: 'name', delivery_person_phone: 'phone' }
     });
-
-    // Obtener items de la orden
-    const itemsResult = await pool.query(
-      `SELECT oi.*,
-              (SELECT json_agg(json_build_object('id', oie.id, 'name', oie.name, 'price', oie.price))
-               FROM order_item_extras oie
-               WHERE oie.order_item_id = oi.id) as extras
-       FROM order_items oi
-       WHERE oi.order_id = $1`,
-      [id]
-    );
-
-    order.items = itemsResult.rows;
+    const { user_name, user_email, user_phone, delivery_person_name, delivery_person_phone } = fila;
+    const order = {
+      ...(esAdmin && { ...paraAdmin(fila), approval_warning: await avisoAlAprobar(fila).catch(() => null) }),
+      ...(fila.user_id === userId && paraCliente(fila)),
+      user_name, user_email, user_phone, delivery_person_name, delivery_person_phone,
+      items: await itemsDe(id)
+    };
     if (order.payment_method === 'transfer') order.has_receipt = comprobantes.existe(order.id);
-
     res.json({ order });
-
   } catch (error) {
     responderFallo(res, error, 'Error al obtener orden');
   }
@@ -332,29 +279,13 @@ const getOrderById = async (req, res) => {
 // ============================================
 // ACTUALIZAR ESTADO DE ORDEN
 // ============================================
-const ESTADO_PREVIO_REPARTO = { delivering: 'ready', delivered: 'delivering' };
-
+// La misma acción que /api/admin/orders/:id/status y /api/delivery/*, según quién la pida
 const updateOrderStatus = async (req, res) => {
-  const { id } = req.params;
-  const { status, notes } = req.body;
   const { userId, role } = req.user;
-  const permitidos = role === 'admin' ? ['confirmed', 'preparing', 'ready', 'cancelled'] : Object.keys(ESTADO_PREVIO_REPARTO);
-
-  if (!permitidos.includes(status)) {
-    return res.status(400).json({ error: 'No puedes poner ese estado' });
-  }
-
-  const revisarReparto = (order) => {
-    if (order.delivery_person_id !== userId) throw new CambioInvalido(403, 'Este pedido no está asignado a ti');
-    if (order.status !== ESTADO_PREVIO_REPARTO[status]) throw new CambioInvalido(400, 'El pedido no está en el estado necesario para ese cambio');
-  };
-
   try {
-    const order = await cambiarEstado(id, status, {
-      revisar: role === 'admin' ? revisarCambioDeAdmin(status) : revisarReparto,
-      por: userId,
-      notas: esTexto(notes, 1000) ? notes : null
-    });
+    const order = role === 'admin'
+      ? await avanzarComoSoporte(req.params.id, req.body, userId)
+      : await avanzarReparto(req.params.id, req.body.status, { courierId: userId, pin: req.body.pin });
     res.json({ message: 'Estado actualizado exitosamente', order });
   } catch (error) {
     responderError(res, error, 'Error al actualizar estado');
@@ -362,44 +293,60 @@ const updateOrderStatus = async (req, res) => {
 };
 
 // ============================================
-// CANCELAR ORDEN
+// CANCELAR ORDEN Y CONFIRMAR ENTREGA (CLIENTE)
 // ============================================
+const delCliente = (userId) => (o) => { if (o.user_id !== userId) throw new CambioInvalido(404, 'Pedido no encontrado'); };
+
 const cancelOrder = async (req, res) => {
   const { userId } = req.user;
   try {
     const order = await cambiarEstado(req.params.id, 'cancelled', {
+      rol: 'customer',
+      por: userId,
       revisar: (o) => {
-        if (o.user_id !== userId || !['pending', 'confirmed'].includes(o.status)) {
-          throw new CambioInvalido(400, 'No se puede cancelar la orden. Ya está en proceso o no existe.');
+        delCliente(userId)(o);
+        if (['preparing', 'ready', 'delivering'].includes(o.status)) {
+          throw new CambioInvalido(400, 'El restaurante ya aceptó tu pedido y no se puede cancelar');
         }
       },
-      por: userId,
-      notas: 'Cancelado por el cliente'
+      motivo: 'Cancelado por el cliente'
     });
-    res.json({ message: 'Orden cancelada exitosamente', order });
+    res.json({ message: 'Orden cancelada exitosamente', order: paraCliente(order) });
   } catch (error) {
     responderError(res, error, 'Error al cancelar orden');
   }
 };
 
-// ============================================
-// CONFIRMAR ENTREGA (CLIENTE)
-// ============================================
+// Solo en los pedidos anteriores a que hubiera PIN: lo decide QUIEN_PUEDE en servicios/estados.js
 const confirmDelivery = async (req, res) => {
   const { userId } = req.user;
   try {
     const order = await cambiarEstado(req.params.id, 'delivered', {
-      revisar: (o) => {
-        if (o.user_id !== userId || o.status !== 'delivering') {
-          throw new CambioInvalido(400, 'No se puede confirmar la entrega. El pedido no está en camino o no existe.');
-        }
-      },
-      por: userId,
-      notas: 'Entrega confirmada por el cliente'
+      rol: 'customer', por: userId, revisar: delCliente(userId), notas: 'Entrega confirmada por el cliente'
     });
-    res.json({ message: 'Entrega confirmada exitosamente', order });
+    res.json({ message: 'Entrega confirmada exitosamente', order: paraCliente(order) });
   } catch (error) {
     responderError(res, error, 'Error al confirmar entrega');
+  }
+};
+
+// ============================================
+// OTRO PIN
+// ============================================
+// Lo pide el cliente, o un administrador por él. El administrador no lo ve: el PIN es solo del cliente.
+const renewPin = async (req, res) => {
+  const { userId, role } = req.user;
+  try {
+    const { rows: [order] } = esUuid(req.params.id) ? await pool.query(
+      `UPDATE orders SET delivery_pin = $1, pin_attempts = 0
+       WHERE id = $2 AND ($3 OR user_id = $4) AND delivery_pin IS NOT NULL AND status NOT IN ('delivered', 'cancelled')
+       RETURNING *`, [nuevoPin(), req.params.id, role === 'admin', userId]) : { rows: [] };
+    if (!order) return res.status(404).json({ error: 'Este pedido no tiene un PIN que cambiar' });
+    if (order.user_id === userId) return res.json({ message: 'Tienes un PIN nuevo', delivery_pin: order.delivery_pin });
+    await notificar(order.user_id, 'pin_renewed', '🔑 PIN nuevo', 'tiene un PIN nuevo. Míralo en el detalle', order);
+    res.json({ message: 'PIN cambiado. El cliente ya puede ver el nuevo en su pedido' });
+  } catch (error) {
+    responderFallo(res, error, 'Error al cambiar el PIN');
   }
 };
 
@@ -442,11 +389,6 @@ const getUserOrderStats = async (req, res) => {
     responderFallo(res, error, 'Error al obtener estadísticas');
   }
 };
-
-// ============================================
-// PRECIOS QUE NO DEPENDEN DEL PRODUCTO
-// ============================================
-const getPricing = (req, res) => res.json({ tax_rate: IVA, delivery_fee: ENVIO });
 
 // ============================================
 // COMPROBANTE DE TRANSFERENCIA
@@ -501,14 +443,15 @@ const getReceipt = async (req, res) => {
 };
 
 module.exports = {
+  quoteOrder,
   createOrder,
   getUserOrders,
   getOrderById,
   updateOrderStatus,
   cancelOrder,
   confirmDelivery,
+  renewPin,
   getUserOrderStats,
-  getPricing,
   uploadReceipt,
   getReceipt
 };

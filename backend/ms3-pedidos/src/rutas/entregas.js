@@ -16,4 +16,7 @@ router.patch('/confirm-delivery/:orderId', deliveryController.confirmDelivery);
 router.get('/my-deliveries', deliveryController.getMyDeliveries);
 router.get('/history', deliveryController.getDeliveryHistory);
 
+router.get('/earnings', deliveryController.getEarnings);
+router.put('/location', deliveryController.updateLocation);
+
 module.exports = router;

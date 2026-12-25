@@ -60,7 +60,7 @@ const servicios = [
     return [true, 'HTTP 503 en 6 rutas con sesion'];
   }],
   ['S4', 'Pagos apagado: el pedido espera; cancelar, entregar y confirmar una transferencia se registran al volver', async (e) => {
-    const u = await crearUsuario(e); const a = await crearUsuario(e, { role: 'admin' }); const p = await crearProducto(e);
+    const u = await crearUsuario(e); const a = await crearUsuario(e, { role: 'admin' }); const d = await crearUsuario(e, { role: 'delivery' }); const p = await crearProducto(e);
     const nuevo = async (metodo) => ok(await pedir('POST', '/api/orders', { token: u.token, cuerpo: pedidoDe(p, { payment_method: metodo }) }), 201).order;
     const pagar = (o) => pedir('POST', '/api/payments', { token: u.token, cuerpo: { order_id: o.id, payment_method: 'card', last_four: '4242' } });
     const pagado = await nuevo('card'); ok(await pagar(pagado), 201);
@@ -69,8 +69,8 @@ const servicios = [
     await sin(e, 'ms4-pagos', async () => {
       espera = await nuevo('card'); ok(await pagar(espera), 503); comprobar((await fila(e, 'orders', espera.id)).status === 'pending', 'el pedido sin pagar avanzo');
       ok(await pedir('PATCH', `/api/orders/${pagado.id}/cancel`, { token: u.token, cuerpo: {} })); comprobar((await fila(e, 'orders', pagado.id)).payment_status === 'refunded', 'el pedido no se cancelo');
-      efectivo = await nuevo('cash'); await e.pool.query("UPDATE orders SET status='delivering' WHERE id=$1", [efectivo.id]);
-      ok(await pedir('PATCH', `/api/orders/${efectivo.id}/confirm-delivery`, { token: u.token, cuerpo: {} }));
+      efectivo = await nuevo('cash'); await e.pool.query("UPDATE orders SET status='delivering', delivery_person_id=$2 WHERE id=$1", [efectivo.id, d.id]);
+      ok(await pedir('PATCH', `/api/delivery/confirm-delivery/${efectivo.id}`, { token: d.token, cuerpo: { pin: (await fila(e, 'orders', efectivo.id)).delivery_pin } }));
       ok(await pedir('POST', `/api/admin/orders/${transferencia.id}/confirm-payment`, { token: a.token, cuerpo: {} }));
     });
     ok(await pagar(espera), 201);
@@ -160,7 +160,7 @@ const servicios = [
     return [true, 'registro, Google, recuperacion y cuenta antigua'];
   }],
   ['S10', 'Varios restaurantes: no se mezclan en un pedido, una categoria ni un cupon', async (e) => {
-    const u = await crearUsuario(e); const otro = (await e.pool.query("INSERT INTO restaurants (name) VALUES ('Otro') RETURNING id")).rows[0].id;
+    const u = await crearUsuario(e); const otro = (await T.crearRestaurante(e, { name: 'Otro' })).id;
     const p = await crearProducto(e); const q = await crearProducto(e, 7, otro); await e.pool.query('UPDATE products SET preparation_time=25 WHERE id=$1', [q.id]);
     const items = [p, q].map((x) => ({ product_id: x.id, quantity: 1 }));
     const r = await pedir('POST', '/api/orders', { token: u.token, cuerpo: pedidoDe(p, { items }) }); comprobar(r.estado === 400 && /mismo restaurante/.test(r.datos.error), `${r.estado} ${r.texto}`);
@@ -228,6 +228,7 @@ const servicios = [
       'configuracion/entorno.js': TODOS,
       'servicios/interno.js': TODOS,
       'intermediarios/verificar-sesion.js': TODOS.slice(1), // ms1 lo comprueba en su propia base
+      'intermediarios/alcance.js': ['ms2-menu', 'ms3-pedidos'],
       'servicios/eventos.js': ['ms3-pedidos', 'ms4-pagos'],
       'servicios/correo.js': ['ms1-autenticacion', 'ms3-pedidos'],
     };

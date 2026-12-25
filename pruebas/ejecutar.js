@@ -7,7 +7,7 @@ const { fork } = require('child_process');
 
 const args = process.argv.slice(2);
 const solo = args.find((a) => a.startsWith('--solo='))?.slice(7).split(',');
-const LOTES = [['S1', 'S6', 'S7', 'S8', 'S9'], ['S2', 'S3', 'S4', 'S5'], ['P', 'F'], ['1', '2', '4', '7'], ['8'], ['3', '5'], ['6', '9'], ['R']];
+const LOTES = [['S1', 'S6', 'S7', 'S8', 'S9'], ['S2', 'S3', 'S4', 'S5'], ['P', 'F'], ['1', '2', '4', '7'], ['8'], ['3', '5'], ['6', '9'], ['R'], ['D1', 'D3', 'D4', 'D5'], ['D2', 'D6', 'D7', 'D8', 'D9']];
 // Cada lote abre unas 15 conexiones y PostgreSQL suele admitir 100 en total: no caben todos a la vez.
 const A_LA_VEZ = 4;
 
@@ -17,9 +17,10 @@ async function lote() {
   const { permisos, flujos } = require('./flujos');
   const { servicios } = require('./servicios');
   const { restaurantes } = require('./restaurantes');
+  const { pedidos } = require('./pedido-completo');
   const mios = process.env.PRUEBAS_IDS.split(',');
   const toca = ([id]) => mios.some((m) => id.startsWith(m)) && (!solo || solo.some((s) => id.startsWith(s)));
-  const listas = [[ataques.filter(toca), false], [permisos.filter(toca), true], [flujos.filter(toca), true], [servicios.filter(toca), true], [restaurantes.filter(toca), true]];
+  const listas = [[ataques.filter(toca), false], [permisos.filter(toca), true], [flujos.filter(toca), true], [servicios.filter(toca), true], [restaurantes.filter(toca), true], [pedidos.filter(toca), true]];
   if (!listas.some(([l]) => l.length)) return process.send({ salida: [], mal: 0 });
   const e = await T.levantar({ backend: path.join(T.RAIZ, 'backend'), secreto: crypto.randomBytes(48).toString('hex') });
   const salida = []; let mal = 0;
@@ -30,7 +31,7 @@ async function lote() {
         if (logrado !== esperado) mal++;
         const estado = esperado ? (logrado ? 'FUNCIONA ' : 'FALLA    ') : (logrado ? 'LOGRADO  ' : 'RECHAZADO');
         salida.push([id, `${estado} ${id.padEnd(4)} ${nombre}  [${detalle}]`]);
-      } catch (err) { mal++; salida.push([id, `ERROR     ${id.padEnd(4)} ${nombre}  [${err.message}]`]); }
+      } catch (err) { mal++; if (process.env.PRUEBAS_VER) console.error(id, e.registro.filter((l) => /rror/.test(l)).slice(-8).join('')); salida.push([id, `ERROR     ${id.padEnd(4)} ${nombre}  [${err.message}]`]); }
     }
   } finally { await e.cerrar(); }
   process.send({ salida, mal });
@@ -48,7 +49,7 @@ async function principal() {
   await Promise.all(Array.from({ length: A_LA_VEZ }, async () => {
     while (cola.length) { const [n, ids] = cola.shift(); partes.push(await probar(ids, n)); }
   }));
-  const titulo = { P: 'PERMISOS DE CADA RUTA', F: 'FLUJOS NORMALES', S: 'UNA BASE POR SERVICIO', R: 'VARIOS RESTAURANTES' };
+  const titulo = { P: 'PERMISOS DE CADA RUTA', F: 'FLUJOS NORMALES', S: 'UNA BASE POR SERVICIO', R: 'VARIOS RESTAURANTES', D: 'EL PEDIDO ENTRE LOS CUATRO ROLES' };
   let anterior;
   for (const [id, linea] of partes.flatMap((p) => p.salida).sort((a, b) => a[0].localeCompare(b[0], 'es', { numeric: true }))) {
     const t = titulo[id[0]] || 'ATAQUES';

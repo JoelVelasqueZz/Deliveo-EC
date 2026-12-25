@@ -11,15 +11,15 @@ const crear = (orderId, metodo, transaccion, { user_id, restaurant_id, total }, 
 const EVENTOS = {
   /** El pedido se canceló: 'refunded', o 'refund_pending' si el dinero lo tiene que devolver una persona. */
   reembolso: (orderId, { estado }) => pool.query(
-    "UPDATE payments SET status = $1 WHERE order_id = $2 AND status = 'completed'",
+    "UPDATE payments SET status = $1 WHERE order_id = $2 AND kind = 'order' AND status IN ('completed', 'refund_pending')",
     [estado === 'refund_pending' ? 'refund_pending' : 'refunded', orderId]
   ),
   /** Se entregó un pedido en efectivo. Si no se había registrado el pago al pedir, se crea ahora. */
   efectivo_cobrado: async (orderId, datos) => {
     const { rowCount } = await pool.query(
       `UPDATE payments SET status = 'completed'
-       WHERE id = (SELECT id FROM payments WHERE order_id = $1 AND status = 'pending' ORDER BY created_at DESC LIMIT 1)
-         AND NOT EXISTS (SELECT 1 FROM payments WHERE order_id = $1 AND status = 'completed')`, [orderId]
+       WHERE id = (SELECT id FROM payments WHERE order_id = $1 AND kind = 'order' AND status = 'pending' ORDER BY created_at DESC LIMIT 1)
+         AND NOT EXISTS (SELECT 1 FROM payments WHERE order_id = $1 AND kind = 'order' AND status = 'completed')`, [orderId]
     );
     if (rowCount === 0) await crear(orderId, 'cash', `CASH-${orderId}`, datos);
   },

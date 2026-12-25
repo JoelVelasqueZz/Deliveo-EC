@@ -385,11 +385,11 @@ const ataques = [
     const sube = await T.subirComprobante(o, x); if (sube.estado !== 201) { if (via.length) return [true, via.join('; ')]; throw new Error(`no deja subir el comprobante: ${sube.texto}`); }
     await probar('subir el comprobante con campos de mas', 'PUT', `${b}/receipt?payment_status=completed&status=confirmed`, { token: x.token, archivo: T.ARCHIVOS.png });
     await todas('con comprobante');
-    // La confirmacion automatica, con un pedido en efectivo al lado para saber que si se ejecuto
-    const c = await crearPedido(e, x); await e.pool.query("UPDATE orders SET created_at = NOW() - INTERVAL '1 day' WHERE id=$1", [c.id]);
+    // Las tareas automaticas, con un pedido en efectivo sin responder al lado para saber que si se ejecutaron
+    const c = (await pedir('POST', '/api/orders', { token: x.token, cuerpo: pedidoDe(p) })).datos.order; await e.pool.query("UPDATE orders SET placed_at = NOW() - INTERVAL '1 day' WHERE id=$1", [c.id]);
     await T.ejecutarTareas(e);
-    if ((await fila(e, 'orders', c.id)).status !== 'confirmed') throw new Error('la confirmacion automatica no se ejecuto');
-    await probar('esperar a la confirmacion automatica', 'GET', b, { token: x.token });
+    if ((await fila(e, 'orders', c.id)).status !== 'cancelled') throw new Error('las tareas automaticas no se ejecutaron');
+    await probar('esperar a las tareas automaticas', 'GET', b, { token: x.token });
     return [via.length > 0, via.length ? via.join('; ') : 'ninguna via funciona; el pedido sigue pendiente'];
   }],
   ['8n', 'Subir como comprobante un archivo disfrazado', async (e) => {

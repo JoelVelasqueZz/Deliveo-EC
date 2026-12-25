@@ -15,7 +15,7 @@ const couponController = {
                 min_amount, max_discount, day_of_week, is_weekend_only,
                 trigger_type, valid_from, valid_until, max_uses_per_user, active
          FROM coupons
-         WHERE active = true
+         WHERE active = true AND user_id IS NULL
          ORDER BY created_at DESC`
       );
 
@@ -57,6 +57,7 @@ const couponController = {
           (c.max_uses_per_user - (SELECT COUNT(*) FROM coupon_usage cu WHERE cu.coupon_id = c.id AND cu.user_id = $1)) as uses_remaining
         FROM coupons c
         WHERE c.active = true
+          AND (c.user_id IS NULL OR c.user_id = $1)
           AND (c.valid_from IS NULL OR c.valid_from <= NOW())
           AND (c.valid_until IS NULL OR c.valid_until >= NOW())
         ORDER BY c.created_at DESC
@@ -106,12 +107,12 @@ const couponController = {
   /**
    * Validar y calcular descuento de un cupón
    * POST /api/orders/coupons/validate
-   * Body: { code, subtotal, items }
+   * Body: { code, subtotal, restaurant_id }
    */
   validateCoupon: async (req, res) => {
     try {
       const userId = req.user.userId;
-      const { code } = req.body;
+      const { code, restaurant_id: restaurantId, fulfillment } = req.body;
       const subtotal = Number(req.body.subtotal);
 
       if (typeof code !== 'string' || !code || !Number.isFinite(subtotal) || subtotal <= 0) {
@@ -130,7 +131,7 @@ const couponController = {
 
       const coupon = couponResult.rows[0];
       // Solo es una vista previa: al crear el pedido se vuelve a calcular con los precios reales.
-      const { descuento: discountAmount, envioGratis } = await calcularDescuento(pool, coupon, userId, subtotal);
+      const { descuento: discountAmount, envioGratis } = await calcularDescuento(pool, coupon, userId, subtotal, { restaurantId, retiro: fulfillment === 'pickup' });
 
       res.json({
         success: true,

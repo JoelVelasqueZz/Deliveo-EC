@@ -35,6 +35,12 @@ const administradores = async () => {
   return { ids: rows.map((u) => u.id) };
 };
 
+const cuentaDeRestaurante = async (req) => {
+  const { rows } = esUuid(req.params.id)
+    ? await pool.query("SELECT id FROM users WHERE restaurant_id = $1 AND role = 'restaurant' AND is_active = true", [req.params.id]) : { rows: [] };
+  return { id: rows[0]?.id ?? null };
+};
+
 // Para el reporte de clientes. Con ?desde y ?hasta, solo los registrados en esas fechas.
 const clientes = async (req) => {
   const { desde, hasta } = req.query;
@@ -45,4 +51,4 @@ const clientes = async (req) => {
   return { clientes: rows };
 };
 
-module.exports = { contarUsuarios, usuariosPorId, buscarUsuarios, usuarioPorId, administradores, clientes };
+module.exports = { contarUsuarios, usuariosPorId, buscarUsuarios, usuarioPorId, administradores, cuentaDeRestaurante, clientes };

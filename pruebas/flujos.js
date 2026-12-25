@@ -65,7 +65,7 @@ const permisos = [
       const x = await pedir(r.metodo, r.ruta, { token: u.token, ...cuerpoDe(r) });
       if (x.estado !== 403) malas.push(`${u.role} ${r.metodo} ${r.ruta} (${x.estado})`);
     }
-    return [malas.length === 0 && rutas.length === 6, malas.length ? malas.join('; ') : `${rutas.length} rutas`];
+    return [malas.length === 0 && rutas.length === 8, malas.length ? malas.join('; ') : `${rutas.length} rutas`];
   }],
   ['P4', 'Nadie ve ni cambia datos de otro usuario', async (e) => {
     const v = await crearUsuario(e); const x = await crearUsuario(e); const q = (sql, p) => e.pool.query(sql, p).then((r) => r.rows[0]);
@@ -266,7 +266,7 @@ const flujos = [
     await e.pool.query("UPDATE orders SET created_at = NOW() - INTERVAL '1 day' WHERE id=$1", [a.id]); await T.ejecutarTareas(e);
     comprobar((await fila(a)).status === 'pending', 'se confirmo solo sin pagar');
     ok(await pagar(a, { last_four: '4242' }), 201);
-    const f = await fila(a); comprobar(f.status === 'confirmed' && f.payment_status === 'completed', `quedo ${f.status}/${f.payment_status}`);
+    const f = await fila(a); comprobar(f.status === 'placed' && f.payment_status === 'completed', `quedo ${f.status}/${f.payment_status}`);
     ok(await pagar(a, { last_four: '4242' }), 400);
     // Tarjetas guardadas: valida, la que se rechaza, vencida y ajena
     const guardar = async (x, num, ano) => (await e.pool.query(`INSERT INTO saved_cards (user_id,card_type,last_four_digits,cardholder_name,expiry_month,expiry_year) VALUES ($1,'visa',$2,'N',1,$3) RETURNING id`, [x.id, num, ano])).rows[0].id;
@@ -293,7 +293,7 @@ const flujos = [
     comprobar(ok(await pedir('GET', '/api/notifications', { token: a.token })).notifications.some((n) => n.related_order_id === b.order.id), 'el administrador no recibe aviso');
     ok(await pedir('POST', `/api/admin/orders/${b.order.id}/confirm-payment`, { token: a.token }));
     const d = ok(await pedir('GET', `/api/orders/${b.order.id}`, { token: u.token })).order;
-    comprobar(d.status === 'confirmed' && d.payment_status === 'completed', 'no quedo pagado');
+    comprobar(d.status === 'placed' && d.payment_status === 'completed', 'no quedo pagado');
     ok(await pedir('POST', `/api/admin/orders/${b.order.id}/confirm-payment`, { token: a.token }), 400);
     ok(await pedir('PATCH', `/api/admin/orders/${b.order.id}/status`, { token: a.token, cuerpo: { status: 'preparing' } }));
     return [true, 'PDF, JPG y PNG'];
@@ -317,22 +317,24 @@ const flujos = [
     const h = (await e.pool.query('SELECT change_type, changed_by FROM order_status_history WHERE order_id=$1', [f.id])).rows; comprobar(h.length === 1 && h[0].changed_by === u.id, `historial repetido: ${h.length}`);
     return [true, 'ok'];
   }],
-  ['F9', 'Recorrido completo: administrador prepara, repartidor entrega, cliente recibe avisos', async (e) => {
-    const u = await crearUsuario(e); const a = await crearUsuario(e, { role: 'admin' }); const d = await crearUsuario(e, { role: 'delivery' }); const p = await crearProducto(e);
+  ['F9', 'Recorrido completo: el restaurante prepara, el repartidor entrega con PIN y el cliente recibe avisos', async (e) => {
+    const u = await crearUsuario(e); const a = await crearUsuario(e, { role: 'admin' }); const d = await crearUsuario(e, { role: 'delivery' }); const l = await T.crearLocal(e); const p = l.producto;
     const { id } = ok(await pedir('POST', '/api/orders', { token: u.token, cuerpo: pedidoDe(p) }), 201).order;
-    for (const status of ['confirmed', 'preparing', 'ready']) ok(await pedir('PATCH', `/api/admin/orders/${id}/status`, { token: a.token, cuerpo: { status } }));
+    ok(await pedir('POST', `/api/restaurant/orders/${id}/accept`, { token: l.cuenta.token, cuerpo: { prep_minutes: 20 } })); ok(await pedir('POST', `/api/restaurant/orders/${id}/ready`, { token: l.cuenta.token }));
     comprobar(ok(await pedir('GET', '/api/delivery/available-orders', { token: d.token })).orders.some((o) => o.id === id), 'no aparece para repartir');
     ok(await pedir('POST', `/api/delivery/accept-order/${id}`, { token: d.token }));
     ok(await pedir('PATCH', `/api/delivery/mark-delivering/${id}`, { token: d.token }));
-    ok(await pedir('PATCH', `/api/delivery/confirm-delivery/${id}`, { token: d.token }));
+    const { delivery_pin: pin } = ok(await pedir('GET', `/api/orders/${id}`, { token: u.token })).order;
+    ok(await pedir('PATCH', `/api/delivery/confirm-delivery/${id}`, { token: d.token, cuerpo: { pin } }));
     comprobar(ok(await pedir('GET', `/api/orders/${id}`, { token: u.token })).order.status === 'delivered', 'no quedo entregado');
-    comprobar(ok(await pedir('GET', '/api/notifications', { token: u.token })).unread_count === 6, 'faltan avisos');
-    const correos = await T.correosDe(e, u.email); comprobar(correos.length === 6 && correos.some((m) => m.texto.includes('Total: $14.00') && m.texto.includes(`${T.FRONTEND}/orders/${id}`)), `faltan correos: ${correos.map((m) => m.asunto)}`);
-    // Los cambios automaticos y la tarjeta aprobada tambien avisan, una sola vez
-    const auto = ok(await pedir('POST', '/api/orders', { token: u.token, cuerpo: pedidoDe(p) }), 201).order; await e.pool.query("UPDATE orders SET created_at = NOW() - INTERVAL '1 day' WHERE id=$1", [auto.id]); await T.ejecutarTareas(e);
+    comprobar(ok(await pedir('GET', '/api/notifications', { token: u.token })).unread_count === 5, 'faltan avisos');
+    const correos = await T.correosDe(e, u.email); comprobar(correos.length === 5 && correos.some((m) => m.texto.includes('Total: $14.00') && m.texto.includes(`${T.FRONTEND}/orders/${id}`)), `faltan correos: ${correos.map((m) => m.asunto)}`);
+    // Lo que cancela el sistema, la tarjeta aprobada y lo que hace un administrador en lugar del restaurante tambien avisan, una sola vez
+    const auto = ok(await pedir('POST', '/api/orders', { token: u.token, cuerpo: pedidoDe(p) }), 201).order; await e.pool.query("UPDATE orders SET placed_at = NOW() - INTERVAL '1 day' WHERE id=$1", [auto.id]); await T.ejecutarTareas(e);
+    const soporte = ok(await pedir('POST', '/api/orders', { token: u.token, cuerpo: pedidoDe(p) }), 201).order; ok(await pedir('PATCH', `/api/admin/orders/${soporte.id}/status`, { token: a.token, cuerpo: { status: 'preparing' } }));
     const tarjeta = ok(await pedir('POST', '/api/orders', { token: u.token, cuerpo: pedidoDe(p, { payment_method: 'card' }) }), 201).order;
     ok(await pedir('POST', '/api/payments', { token: u.token, cuerpo: { order_id: tarjeta.id, payment_method: 'card', last_four: '4242' } }), 201);
-    for (const o of [auto, tarjeta]) { const n = Number((await e.pool.query("SELECT count(*) FROM notifications WHERE related_order_id=$1 AND type='status_changed'", [o.id])).rows[0].count); comprobar(n === 1, `${n} avisos de confirmacion`); }
+    for (const o of [auto, soporte, tarjeta]) { const n = Number((await e.pool.query("SELECT count(*) FROM notifications WHERE related_order_id=$1 AND type='status_changed'", [o.id])).rows[0].count); comprobar(n === 1, `${n} avisos de confirmacion`); }
     return [true, '6 avisos y 6 correos'];
   }],
   ['F10', 'Panel de administrador: usuarios, pedidos con nombre, reportes y menu', async (e) => {

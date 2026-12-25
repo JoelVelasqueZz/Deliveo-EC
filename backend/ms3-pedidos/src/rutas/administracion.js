@@ -24,4 +24,7 @@ router.patch('/orders/:id/status', adminController.updateOrderStatusAdmin);
 // Confirmar el pago de una transferencia, después de ver el comprobante
 router.post('/orders/:id/confirm-payment', adminController.confirmTransferPayment);
 
+// Cerrar la devolución de una transferencia
+router.post('/orders/:id/refund', adminController.resolveRefund);
+
 module.exports = router;

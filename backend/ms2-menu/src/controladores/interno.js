@@ -9,7 +9,7 @@ const { EN_VENTA, AGOTADO, EXTRA_DISPONIBLE } = require('../servicios/productos-
 const paraPedidos = (r, cuando) => ({
   id: r.id, name: r.name, status: r.status, address: r.address, city: r.city,
   commission_rate: Number(r.commission_rate), tax_rate: Number(r.tax_rate), delivery_fee: Number(r.delivery_fee), min_order: Number(r.min_order),
-  minutos: minutosDe(r),
+  minutos: minutosDe(r), minutos_extra: minutosDe(r) - r.prep_minutes,
   motivo: cuando ? motivoSinProgramar(r, r.hours, cuando) : estadoActual(r, r.hours).reason
 });
 

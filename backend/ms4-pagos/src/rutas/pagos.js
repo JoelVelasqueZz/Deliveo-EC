@@ -13,6 +13,9 @@ router.use(authMiddleware);
 // Procesar pago
 router.post('/', paymentController.processPayment);
 
+// Propina después de la entrega
+router.post('/tip', paymentController.payTip);
+
 // Obtener pago por order ID
 router.get('/order/:orderId', paymentController.getPaymentByOrderId);
 

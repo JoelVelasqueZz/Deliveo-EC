@@ -1,8 +1,12 @@
 const pool = require('../configuracion/base-de-datos');
-const { cambiarEstado, CambioInvalido, responderError, revisarCambioDeAdmin, datosDePago } = require('../servicios/estados');
-const { guardarEvento } = require('../servicios/eventos');
+const { CambioInvalido, responderError, datosDePago, aprobarPago } = require('../servicios/estados');
+const { avanzarComoSoporte } = require('../servicios/atencion');
+const { guardarEvento, enviarPendientes } = require('../servicios/eventos');
+const { anotarCambio } = require('../servicios/eventos-vivo');
+const { notificar } = require('../servicios/avisos');
+const { paraAdmin } = require('../servicios/vistas');
 const { conPersonas } = require('../servicios/usuarios');
-const { pedir, responderFallo } = require('../servicios/interno');
+const { pedir, responderFallo, esUuid } = require('../servicios/interno');
 const comprobantes = require('../servicios/comprobantes');
 
 // ============================================
@@ -19,7 +23,7 @@ const getDashboardStats = async (req, res) => {
 
     // 2. Pedidos pendientes
     const pendingOrdersResult = await pool.query(
-      "SELECT COUNT(*) as total FROM orders WHERE status = 'pending'"
+      "SELECT COUNT(*) as total FROM orders WHERE status IN ('pending', 'placed')"
     );
     const pendingOrders = parseInt(pendingOrdersResult.rows[0].total);
 
@@ -74,19 +78,7 @@ const getDashboardStats = async (req, res) => {
 // ============================================
 const getAllOrders = async (req, res) => {
   try {
-    const { status, search, dateFrom, dateTo, limit = 50, offset = 0 } = req.query;
-
-    // Query principal
-    let query = `
-      SELECT
-        o.id, o.user_id, o.status, o.subtotal, o.delivery_fee, o.tax, o.total,
-        o.payment_method, o.payment_status, o.created_at, o.street, o.city, o.postal_code, o.reference,
-        o.confirmed_at, o.preparing_at, o.ready_at, o.picked_up_at, o.delivered_at,
-        o.delivery_person_id,
-        (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) as item_count
-      FROM orders o
-      WHERE 1=1
-    `;
+    const { status, search, dateFrom, dateTo, restaurant_id: restaurantId, refunds, limit = 50, offset = 0 } = req.query;
 
     let filtros = '';
     const values = [];
@@ -96,6 +88,11 @@ const getAllOrders = async (req, res) => {
     };
 
     if (status) filtrar('o.status = ?', status);
+    if (restaurantId) {
+      if (!esUuid(restaurantId)) return res.status(400).json({ error: 'Restaurante inválido' });
+      filtrar('o.restaurant_id = ?', restaurantId);
+    }
+    if (refunds === 'true') filtros += " AND o.payment_status IN ('refund_pending', 'refund_review')";
 
     // Búsqueda por número de pedido, nombre o correo del cliente
     if (search && search.trim()) {
@@ -110,26 +107,27 @@ const getAllOrders = async (req, res) => {
 
     const countResult = await pool.query(`SELECT COUNT(*) as total FROM orders o WHERE 1=1${filtros}`, values);
 
-    query += `${filtros} ORDER BY o.created_at DESC LIMIT $${values.length + 1} OFFSET $${values.length + 2}`;
     values.push(parseInt(limit), parseInt(offset));
-
-    const result = await pool.query(query, values);
+    const { rows } = await pool.query(
+      `SELECT o.*, (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id)::int AS item_count
+       FROM orders o WHERE 1=1${filtros} ORDER BY o.created_at DESC LIMIT $${values.length - 1} OFFSET $${values.length}`, values);
 
     // Agregar los nombres del cliente y del repartidor
-    const orders = await conPersonas(result.rows, {
+    const orders = await conPersonas(rows, {
       user_id: { user_name: 'name', user_email: 'email' },
       delivery_person_id: { delivery_person_name: 'name', delivery_person_phone: 'phone' }
     });
-    const ordersWithUserInfo = orders.map((order) => ({
-      ...order,
-      user_name: order.user_name ?? 'Usuario desconocido',
-      user_email: order.user_email ?? 'N/A',
-      item_count: parseInt(order.item_count)
-    }));
 
     res.json({
       success: true,
-      orders: ordersWithUserInfo,
+      orders: orders.map((o) => ({
+        ...paraAdmin(o),
+        item_count: o.item_count,
+        user_name: o.user_name ?? 'Usuario desconocido',
+        user_email: o.user_email ?? 'N/A',
+        delivery_person_name: o.delivery_person_name,
+        delivery_person_phone: o.delivery_person_phone
+      })),
       pagination: {
         total: parseInt(countResult.rows[0].total),
         limit: parseInt(limit),
@@ -146,23 +144,8 @@ const getAllOrders = async (req, res) => {
 // ACTUALIZAR ESTADO DE PEDIDO (ADMIN)
 // ============================================
 const updateOrderStatusAdmin = async (req, res) => {
-  const { status, notes } = req.body;
-
-  if (['delivering', 'delivered'].includes(status)) {
-    return res.status(400).json({
-      error: 'Solo los repartidores pueden marcar pedidos como "en camino" o "entregados". Márcalo como "Listo para Recoger"'
-    });
-  }
-  if (!['confirmed', 'preparing', 'ready', 'cancelled'].includes(status)) {
-    return res.status(400).json({ error: 'Estado inválido' });
-  }
-
   try {
-    const order = await cambiarEstado(req.params.id, status, {
-      revisar: revisarCambioDeAdmin(status),
-      por: req.user.userId,
-      notas: typeof notes === 'string' && notes.trim() ? notes.slice(0, 1000) : 'Cambio manual por administrador'
-    });
+    const order = await avanzarComoSoporte(req.params.id, req.body, req.user.userId);
     res.json({ message: 'Estado actualizado exitosamente', order });
   } catch (error) {
     responderError(res, error, 'Error al actualizar estado');
@@ -173,24 +156,66 @@ const updateOrderStatusAdmin = async (req, res) => {
 // CONFIRMAR EL PAGO DE UNA TRANSFERENCIA
 // ============================================
 // Es la única forma de que una transferencia quede pagada, y exige que haya comprobante.
+// Si el restaurante ya no puede atender el pedido, se cancela y queda como devolución pendiente.
 const confirmTransferPayment = async (req, res) => {
+  const { userId } = req.user;
   try {
-    const order = await cambiarEstado(req.params.id, 'confirmed', {
+    if (!esUuid(req.params.id)) throw new CambioInvalido(404, 'Pedido no encontrado');
+    const order = await aprobarPago(req.params.id, {
       revisar: (o) => {
         if (o.payment_method !== 'transfer') throw new CambioInvalido(400, 'Este pedido no se paga por transferencia');
         if (o.status !== 'pending' || o.pagado) throw new CambioInvalido(400, 'Este pedido ya no espera un pago');
         if (!comprobantes.existe(o.id)) throw new CambioInvalido(400, 'El cliente todavía no ha subido el comprobante');
       },
-      antes: async (client, o) => {
-        await client.query("UPDATE orders SET payment_status = 'completed', payment_confirmed_at = NOW() WHERE id = $1", [o.id]);
-        await guardarEvento(client, o.id, 'transferencia_confirmada', { ...datosDePago(o), confirmado_por: req.user.userId });
-      },
-      por: req.user.userId,
+      alPagar: (client, o) => guardarEvento(client, o.id, 'transferencia_confirmada', { ...datosDePago(o), confirmado_por: userId }),
+      por: userId,
       notas: 'Transferencia confirmada con el comprobante'
     });
-    res.json({ message: 'Pago confirmado', order });
+    res.json({
+      message: order.status === 'cancelled' ? `El pago se aprobó, pero el pedido se canceló: hay que devolver el dinero. ${order.cancel_reason}` : 'Pago confirmado',
+      order: paraAdmin(order)
+    });
   } catch (error) {
     responderError(res, error, 'Error al confirmar el pago');
+  }
+};
+
+// ============================================
+// CERRAR UNA DEVOLUCIÓN DE TRANSFERENCIA
+// ============================================
+// result: 'returned' si ya se devolvió el dinero, 'not_received' si el comprobante no correspondía a ningún pago
+const resolveRefund = async (req, res) => {
+  const { result } = req.body;
+  const { userId } = req.user;
+  const client = await pool.connect();
+  try {
+    if (!['returned', 'not_received'].includes(result)) throw new CambioInvalido(400, 'Indica si se devolvió el dinero o si nunca llegó');
+    await client.query('BEGIN');
+    const { rows: [order] } = esUuid(req.params.id) ? await client.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [req.params.id]) : { rows: [] };
+    if (!order) throw new CambioInvalido(404, 'Pedido no encontrado');
+    if (!['refund_pending', 'refund_review'].includes(order.payment_status)) throw new CambioInvalido(400, 'Este pedido no tiene una devolución pendiente');
+    if (order.payment_status === 'refund_pending' && result === 'not_received') throw new CambioInvalido(400, 'Este pago ya se había aprobado: solo queda devolverlo');
+
+    const estado = result === 'returned' ? 'refunded' : 'not_received';
+    const { rows: [cerrado] } = await client.query('UPDATE orders SET payment_status = $1 WHERE id = $2 RETURNING *', [estado, order.id]);
+    if (result === 'returned') {
+      // Si nunca se aprobó, en pagos no consta que el dinero entrara
+      if (order.payment_status === 'refund_review') {
+        await guardarEvento(client, order.id, 'transferencia_confirmada', { ...datosDePago(order), confirmado_por: userId });
+      }
+      await guardarEvento(client, order.id, 'reembolso', { estado });
+    }
+    await anotarCambio(client, cerrado, { tipo: 'refund' });
+    await client.query('COMMIT');
+    await enviarPendientes(order.id);
+    await notificar(order.user_id, 'refund', '↩️ Devolución', result === 'returned'
+      ? 'te devolvimos la transferencia' : 'revisamos el comprobante y la transferencia no llegó, así que no hay nada que devolver', order);
+    res.json({ message: result === 'returned' ? 'Devolución registrada' : 'Registrado: el dinero no llegó', order: paraAdmin(cerrado) });
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    responderError(res, error, 'Error al registrar la devolución');
+  } finally {
+    client.release();
   }
 };
 
@@ -198,5 +223,6 @@ module.exports = {
   getDashboardStats,
   getAllOrders,
   updateOrderStatusAdmin,
-  confirmTransferPayment
+  confirmTransferPayment,
+  resolveRefund
 };

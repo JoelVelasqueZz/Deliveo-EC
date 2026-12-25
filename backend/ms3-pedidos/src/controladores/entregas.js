@@ -1,33 +1,33 @@
 const pool = require('../configuracion/base-de-datos');
-const { cambiarEstado, CambioInvalido, responderError } = require('../servicios/estados');
+const { CambioInvalido, responderError } = require('../servicios/estados');
+const { avanzarReparto } = require('../servicios/reparto');
+const { comoEstan } = require('../servicios/restaurantes');
+const { anotarCambio } = require('../servicios/eventos-vivo');
+const { paraRepartidor } = require('../servicios/vistas');
 const { conPersonas } = require('../servicios/usuarios');
-const { responderFallo } = require('../servicios/interno');
+const { efectivoDe, recibosDe } = require('../servicios/efectivo');
+const { responderFallo, esUuid } = require('../servicios/interno');
 
-// Ver pedidos disponibles (estado "ready" sin asignar)
+/** Dónde recoger cada pedido. Si el menú no responde, la lista sale igual, sin la dirección del local. */
+const conLocal = async (orders) => {
+  const locales = await comoEstan(orders.map((o) => o.restaurant_id)).catch(() => new Map());
+  return orders.map((o) => {
+    const r = locales.get(o.restaurant_id);
+    return { ...o, restaurant_name: o.restaurant_name ?? r?.name ?? null, restaurant_address: r ? [r.address, r.city].filter(Boolean).join(', ') : null };
+  });
+};
+
+// Un retiro no se reparte, y nadie se lleva su propio pedido
+const DISPONIBLE = `status = 'ready' AND delivery_person_id IS NULL AND user_id IS NOT NULL AND fulfillment IS DISTINCT FROM 'pickup'`;
+
+// Ver pedidos disponibles. Del cliente, solo a dónde va: el nombre y el teléfono, al aceptarlo.
 const getAvailableOrders = async (req, res) => {
   try {
-    const result = await pool.query(`
-      SELECT
-        o.id,
-        o.created_at,
-        o.total,
-        o.street,
-        o.city,
-        o.postal_code,
-        o.reference,
-        o.ready_at,
-        o.payment_method,
-        o.user_id,
-        EXTRACT(EPOCH FROM (NOW() - COALESCE(o.ready_at, o.created_at))) / 60 AS minutes_waiting
-      FROM orders o
-      WHERE o.status = 'ready'
-        AND o.user_id IS NOT NULL
-        AND o.delivery_person_id IS NULL
-      ORDER BY o.ready_at ASC NULLS LAST, o.created_at ASC
-    `);
-
-    const orders = await conPersonas(result.rows, { user_id: { customer_name: 'name', customer_phone: 'phone' } });
-    res.json({ success: true, orders: orders.map(({ user_id, ...order }) => order) });
+    const { rows } = await pool.query(
+      `SELECT *, EXTRACT(EPOCH FROM (NOW() - COALESCE(ready_at, created_at))) / 60 AS minutes_waiting
+       FROM orders WHERE ${DISPONIBLE} AND user_id <> $1
+       ORDER BY ready_at ASC NULLS LAST, created_at ASC`, [req.user.userId]);
+    res.json({ success: true, orders: await conLocal(rows.map((o) => ({ ...paraRepartidor(o), minutes_waiting: o.minutes_waiting }))) });
   } catch (error) {
     responderFallo(res, error, 'Error al obtener pedidos disponibles');
   }
@@ -35,135 +35,130 @@ const getAvailableOrders = async (req, res) => {
 
 // Aceptar un pedido
 const acceptOrder = async (req, res) => {
+  const { orderId } = req.params;
+  const { userId } = req.user;
+  const client = await pool.connect();
   try {
-    const { orderId } = req.params;
-    const deliveryPersonId = req.user.userId;
-
+    if (!esUuid(orderId)) throw new CambioInvalido(404, 'Pedido no encontrado');
+    await client.query('BEGIN');
     // Comprobar y asignar en una sola operación: si dos repartidores aceptan a la vez, gana uno
-    const result = await pool.query(
-      `UPDATE orders
-       SET delivery_person_id = $1, accepted_at = NOW()
-       WHERE id = $2 AND status = 'ready' AND delivery_person_id IS NULL
-       RETURNING *`,
-      [deliveryPersonId, orderId]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(400).json({ error: 'Pedido no disponible o ya fue asignado' });
-    }
-
-    console.log(`✅ Pedido ${orderId} asignado al repartidor ${deliveryPersonId}`);
-    res.json({ success: true, order: result.rows[0] });
+    const { rows: [order] } = await client.query(
+      `UPDATE orders SET delivery_person_id = $1, accepted_at = NOW()
+       WHERE id = $2 AND ${DISPONIBLE} AND user_id <> $1
+       RETURNING *`, [userId, orderId]);
+    if (!order) throw new CambioInvalido(400, 'Pedido no disponible o ya fue asignado');
+    await anotarCambio(client, order, { tipo: 'assigned', paraRepartidores: true });
+    await client.query('COMMIT');
+    res.json({ success: true, order: paraRepartidor(order) });
   } catch (error) {
-    responderFallo(res, error, 'Error al aceptar pedido');
+    await client.query('ROLLBACK');
+    responderError(res, error, 'Error al aceptar pedido');
+  } finally {
+    client.release();
   }
 };
 
-// El repartidor recoge el pedido o lo entrega. Solo los suyos y en orden.
-const avanzar = (estado, previo, mensaje) => async (req, res) => {
-  const { userId } = req.user;
+const avanzar = (estado) => async (req, res) => {
   try {
-    const order = await cambiarEstado(req.params.orderId, estado, {
-      revisar: (o) => {
-        if (o.delivery_person_id !== userId || o.status !== previo) throw new CambioInvalido(404, mensaje);
-      },
-      por: userId
-    });
-    res.json({ success: true, order });
+    res.json({ success: true, order: await avanzarReparto(req.params.orderId, estado, { courierId: req.user.userId, pin: req.body.pin }) });
   } catch (error) {
     responderError(res, error, 'Error al actualizar estado');
   }
 };
-const markAsDelivering = avanzar('delivering', 'ready', 'Pedido no encontrado o no asignado a ti');
-const confirmDelivery = avanzar('delivered', 'delivering', 'Pedido no encontrado o no está en camino');
+const markAsDelivering = avanzar('delivering');
+const confirmDelivery = avanzar('delivered');
 
 // Ver entregas activas del repartidor
 const getMyDeliveries = async (req, res) => {
   try {
-    const deliveryPersonId = req.user.userId;
-
-    const result = await pool.query(`
-      SELECT o.*
-      FROM orders o
-      WHERE o.delivery_person_id = $1
-        AND o.user_id IS NOT NULL
-        AND o.status IN ('ready', 'delivering')
-      ORDER BY
-        CASE
-          WHEN o.status = 'delivering' THEN 1
-          WHEN o.status = 'ready' THEN 2
-        END,
-        o.accepted_at DESC
-    `, [deliveryPersonId]);
-
-    const deliveries = await conPersonas(result.rows, {
-      user_id: { customer_name: 'name', customer_phone: 'phone', customer_email: 'email' }
+    const { rows } = await pool.query(
+      `SELECT * FROM orders
+       WHERE delivery_person_id = $1 AND user_id IS NOT NULL AND status IN ('ready', 'delivering')
+       ORDER BY (status = 'delivering') DESC, accepted_at DESC`, [req.user.userId]);
+    const deliveries = await conPersonas(rows, { user_id: { customer_name: 'name', customer_phone: 'phone' } });
+    res.json({
+      success: true,
+      deliveries: await conLocal(deliveries.map((o) => ({ ...paraRepartidor(o), customer_name: o.customer_name, customer_phone: o.customer_phone })))
     });
-    res.json({ success: true, deliveries });
   } catch (error) {
     responderFallo(res, error, 'Error al obtener entregas');
   }
 };
 
+// Lo que gana por un pedido. Los anteriores a la sesión 5 no guardaron cuánto era para él.
+const GANADO = 'COALESCE(courier_fee + tip_amount + tip_after_amount, 0)';
+
 // Historial de entregas del repartidor
 const getDeliveryHistory = async (req, res) => {
   try {
-    const deliveryPersonId = req.user.userId;
+    const { userId } = req.user;
     const { startDate, endDate } = req.query;
-
-    let query = `
-      SELECT
-        o.id,
-        o.total,
-        o.delivered_at,
-        o.accepted_at,
-        o.user_id,
-        EXTRACT(EPOCH FROM (o.delivered_at - o.accepted_at)) / 60 AS delivery_time_minutes
-      FROM orders o
-      WHERE o.delivery_person_id = $1
-        AND o.user_id IS NOT NULL
-        AND o.status = 'delivered'
-    `;
-
-    const params = [deliveryPersonId];
-
-    if (startDate && endDate) {
-      query += ` AND o.delivered_at >= $2::date AND o.delivered_at < $3::date + 1`;
-      params.push(startDate, endDate);
-    }
-
-    query += ` ORDER BY o.delivered_at DESC LIMIT 50`;
-
-    const result = await pool.query(query, params);
-
-    // Estadísticas del día
-    const statsResult = await pool.query(`
-      SELECT
-        COUNT(*) as total_deliveries,
-        COALESCE(SUM(total), 0) as total_earned,
-        COALESCE(AVG(EXTRACT(EPOCH FROM (delivered_at - accepted_at)) / 60), 0) as avg_delivery_time
-      FROM orders
-      WHERE delivery_person_id = $1
-        AND status = 'delivered'
-        AND delivered_at >= CURRENT_DATE
-    `, [deliveryPersonId]);
-
-    const history = await conPersonas(result.rows, { user_id: { customer_name: 'name' } });
+    const conFechas = Boolean(startDate && endDate);
+    const [{ rows }, { rows: [stats] }] = await Promise.all([
+      pool.query(
+        `SELECT *, EXTRACT(EPOCH FROM (delivered_at - accepted_at)) / 60 AS delivery_time_minutes FROM orders
+         WHERE delivery_person_id = $1 AND user_id IS NOT NULL AND status = 'delivered'
+         ${conFechas ? 'AND delivered_at >= $2::date AND delivered_at < $3::date + 1' : ''}
+         ORDER BY delivered_at DESC LIMIT 50`, conFechas ? [userId, startDate, endDate] : [userId]),
+      pool.query(
+        `SELECT COUNT(*) AS total_deliveries, COALESCE(SUM(${GANADO}), 0) AS total_earned,
+                COALESCE(AVG(EXTRACT(EPOCH FROM (delivered_at - accepted_at)) / 60), 0) AS avg_delivery_time
+         FROM orders WHERE delivery_person_id = $1 AND status = 'delivered' AND delivered_at >= CURRENT_DATE`, [userId])
+    ]);
+    const history = await conPersonas(rows, { user_id: { customer_name: 'name' } });
     res.json({
       success: true,
-      history: history.map(({ user_id, ...entrega }) => entrega),
-      stats: statsResult.rows[0]
+      history: history.map((o) => ({ ...paraRepartidor(o), customer_name: o.customer_name, delivery_time_minutes: o.delivery_time_minutes })),
+      stats
     });
   } catch (error) {
     responderFallo(res, error, 'Error al obtener historial');
   }
 };
 
+// Ganancias (envío y propinas) y el efectivo que cobró y debe entregar a la plataforma
+const getEarnings = async (req, res) => {
+  try {
+    const { userId } = req.user;
+    const [{ rows: [ganancias] }, { rows: dias }, efectivo, recibos] = await Promise.all([
+      pool.query(
+        `SELECT COALESCE(SUM(${GANADO}) FILTER (WHERE delivered_at >= CURRENT_DATE), 0) AS today,
+                COALESCE(SUM(${GANADO}) FILTER (WHERE delivered_at >= date_trunc('week', CURRENT_DATE)), 0) AS week,
+                COALESCE(SUM(${GANADO}), 0) AS total,
+                COALESCE(SUM(courier_fee), 0) AS fees, COALESCE(SUM(tip_amount + tip_after_amount), 0) AS tips,
+                COUNT(*)::int AS deliveries
+         FROM orders WHERE delivery_person_id = $1 AND status = 'delivered' AND fulfillment IS NOT NULL`, [userId]),
+      pool.query(
+        `SELECT TO_CHAR(delivered_at, 'YYYY-MM-DD') AS date, COUNT(*)::int AS deliveries, SUM(courier_fee) AS fees, SUM(tip_amount + tip_after_amount) AS tips
+         FROM orders WHERE delivery_person_id = $1 AND status = 'delivered' AND fulfillment IS NOT NULL
+         GROUP BY 1 ORDER BY 1 DESC LIMIT 14`, [userId]),
+      efectivoDe(userId),
+      recibosDe(userId)
+    ]);
+    res.json({ success: true, earnings: ganancias, days: dias, cash: efectivo, receipts: recibos });
+  } catch (error) {
+    responderFallo(res, error, 'Error al obtener tus ganancias');
+  }
+};
+
+// Última posición conocida. Solo se guarda: el mapa llegará con las apps.
+const updateLocation = async (req, res) => {
+  const { latitude, longitude, accuracy_meters: precision = null } = req.body;
+  const entre = (n, minimo, maximo) => typeof n === 'number' && n >= minimo && n <= maximo;
+  if (!entre(latitude, -90, 90) || !entre(longitude, -180, 180) || (precision !== null && !entre(precision, 0, 1e6))) {
+    return res.status(400).json({ error: 'La ubicación no es válida' });
+  }
+  try {
+    await pool.query(
+      `INSERT INTO courier_locations (courier_id, latitude, longitude, accuracy_meters) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (courier_id) DO UPDATE SET latitude = $2, longitude = $3, accuracy_meters = $4, updated_at = NOW()`,
+      [req.user.userId, latitude, longitude, precision]);
+    res.json({ success: true });
+  } catch (error) {
+    responderFallo(res, error, 'Error al guardar la ubicación');
+  }
+};
+
 module.exports = {
-  getAvailableOrders,
-  acceptOrder,
-  markAsDelivering,
-  confirmDelivery,
-  getMyDeliveries,
-  getDeliveryHistory
+  getAvailableOrders, acceptOrder, markAsDelivering, confirmDelivery, getMyDeliveries, getDeliveryHistory, getEarnings, updateLocation
 };
