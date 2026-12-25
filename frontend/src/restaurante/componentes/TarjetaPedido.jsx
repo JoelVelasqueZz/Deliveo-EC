@@ -18,7 +18,7 @@ function TarjetaPedido({ order: o, ahora, ocupado, onAceptar, onRechazar, onList
           <h3>{numeroDe(o)} · {o.customer_name}</h3>
           <p>{esRetiro(o) ? '🏪 Retira en el local' : '🛵 A domicilio'} · {hora(o.placed_at ?? o.created_at)}</p>
         </div>
-        {cuenta ? <span className={`countdown ${queda < 180000 ? 'urgent' : ''}`} title="Tiempo para responder">{cuenta}</span>
+        {cuenta ? <span className={`order-countdown ${queda < 180000 ? 'urgent' : ''}`} title="Tiempo para responder">{cuenta}</span>
           : <span className={`badge ${estado.clase}`}>{estado.emoji} {estado.texto}</span>}
       </header>
 

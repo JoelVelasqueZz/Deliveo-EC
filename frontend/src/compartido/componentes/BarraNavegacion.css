@@ -454,8 +454,8 @@
 }
 
 /* Un nombre largo no debe ensanchar la barra */
-.profile-name {
-  max-width: 8rem;
+.navbar-user {
+  max-width: 9rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

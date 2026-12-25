@@ -3,7 +3,7 @@ function Opciones({ nombre, etiqueta, opciones, valor, onCambiar }) {
   return (
     <div className="option-grid" role="radiogroup" aria-label={etiqueta}>
       {opciones.map((o) => (
-        <label key={o.valor} className={`payment-option option-card ${valor === o.valor ? 'active' : ''} ${o.desactivada ? 'disabled' : ''}`}>
+        <label key={o.valor} className={`payment-option checkout-option ${valor === o.valor ? 'active' : ''} ${o.desactivada ? 'disabled' : ''}`}>
           <input type="radio" name={nombre} value={o.valor} checked={valor === o.valor} disabled={o.desactivada} onChange={() => onCambiar(o.valor)} />
           <div className="payment-info">
             <span className="payment-icon">{o.emoji}</span>
