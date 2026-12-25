@@ -1,3 +1,5 @@
+> **Documento histórico.** Describe la primera versión de la app, con entrega por QR y EmailJS, que ya no existen. Cómo funciona hoy está en el [README](../README.md).
+
 # Guia de Gestion de Calidad — Sistema Comida Online
 
 ---
