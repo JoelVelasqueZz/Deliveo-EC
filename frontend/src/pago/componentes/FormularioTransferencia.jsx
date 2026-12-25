@@ -3,6 +3,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { orderService } from '../../pedidos/api/pedidos';
 import Icono from '../../compartido/componentes/Icono';
 import Mensaje from '../../compartido/componentes/Mensaje';
+import { copiarTexto } from '../../compartido/utilidades/navegador';
 import './FormularioTransferencia.css';
 
 const TIPOS = ['image/jpeg', 'image/png', 'application/pdf'];
@@ -23,13 +24,9 @@ const FormularioTransferencia = ({ amount, orderId, hasReceipt, onUploaded }) =>
   const total = amount.toFixed(2);
 
   const handleCopy = async (text, field) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(field);
-      setTimeout(() => setCopied(''), 2000);
-    } catch (err) {
-      console.error('No se pudo copiar:', err?.message);
-    }
+    if (!await copiarTexto(text)) return;
+    setCopied(field);
+    setTimeout(() => setCopied(''), 2000);
   };
 
   const handleFileUpload = async (e) => {

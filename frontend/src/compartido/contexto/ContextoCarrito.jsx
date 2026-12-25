@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { useAuth } from './ContextoAutenticacion';
 import ModalConfirmacion from '../componentes/ModalConfirmacion';
+import { nuevoId } from '../utilidades/navegador';
 
 const ContextoCarrito = createContext();
 
@@ -77,7 +78,7 @@ export const CartProvider = ({ children }) => {
   };
 
   const agregar = (product, quantity, extras) => {
-    const cartItemId = crypto.randomUUID();
+    const cartItemId = nuevoId();
     setCartItems((prevItems) => {
       const esElMismo = (item) => item.id === product.id && claveExtras(item.extras) === claveExtras(extras);
       if (prevItems.some(esElMismo)) {
@@ -122,7 +123,7 @@ export const CartProvider = ({ children }) => {
   };
 
   /** Pone estos productos en lugar de lo que haya. Lo usa "Pedir de nuevo". */
-  const replaceCart = (items) => setCartItems(() => items.map((item) => ({ ...item, cartItemId: crypto.randomUUID() })));
+  const replaceCart = (items) => setCartItems(() => items.map((item) => ({ ...item, cartItemId: nuevoId() })));
 
   // Calcular totales
   const getCartTotal = () => {

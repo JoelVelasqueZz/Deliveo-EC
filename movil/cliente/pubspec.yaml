@@ -1,0 +1,26 @@
+name: cliente
+description: "Deliveo EC para pedir comida"
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.2
+  flutter: ">=3.44.0"
+
+dependencies:
+  compartido:
+    path: ../compartido
+  file_selector: ^1.1.0
+  flutter:
+    sdk: flutter
+  image_picker: ^1.2.4
+  url_launcher: ^6.3.3
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  http: ^1.6.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: false

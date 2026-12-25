@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link, useSearchParams } from 'react-router-dom';
 import { inicioDe } from '../../compartido/utilidades/inicio';
+import { puedeUsarGoogle } from '../../compartido/utilidades/navegador';
 import { useAuth } from '../../compartido/contexto/ContextoAutenticacion';
 import twoFactorService from '../api/dos-pasos';
 import totpService from '../api/totp';
@@ -184,8 +185,10 @@ function IniciarSesion() {
         <button type="submit" disabled={loading} className="btn btn-primary btn-lg btn-block">{loading ? 'Entrando...' : 'Entrar'}</button>
         <Link to="/forgot-password" className="acceso-olvido">¿Olvidaste tu contraseña?</Link>
       </form>
-      <p className="acceso-o">o</p>
-      <button type="button" onClick={handleGoogleLogin} className="btn btn-outline btn-lg btn-block"><FcGoogle size={22} /> Continuar con Google</button>
+      {puedeUsarGoogle() && <>
+        <p className="acceso-o">o</p>
+        <button type="button" onClick={handleGoogleLogin} className="btn btn-outline btn-lg btn-block"><FcGoogle size={22} /> Continuar con Google</button>
+      </>}
     </Acceso>
   );
 }

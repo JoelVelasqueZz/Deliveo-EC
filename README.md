@@ -6,7 +6,7 @@
 
 Plataforma de pedidos de comida con varios restaurantes. Un pedido pasa por cuatro cuentas: el cliente pide, el restaurante lo acepta y lo prepara, el repartidor lo entrega y el administrador controla la plataforma y su comisión.
 
-> **Proyecto académico. Datos de ejemplo, sin relación con negocios reales.** Los pagos, reembolsos, comisiones y liquidaciones son simulados: no se mueve dinero. Las fotos de comida están hechas con inteligencia artificial.
+> **Proyecto académico. Datos de ejemplo, sin relación con negocios reales.** Los pagos, reembolsos, comisiones y liquidaciones son simulados: no se mueve dinero. Las fotos de comida están hechas con inteligencia artificial, salvo unas pocas de Pexels: [origen y licencias](documentos/creditos-imagenes.md).
 
 ![Portada de Deliveo EC, con un ceviche y la comanda de un pedido](documentos/capturas/inicio.webp)
 
@@ -26,6 +26,8 @@ El pedido se dibuja como una comanda de cocina, la misma en las cuatro cuentas:
 ![La página de un restaurante, el seguimiento, la cocina y las entregas en un celular](documentos/capturas/celular.webp)
 
 ![Reporte de ventas del administrador](documentos/capturas/reportes.webp)
+
+En Android, el cliente y el repartidor tienen además su propia app, hecha en Flutter: [cómo instalarlas](movil/README.md).
 
 ## Probarla con Docker
 
@@ -139,6 +141,20 @@ Start-Process cmd -ArgumentList '/k npm run dev' -WorkingDirectory frontend
 La web queda en <http://localhost:5173>. Los clientes se registran ahí. Para tener otro repartidor, registra una cuenta y cámbiale el rol desde el panel de administrador, en Usuarios.
 
 Para apagar todo, cierra esas ventanas.
+
+### Usarla en el wifi de casa
+
+En Windows, con los pasos 1 a 4 hechos, abre `iniciar-deliveo.bat` con doble clic. Enciende los servicios y la web, y muestra la dirección para entrar desde un celular u otra computadora del mismo wifi. Para apagarlos, cierra esa ventana o abre `detener-deliveo.bat`, que solo apaga lo que encendió el otro.
+
+- A la red solo salen la web (5173) y el gateway (3000). Los demás servicios escuchan en `127.0.0.1`.
+- Solo se abre si Windows tiene el wifi como **red privada**. En una red pública no enciende nada y explica cómo cambiarlo.
+- El firewall debe dejar entrar a esos dos puertos. En PowerShell como administrador:
+
+  ```powershell
+  New-NetFirewallRule -DisplayName 'Deliveo EC en casa' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 3000,5173 -Profile Private -RemoteAddress LocalSubnet
+  ```
+
+- Va sin HTTPS: úsalo solo en un wifi de confianza. Entrar con Google solo funciona desde `http://localhost:5173`, en la misma computadora.
 
 ## Probar un pedido completo
 

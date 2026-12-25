@@ -6,6 +6,7 @@ const passport = require('../configuracion/passport');
 const { isAdmin } = require('../intermediarios/verificar-rol');
 const googleController = require('../controladores/google');
 const { exigirUuid } = require('../servicios/interno');
+const { leerApp, vueltaConError } = require('../servicios/apps');
 
 exigirUuid(router, 'userId');
 // ============================================
@@ -54,10 +55,21 @@ router.get('/admin/users', authMiddleware, isAdmin, authController.getAllUsers);
 // Obtener conteo de usuarios (para admin)
 router.get('/admin/users-count', authMiddleware, isAdmin, authController.getUsersCount);
 
+// Quién empezó: la web, o una app del celular que manda su nombre y su reto. Una app desconocida no llega a Google.
+router.get('/google', (req, res, next) => {
+  req.deApp = leerApp(req.query);
+  if (req.deApp === false) return res.redirect(vueltaConError(null, 'google_auth_failed'));
+  next();
+});
+router.get('/google/callback', (req, res, next) => {
+  req.deApp = passport.appDeLaVuelta(req);
+  next();
+});
+
 // Sin credenciales de Google se vuelve al inicio de sesión con un aviso
-router.use('/google', (req, res, next) => {
-  if (passport.googleActivo || req.method !== 'GET') return next();
-  res.redirect(`${process.env.FRONTEND_URL}/login?error=google_no_configurado`);
+router.get(['/google', '/google/callback'], (req, res, next) => {
+  if (passport.googleActivo) return next();
+  res.redirect(vueltaConError(req.deApp, 'google_no_configurado'));
 });
 
 // Ruta para iniciar autenticación con Google
@@ -71,14 +83,13 @@ router.get(
 // Callback de Google
 router.get(
   '/google/callback',
-  passport.authenticate('google', {
+  (req, res, next) => passport.authenticate('google', {
     session: false,
-    failureRedirect: `${process.env.FRONTEND_URL}/login?error=google_auth_failed`,
-  }),
+    failureRedirect: vueltaConError(req.deApp, 'google_auth_failed'),
+  })(req, res, next),
   googleController.callback
 );
 
-// Cambiar el código de un solo uso por la sesión
 router.post('/google/exchange', googleController.exchange);
 
 module.exports = router;

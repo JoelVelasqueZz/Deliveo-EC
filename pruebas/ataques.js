@@ -3,26 +3,31 @@ const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const crypto = require('crypto');
 const T = require('./entorno');
 const { pedir, crearUsuario, crearProducto, crearPedido, crearPago, crearCupon, pedidoDe, PUERTOS, CLAVE } = T;
 
 const directo = (servicio, ruta) => `http://127.0.0.1:${PUERTOS[servicio]}${ruta}`;
 const fila = async (e, tabla, id) => (await e.pool.query(`SELECT * FROM ${tabla} WHERE id=$1`, [id])).rows[0];
 
+const retoDe = (verificador) => crypto.createHash('sha256').update(verificador).digest('base64url');
+
 // Recorre el inicio con Google como lo haria un navegador. Devuelve la URL final del frontend.
-async function entrarConGoogle(perfil, { sinState = false } = {}) {
+// Con "app" y "reto", como lo hace una app del celular.
+async function entrarConGoogle(perfil, { sinState = false, app, reto } = {}) {
   T.google.perfil = { email_verified: true, ...perfil };
   const visitadas = [];
   const galletas = {};
   const cab = () => (Object.keys(galletas).length ? { Cookie: Object.entries(galletas).map(([k, v]) => `${k}=${v}`).join('; ') } : {});
   const guardar = (r) => r.cabeceras.getSetCookie().forEach((c) => { const [k, v] = c.split(';')[0].split('='); galletas[k] = v; });
-  let destino = `${T.GW}/api/auth/google`;
+  let destino = `${T.GW}/api/auth/google${app ? `?${new URLSearchParams({ app, ...(reto && { reto }) })}` : ''}`;
   while (!destino.includes('/auth?')) {
     visitadas.push(destino);
     const r = await pedir('GET', destino, { cabeceras: cab() });
     guardar(r);
     destino = r.cabeceras.get('location');
     if (!destino) throw new Error('Google no redirige: ' + r.estado + r.texto);
+    if (!destino.startsWith('http') || destino.startsWith(T.FRONTEND)) return { final: destino, visitadas }; // no llego a Google
   }
   const state = new URL(destino).searchParams.get('state');
   if (sinState) Object.keys(galletas).forEach((k) => delete galletas[k]);
@@ -207,6 +212,25 @@ const ataques = [
     const v = await crearUsuario(e);
     const g = await entrarConGoogle({ sub: 'g-5e', name: 'G', email: v.email, email_verified: false });
     return [!g.final.includes('/login?error='), g.final.split('?')[0].replace(/#.*/, '')];
+  }],
+  ['5f', 'Que Google devuelva el codigo a una app que no es de Deliveo', async () => {
+    const finales = [];
+    for (const app of ['otra', 'ec.atacante', '__proto__', 'constructor']) finales.push((await entrarConGoogle({ sub: 'g-5f', name: 'G', email: 'g5f@prueba.invalid' }, { app, reto: retoDe('v'.repeat(43)) })).final);
+    return [finales.some((f) => !f.startsWith(`${T.FRONTEND}/login?error=`)), finales[0].replace(/=[^&]{30,}/g, '=...')];
+  }],
+  ['5g', 'Otra app del celular intercepta el codigo de Google y lo canjea', async () => {
+    const bueno = 'v'.repeat(43); const estados = [];
+    for (const con of [{}, { verificador: 'x'.repeat(43) }, { verificador: retoDe(bueno) }, { verificador: [bueno] }]) { // cada codigo admite un intento
+      const g = await entrarConGoogle({ sub: 'g-5g', name: 'G', email: 'g5g@prueba.invalid' }, { app: 'cliente', reto: retoDe(bueno) });
+      const code = new URL(g.final).searchParams.get('code'); if (!code) throw new Error('no volvio con un codigo: ' + g.final);
+      for (const cuerpo of [{ code, ...con }, { code, verificador: bueno }]) estados.push((await pedir('POST', '/api/auth/google/exchange', { cuerpo })).estado);
+    }
+    return [estados.includes(200), `HTTP ${[...new Set(estados)].join(', ')} en ${estados.length} intentos`];
+  }],
+  ['5h', 'Entrar desde una app sin el reto que protege el codigo', async () => {
+    const finales = [];
+    for (const reto of [undefined, '', 'corto', `${'a'.repeat(42)}!`]) finales.push((await entrarConGoogle({ sub: 'g-5h', name: 'G', email: 'g5h@prueba.invalid' }, { app: 'cliente', reto })).final);
+    return [finales.some((f) => /code=/.test(f)), finales[0]];
   }],
 
   // ---------- 6. Pedidos ----------
@@ -508,4 +532,4 @@ const ataques = [
   }],
 ];
 
-module.exports = { ataques, entrarConGoogle };
+module.exports = { ataques, entrarConGoogle, retoDe };

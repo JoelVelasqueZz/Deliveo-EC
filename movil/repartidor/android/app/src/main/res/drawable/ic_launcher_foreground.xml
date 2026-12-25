@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- La marca de compartido/lib/src/diseno/logo.dart, dentro de la zona que ningún lanzador recorta -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="1.75" android:scaleY="1.75" android:translateX="25.125" android:translateY="26">
+        <path android:fillColor="@color/blanco" android:pathData="M4 3h12.5C24 3 29 8.3 29 16s-5 13-12.5 13H4v-3.1a2.2 2.2 0 0 0 0-4.4v-3.3a2.2 2.2 0 0 0 0-4.4v-3.3a2.2 2.2 0 0 0 0-4.4V3Z"/>
+        <path android:fillColor="@color/maracuya" android:pathData="M12 9.5h4.3c4 0 6.6 2.5 6.6 6.5s-2.6 6.5-6.6 6.5H12v-13Z"/>
+    </group>
+</vector>

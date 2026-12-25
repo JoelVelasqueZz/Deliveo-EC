@@ -14,6 +14,7 @@ import AvisoCotizacion from '../componentes/AvisoCotizacion';
 import { useCotizacion, lineasDe } from '../hooks/useCotizacion';
 import { ENTREGA } from '../../pedidos/utilidades/estado-pedido';
 import { dinero, diaYHora, mensajeDe } from '../../compartido/utilidades/formato';
+import { nuevoId } from '../../compartido/utilidades/navegador';
 import { Platos } from '../../compartido/componentes/Comanda';
 import Icono from '../../compartido/componentes/Icono';
 import Mensaje from '../../compartido/componentes/Mensaje';
@@ -179,7 +180,7 @@ function FinalizarCompra() {
       couponId: quote.coupon?.id
     };
     const key = JSON.stringify(content);
-    if (lastRequest.current.key !== key) lastRequest.current = { key, id: crypto.randomUUID?.() };
+    if (lastRequest.current.key !== key) lastRequest.current = { key, id: nuevoId() };
     try {
       // El total que está en pantalla: si ya no es ese, el servidor no crea el pedido y lo avisa
       const { order } = await orderService.createOrder({ ...content, request_id: lastRequest.current.id, expected_total: quote.total });
