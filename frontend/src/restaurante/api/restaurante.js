@@ -16,5 +16,9 @@ export const miRestaurante = {
   accept: (id, prep_minutes) => datos(api.post(`/restaurant/orders/${id}/accept`, { prep_minutes })),
   reject: (id, reason) => datos(api.post(`/restaurant/orders/${id}/reject`, { reason })),
   markReady: (id) => datos(api.post(`/restaurant/orders/${id}/ready`)),
-  deliver: (id, pin) => datos(api.post(`/restaurant/orders/${id}/deliver`, { pin }))
+  deliver: (id, pin) => datos(api.post(`/restaurant/orders/${id}/deliver`, { pin })),
+
+  getSales: (rango) => datos(api.get('/restaurant/sales', { params: rango })),
+  getSettlements: (page = 1) => datos(api.get('/restaurant/settlements', { params: { page } })),
+  getSettlement: (id) => datos(api.get(`/restaurant/settlements/${id}`))
 };

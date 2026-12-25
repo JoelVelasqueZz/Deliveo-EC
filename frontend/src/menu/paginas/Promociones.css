@@ -588,3 +588,10 @@
   background-clip: border-box !important;
   -webkit-background-clip: border-box !important;
 }
+
+.coupon-owner {
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--gray-600);
+}

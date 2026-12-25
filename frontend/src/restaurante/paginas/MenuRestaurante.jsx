@@ -1,6 +1,7 @@
 import EditorMenu from '../../compartido/componentes/EditorMenu';
 import { menuPropio } from '../../compartido/api/editor-menu';
-import './Restaurante.css';
+
+
 
 const menu = menuPropio();
 

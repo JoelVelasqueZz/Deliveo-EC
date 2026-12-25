@@ -1,6 +1,7 @@
 const pool = require('../configuracion/base-de-datos');
 const { calcularDescuento, CuponInvalido } = require('../servicios/reglas-cupon');
 const { centavos } = require('../servicios/precios');
+const { pedir } = require('../servicios/interno');
 
 const couponController = {
   /**
@@ -67,7 +68,9 @@ const couponController = {
 
       // Agregar información de disponibilidad
       // El de primera compra deja de ofrecerse a quien ya compró, salvo como "ya usado"
-      const ofrecidos = result.rows.filter(c => c.trigger_type !== 'first_purchase' || isFirstPurchase || Number(c.times_used) > 0);
+      const restaurantes = new Map(await pedir('menu', '/restaurantes').then((r) => r.restaurantes.map((x) => [x.id, x]), () => []));
+      const suspendido = (c) => restaurantes.get(c.restaurant_id)?.status === 'suspended';
+      const ofrecidos = result.rows.filter(c => !suspendido(c)).filter(c => c.trigger_type !== 'first_purchase' || isFirstPurchase || Number(c.times_used) > 0);
       const couponsWithStatus = ofrecidos.map(coupon => {
         const timesUsed = parseInt(coupon.times_used) || 0;
         const usesRemaining = parseInt(coupon.uses_remaining) || 0;
@@ -85,6 +88,7 @@ const couponController = {
 
         return {
           ...coupon,
+          restaurant_name: restaurantes.get(coupon.restaurant_id)?.name ?? null,
           times_used: timesUsed,
           uses_remaining: usesRemaining,
           is_exhausted: isExhausted,

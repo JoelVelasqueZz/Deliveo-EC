@@ -3,6 +3,7 @@ import { miRestaurante } from '../api/restaurante';
 import EstadoDelLocal from '../componentes/EstadoDelLocal';
 import EditorHorario from '../componentes/EditorHorario';
 import { dinero, mensajeDe } from '../../compartido/utilidades/formato';
+import '../../compartido/estilos/paneles.css';
 import './Restaurante.css';
 
 const aFormulario = (r) => ({ description: r.description ?? '', address: r.address ?? '', city: r.city ?? '', min_order: r.min_order.toFixed(2), prep_minutes: String(r.base_prep_minutes) });
@@ -50,7 +51,7 @@ function AjustesRestaurante() {
   );
 
   return (
-    <div className="restaurant-panel">
+    <div className="panel-page">
       <div className="container container-6xl">
         <div className="admin-header">
           <div>

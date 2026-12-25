@@ -8,7 +8,8 @@ import './BarraNavegacion.css';
 // Quien trabaja en la app ve lo suyo; el cliente y el administrador, lo de pedir
 const ENLACES = {
   delivery: [['/delivery/available-orders', '📦 Disponibles'], ['/delivery/my-deliveries', '🚚 Mis Entregas'], ['/delivery/earnings', '💰 Ganancias']],
-  restaurant: [['/restaurant/orders', '📋 Pedidos'], ['/restaurant/menu', '📖 Mi menú'], ['/restaurant/settings', '⚙️ Horario y datos']]
+  restaurant: [['/restaurant/orders', '📋 Pedidos'], ['/restaurant/menu', '📖 Menú'], ['/restaurant/sales', '💵 Ventas'],
+    ['/restaurant/coupons', '🎟️ Cupones'], ['/restaurant/reviews', '⭐ Reseñas'], ['/restaurant/settings', '⚙️ Horario']]
 };
 
 function BarraNavegacion() {
@@ -91,7 +92,7 @@ function BarraNavegacion() {
           </button>
 
           {/* Menú desktop y móvil con animaciones */}
-          <div className={`navbar-menu ${mobileMenuOpen ? 'mobile-open animate-slide-in-right' : ''}`}>
+          <div className={`navbar-menu ${user?.role === 'restaurant' ? 'navbar-menu-dense' : ''} ${mobileMenuOpen ? 'mobile-open animate-slide-in-right' : ''}`}>
             {/* Link al menú con indicador activo */}
             <Link
               to="/menu"

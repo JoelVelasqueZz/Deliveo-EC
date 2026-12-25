@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { miRestaurante } from '../api/restaurante';
 import { estadoDe } from '../../compartido/utilidades/estado-restaurante';
 import { diaYHora, mensajeDe } from '../../compartido/utilidades/formato';
-import Dialogo from './Dialogo';
+import Dialogo from '../../compartido/componentes/Dialogo';
 import ElegirMinutos from './ElegirMinutos';
 
 /** Si el local recibe pedidos ahora, con la pausa y la cocina ocupada. */

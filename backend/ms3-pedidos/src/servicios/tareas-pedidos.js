@@ -4,6 +4,7 @@ const pool = require('../configuracion/base-de-datos');
 const { cambiarSiSigue, NO_DISPONIBLE, HORA_PASADA, SIN_HORARIO } = require('./estados');
 const { MINUTOS_PARA_ACEPTAR, MINUTOS_ANTES } = require('./tiempos');
 const { comoEstan, restauranteDe } = require('./restaurantes');
+const { cerrarSemanas } = require('./liquidaciones');
 
 const NUEVO = 'fulfillment IS NOT NULL'; // los pedidos anteriores a la sesión 5 no se cancelan solos
 const SIN_ACEPTAR = ['pending', 'scheduled', 'placed'];
@@ -52,7 +53,7 @@ const enviarProgramados = async () => {
 /** Los avisos en vivo solo sirven para ponerse al día después de un corte breve. */
 const limpiarEventos = () => pool.query("DELETE FROM order_events WHERE created_at < NOW() - INTERVAL '1 day'");
 
-const TAREAS = [cancelarVencidos, revisarSuspendidos, enviarProgramados, limpiarEventos];
+const TAREAS = [cancelarVencidos, revisarSuspendidos, enviarProgramados, cerrarSemanas, limpiarEventos];
 let enCurso = false;
 /** Si una falla, por ejemplo porque el menú no responde, las demás siguen y esa se reintenta en un minuto. */
 const revisarPedidos = async () => {

@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { reportService } from '../api/reportes';
+import { restaurantService } from '../api/restaurantes';
 import {
   generateSalesReportPDF,
   generateProductsReportPDF,
   generateCustomersReportPDF,
   generateFinancialReportPDF,
-  generateOrdersByStatusReportPDF
+  generateOrdersByStatusReportPDF,
+  generateRestaurantsReportPDF
 } from '../utilidades/generar-pdf';
 import {
   generateSalesReportExcel,
@@ -14,6 +16,7 @@ import {
   generateCustomersReportExcel,
   generateFinancialReportExcel,
   generateOrdersByStatusExcel,
+  generateRestaurantsReportExcel,
   exportToCSV
 } from '../utilidades/generar-excel';
 import {
@@ -32,13 +35,20 @@ import {
   ResponsiveContainer
 } from 'recharts';
 import { STATUS_LABELS, localDate } from '../utilidades/estado-pedido';
+import { dinero } from '../../compartido/utilidades/formato';
 import './Reportes.css';
 
 const Reportes = () => {
   // Estados
   const [selectedReport, setSelectedReport] = useState('');
   const [loading, setLoading] = useState(false);
-  const [reportData, setReportData] = useState(null);
+  const [reportData, guardarReporte] = useState(null);
+  const [restaurants, setRestaurants] = useState([]);
+  const [restaurantId, setRestaurantId] = useState(''); // vacío: toda la plataforma
+  // El reporte recuerda de qué restaurante es, también en los archivos que se descargan
+  const setReportData = (reporte) => guardarReporte(reporte && {
+    ...reporte, filters: { ...reporte.filters, restaurant: restaurants.find((r) => r.id === restaurantId)?.name ?? 'Todos' }
+  });
   const [categories, setCategories] = useState([]);
 
   // Filtros para cada tipo de reporte
@@ -73,17 +83,11 @@ const Reportes = () => {
 
   // Cargar categorías al montar el componente
   useEffect(() => {
-    loadCategories();
+    restaurantService.getAll().then((datos) => setRestaurants(datos.restaurants)).catch((error) => console.error('Error al cargar restaurantes:', error));
   }, []);
-
-  const loadCategories = async () => {
-    try {
-      const response = await reportService.getCategories();
-      setCategories(response.categories || []);
-    } catch (error) {
-      console.error('Error al cargar categorías:', error);
-    }
-  };
+  useEffect(() => {
+    reportService.getCategories(restaurantId).then((datos) => setCategories(datos.categories || [])).catch((error) => console.error('Error al cargar categorías:', error));
+  }, [restaurantId]);
 
   // ========================================
   // GENERACIÓN RÁPIDA DE REPORTES
@@ -108,7 +112,7 @@ const Reportes = () => {
 
     setLoading(true);
     try {
-      const response = await reportService.getSalesReport(startDate, today, 'daily');
+      const response = await reportService.getSalesReport(startDate, today, 'daily', restaurantId);
       setReportData(response);
       setSelectedReport('sales');
       setSalesFilters({ startDate, endDate: today, groupBy: 'daily' });
@@ -126,7 +130,7 @@ const Reportes = () => {
 
     setLoading(true);
     try {
-      const response = await reportService.getTopProductsReport(startDate, today, 10);
+      const response = await reportService.getTopProductsReport(startDate, today, 10, null, restaurantId);
       setReportData(response);
       setSelectedReport('products');
       setProductsFilters({ startDate, endDate: today, limit: 10, categoryId: '' });
@@ -155,7 +159,8 @@ const Reportes = () => {
           response = await reportService.getSalesReport(
             salesFilters.startDate,
             salesFilters.endDate,
-            salesFilters.groupBy
+            salesFilters.groupBy,
+            restaurantId
           );
           break;
         case 'products':
@@ -163,27 +168,34 @@ const Reportes = () => {
             productsFilters.startDate,
             productsFilters.endDate,
             productsFilters.limit,
-            productsFilters.categoryId || null
+            productsFilters.categoryId || null,
+            restaurantId
           );
           break;
         case 'customers':
           response = await reportService.getCustomersReport(
             customersFilters.startDate,
             customersFilters.endDate,
-            customersFilters.type
+            customersFilters.type,
+            restaurantId
           );
           break;
         case 'financial':
           response = await reportService.getFinancialReport(
             financialFilters.month,
-            financialFilters.year
+            financialFilters.year,
+            restaurantId
           );
           break;
         case 'status':
           response = await reportService.getOrdersByStatusReport(
             statusFilters.startDate,
-            statusFilters.endDate
+            statusFilters.endDate,
+            restaurantId
           );
+          break;
+        case 'restaurants':
+          response = await reportService.getRestaurantsReport(statusFilters.startDate, statusFilters.endDate, restaurantId);
           break;
         default:
           alert('Tipo de reporte no válido');
@@ -224,6 +236,9 @@ const Reportes = () => {
         case 'status':
           generateOrdersByStatusReportPDF(reportData.data, reportData.totals, reportData.filters);
           break;
+        case 'restaurants':
+          generateRestaurantsReportPDF(reportData.data, reportData.totals, reportData.filters);
+          break;
         default:
           alert('Tipo de reporte no válido');
       }
@@ -255,6 +270,9 @@ const Reportes = () => {
           break;
         case 'status':
           generateOrdersByStatusExcel(reportData.data, reportData.totals, reportData.filters);
+          break;
+        case 'restaurants':
+          generateRestaurantsReportExcel(reportData.data, reportData.totals, reportData.filters);
           break;
         default:
           alert('Exportación a Excel no disponible para este tipo de reporte');
@@ -453,6 +471,7 @@ const Reportes = () => {
           </div>
         );
 
+      case 'restaurants':
       case 'status':
         return (
           <div className="filters-grid">
@@ -505,6 +524,8 @@ const Reportes = () => {
         return renderFinancialPreview();
       case 'status':
         return renderStatusPreview();
+      case 'restaurants':
+        return renderRestaurantsPreview();
       default:
         return null;
     }
@@ -817,6 +838,36 @@ const Reportes = () => {
     );
   };
 
+  const renderRestaurantsPreview = () => {
+    const { data, totals } = reportData;
+    const celdas = (r) => ['sales', 'discounts', 'tax', 'delivery_fees', 'total', 'commission', 'restaurant_payout', 'courier_earnings', 'platform_net']
+      .map((columna) => <td key={columna}>{dinero(r[columna])}</td>);
+    return (
+      <div className="preview-content">
+        <div className="summary-cards">
+          <div className="summary-card"><span className="summary-label">Total cobrado</span><span className="summary-value">{dinero(totals.total)}</span></div>
+          <div className="summary-card"><span className="summary-label">Comisión</span><span className="summary-value">{dinero(totals.commission)}</span></div>
+          <div className="summary-card"><span className="summary-label">Queda para la plataforma</span><span className="summary-value">{dinero(totals.platform_net)}</span></div>
+        </div>
+        <div className="table-container">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Restaurante</th><th>Pedidos</th><th>Productos</th><th>Descuentos</th><th>IVA</th><th>Envíos</th><th>Total cobrado</th>
+                <th>Comisión</th><th>Para el restaurante</th><th>Para repartidores</th><th>Para la plataforma</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.map((r) => <tr key={r.id}><td>{r.name}</td><td>{r.orders}</td>{celdas(r)}</tr>)}
+              <tr><td><strong>Total</strong></td><td>{totals.orders}</td>{celdas(totals)}</tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="text-muted">Pedidos entregados. Los anteriores a la llegada de varios restaurantes no tienen comisión ni reparto guardado: cuentan en el total cobrado y en cero en lo demás.</p>
+      </div>
+    );
+  };
+
   // ========================================
   // RENDERIZADO PRINCIPAL
   // ========================================
@@ -891,6 +942,25 @@ const Reportes = () => {
                 <option value="customers">Reporte de Clientes</option>
                 <option value="financial">Reporte Financiero</option>
                 <option value="status">Pedidos por Estado</option>
+                <option value="restaurants">Por Restaurante y Comisión</option>
+              </select>
+            </div>
+
+            <div className="form-section">
+              <label className="form-label" htmlFor="report-restaurant">Restaurante</label>
+              <select
+                id="report-restaurant"
+                className="form-select"
+                value={restaurantId}
+                disabled={loading}
+                onChange={(e) => {
+                  setRestaurantId(e.target.value);
+                  setProductsFilters({ ...productsFilters, categoryId: '' }); // las categorías son de cada restaurante
+                  setReportData(null);
+                }}
+              >
+                <option value="">Todos: el reporte global</option>
+                {restaurants.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
               </select>
             </div>
 

@@ -1,12 +1,14 @@
 import api from '../../compartido/api/api';
 
+// Todos aceptan al final un restaurante; sin él, el reporte es de toda la plataforma
+
 // ============================================
 // REPORTE DE VENTAS
 // ============================================
-export const getSalesReport = async (startDate, endDate, groupBy = 'daily') => {
+export const getSalesReport = async (startDate, endDate, groupBy = 'daily', restaurantId) => {
   try {
     const response = await api.get('/reports/sales', {
-      params: { startDate, endDate, groupBy }
+      params: { startDate, endDate, groupBy, restaurant_id: restaurantId || undefined }
     });
     return response.data;
   } catch (error) {
@@ -18,9 +20,9 @@ export const getSalesReport = async (startDate, endDate, groupBy = 'daily') => {
 // ============================================
 // REPORTE DE PRODUCTOS MÁS VENDIDOS
 // ============================================
-export const getTopProductsReport = async (startDate, endDate, limit = 10, categoryId = null) => {
+export const getTopProductsReport = async (startDate, endDate, limit = 10, categoryId = null, restaurantId) => {
   try {
-    const params = { startDate, endDate, limit };
+    const params = { startDate, endDate, limit, restaurant_id: restaurantId || undefined };
     if (categoryId) params.categoryId = categoryId;
 
     const response = await api.get('/reports/top-products', {
@@ -36,10 +38,10 @@ export const getTopProductsReport = async (startDate, endDate, limit = 10, categ
 // ============================================
 // REPORTE DE CLIENTES
 // ============================================
-export const getCustomersReport = async (startDate, endDate, type = 'all') => {
+export const getCustomersReport = async (startDate, endDate, type = 'all', restaurantId) => {
   try {
     const response = await api.get('/reports/customers', {
-      params: { startDate, endDate, type }
+      params: { startDate, endDate, type, restaurant_id: restaurantId || undefined }
     });
     return response.data;
   } catch (error) {
@@ -51,10 +53,10 @@ export const getCustomersReport = async (startDate, endDate, type = 'all') => {
 // ============================================
 // REPORTE FINANCIERO
 // ============================================
-export const getFinancialReport = async (month, year) => {
+export const getFinancialReport = async (month, year, restaurantId) => {
   try {
     const response = await api.get('/reports/financial', {
-      params: { month, year }
+      params: { month, year, restaurant_id: restaurantId || undefined }
     });
     return response.data;
   } catch (error) {
@@ -66,10 +68,10 @@ export const getFinancialReport = async (month, year) => {
 // ============================================
 // REPORTE DE PEDIDOS POR ESTADO
 // ============================================
-export const getOrdersByStatusReport = async (startDate, endDate) => {
+export const getOrdersByStatusReport = async (startDate, endDate, restaurantId) => {
   try {
     const response = await api.get('/reports/orders-by-status', {
-      params: { startDate, endDate }
+      params: { startDate, endDate, restaurant_id: restaurantId || undefined }
     });
     return response.data;
   } catch (error) {
@@ -79,11 +81,26 @@ export const getOrdersByStatusReport = async (startDate, endDate) => {
 };
 
 // ============================================
+// REPORTE POR RESTAURANTE
+// ============================================
+export const getRestaurantsReport = async (startDate, endDate, restaurantId) => {
+  try {
+    const response = await api.get('/reports/restaurants', {
+      params: { startDate, endDate, restaurant_id: restaurantId || undefined }
+    });
+    return response.data;
+  } catch (error) {
+    console.error('Error al obtener reporte por restaurante:', error);
+    throw error.response?.data || error;
+  }
+};
+
+// ============================================
 // OBTENER CATEGORÍAS (para filtros)
 // ============================================
-export const getCategories = async () => {
+export const getCategories = async (restaurantId) => {
   try {
-    const response = await api.get('/reports/categories');
+    const response = await api.get('/reports/categories', { params: { restaurant_id: restaurantId || undefined } });
     return response.data;
   } catch (error) {
     console.error('Error al obtener categorías:', error);
@@ -97,5 +114,6 @@ export const reportService = {
   getCustomersReport,
   getFinancialReport,
   getOrdersByStatusReport,
+  getRestaurantsReport,
   getCategories
 };

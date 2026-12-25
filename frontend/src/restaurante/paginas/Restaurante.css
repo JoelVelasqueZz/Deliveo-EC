@@ -1,33 +1,8 @@
-/* Panel del restaurante: mismo fondo y tarjetas que el de administración */
-.restaurant-panel {
-  min-height: 100vh;
-  padding: 2rem 0;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-}
-
-.panel-card,
 .local-state {
   margin-bottom: 1.5rem;
-  padding: 1.5rem;
   background: white;
   border-radius: 12px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-}
-
-.panel-card h2 {
-  margin-bottom: 0.75rem;
-  font-size: 1.25rem;
-}
-
-.panel-card > .form-hint {
-  margin-bottom: 1rem;
-}
-
-.panel-card > .btn {
-  margin-top: 1rem;
-}
-
-.local-state {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -45,32 +20,6 @@
 .field-error {
   font-size: 0.875rem;
   color: var(--error-dark);
-}
-
-.panel-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-}
-
-.panel-tabs button {
-  padding: 0.6rem 1.25rem;
-  font-weight: 600;
-  color: white;
-  background: rgba(255, 255, 255, 0.2);
-  border: none;
-  border-radius: 999px;
-}
-
-.panel-tabs button.active {
-  color: #4c51bf;
-  background: white;
-}
-
-.panel-loading {
-  color: white;
-  text-align: center;
 }
 
 .kitchen-board {
@@ -217,15 +166,6 @@
 
 .kitchen-late {
   color: var(--error-dark);
-}
-
-.panel-pages {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  margin-top: 1rem;
 }
 
 .minutes-options {

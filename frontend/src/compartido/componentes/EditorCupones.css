@@ -1,0 +1,57 @@
+.coupon-admin {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--gray-200);
+}
+
+.coupon-admin.off .coupon-admin-value,
+.coupon-admin.off code {
+  opacity: 0.5;
+}
+
+.coupon-admin-value {
+  flex: 0 0 5.5rem;
+  padding: 0.75rem 0.25rem;
+  text-align: center;
+  color: white;
+  background: linear-gradient(135deg, #ff6b35, #f7931e);
+  border-radius: 10px;
+}
+
+.coupon-admin-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.coupon-admin code {
+  padding: 0.1rem 0.5rem;
+  font-weight: 700;
+  background: var(--gray-100);
+  border-radius: 6px;
+}
+
+.coupon-admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.coupon-first {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+@media (max-width: 700px) {
+  .coupon-admin {
+    flex-wrap: wrap;
+  }
+
+  .coupon-admin-actions {
+    width: 100%;
+  }
+}

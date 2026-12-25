@@ -329,3 +329,21 @@
     font-size: var(--text-sm);
   }
 }
+
+.dashboard-todo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  margin-bottom: 2rem;
+  padding: 1rem 1.5rem;
+  background: white;
+  border-left: 4px solid var(--warning);
+  border-radius: 12px;
+}
+
+.dashboard-todo a {
+  font-weight: 600;
+  color: var(--primary-dark);
+  text-decoration: underline;
+}

@@ -31,7 +31,7 @@ const getDashboardStats = async (req, res) => {
     const totalRevenueResult = await pool.query(
       `SELECT COALESCE(SUM(total), 0) as revenue
        FROM orders
-       WHERE status IN ('confirmed', 'preparing', 'ready', 'delivering', 'delivered')`
+       WHERE status NOT IN ('pending', 'cancelled')`
     );
     const totalRevenue = parseFloat(totalRevenueResult.rows[0].revenue);
 
@@ -54,7 +54,19 @@ const getDashboardStats = async (req, res) => {
        ORDER BY count DESC`
     );
 
+    // 7. Comisión de la plataforma por lo entregado, y lo que espera al administrador
+    const { rows: [platform] } = await pool.query(
+      `SELECT COALESCE(SUM(commission_amount), 0) AS commission, COALESCE(SUM(platform_net), 0) AS net FROM orders WHERE status = 'delivered'`
+    );
+    const { rows: [todo] } = await pool.query(
+      `SELECT (SELECT COUNT(*)::int FROM orders WHERE payment_status IN ('refund_pending', 'refund_review')) AS refunds,
+              (SELECT COUNT(*)::int FROM order_issues WHERE status = 'open') AS issues,
+              (SELECT COUNT(*)::int FROM settlements WHERE status = 'pending') AS settlements`
+    );
+
     const stats = {
+      platform,
+      todo,
       totalOrders,
       pendingOrders,
       totalRevenue: parseFloat(totalRevenue.toFixed(2)),

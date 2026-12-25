@@ -436,3 +436,19 @@
     box-shadow: var(--shadow-lg);
   }
 }
+
+/* El restaurante tiene más enlaces: se juntan antes de pasar al menú del celular */
+@media (min-width: 1025px) and (max-width: 1500px) {
+  .navbar-menu-dense {
+    gap: 0;
+  }
+
+  .navbar-menu-dense .navbar-link {
+    padding: var(--space-2);
+    font-size: var(--text-sm);
+  }
+
+  .navbar-menu-dense .profile-dropdown-trigger {
+    font-size: var(--text-sm);
+  }
+}

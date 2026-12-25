@@ -3,6 +3,8 @@ const router = express.Router();
 const panel = require('../controladores/panel-restaurante');
 const authMiddleware = require('../intermediarios/verificar-sesion');
 const { suRestaurante } = require('../intermediarios/alcance');
+const cupones = require('../controladores/cupones-gestion');
+const dinero = require('../controladores/liquidaciones');
 
 // Todo lo de aquí es del restaurante de la cuenta que entra
 router.use(authMiddleware);
@@ -14,5 +16,13 @@ router.post('/orders/:id/accept', panel.acceptOrder);
 router.post('/orders/:id/reject', panel.rejectOrder);
 router.post('/orders/:id/ready', panel.markReady);
 router.post('/orders/:id/deliver', panel.deliverPickup);
+
+router.get('/coupons', cupones.getCoupons);
+router.post('/coupons', cupones.createCoupon);
+router.patch('/coupons/:id', cupones.updateCoupon);
+
+router.get('/sales', dinero.getSales);
+router.get('/settlements', dinero.getMySettlements);
+router.get('/settlements/:id', dinero.getSettlement);
 
 module.exports = router;

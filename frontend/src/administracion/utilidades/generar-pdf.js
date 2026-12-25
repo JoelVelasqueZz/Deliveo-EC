@@ -44,7 +44,8 @@ const addReportHeader = (doc, title, filters) => {
                      key === 'limit' ? 'Límite' :
                      key === 'type' ? 'Tipo' :
                      key === 'month' ? 'Mes' :
-                     key === 'year' ? 'Año' : key;
+                     key === 'year' ? 'Año' :
+                     key === 'restaurant' ? 'Restaurante' : key;
         doc.text(`${label}: ${value}`, 14, yPos);
         yPos += 4;
       }
@@ -391,4 +392,25 @@ export const generateOrdersByStatusReportPDF = (data, totals, filters) => {
   // Descargar
   const fileName = `reporte-estados-${localDate()}.pdf`;
   doc.save(fileName);
+};
+
+// ============================================
+// REPORTE POR RESTAURANTE PDF
+// ============================================
+export const generateRestaurantsReportPDF = (data, totals, filters) => {
+  const doc = new jsPDF();
+  const startY = addReportHeader(doc, 'Reporte por Restaurante', filters);
+  const montos = (r) => [r.orders, ...['sales', 'total', 'commission', 'restaurant_payout', 'courier_earnings', 'platform_net'].map((c) => Number(r[c]).toFixed(2))];
+  autoTable(doc, {
+    startY: startY + 5,
+    head: [['Restaurante', 'Pedidos', 'Productos', 'Cobrado', 'Comisión', 'Restaurante', 'Repartidores', 'Plataforma']],
+    body: data.map((r) => [r.name, ...montos(r)]),
+    foot: [['Total', ...montos(totals)]],
+    theme: 'striped',
+    headStyles: { fillColor: [102, 126, 234], fontSize: 8 },
+    footStyles: { fillColor: [102, 126, 234], fontSize: 8 },
+    styles: { fontSize: 8, cellPadding: 2 }
+  });
+  addFooter(doc);
+  doc.save(`reporte-restaurantes-${localDate()}.pdf`);
 };

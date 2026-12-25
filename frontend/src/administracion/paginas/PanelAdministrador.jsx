@@ -10,7 +10,9 @@ function PanelAdministrador() {
     totalOrders: 0,
     pendingOrders: 0,
     totalRevenue: 0,
-    totalUsers: 0
+    totalUsers: 0,
+    commission: 0,
+    todo: {}
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -26,7 +28,9 @@ function PanelAdministrador() {
             totalOrders: data.stats.totalOrders,
             pendingOrders: data.stats.pendingOrders,
             totalRevenue: data.stats.totalRevenue,
-            totalUsers: data.stats.totalUsers
+            totalUsers: data.stats.totalUsers,
+            commission: Number(data.stats.platform.commission),
+            todo: data.stats.todo
           });
         }
       } catch (err) {
@@ -39,6 +43,13 @@ function PanelAdministrador() {
 
     loadDashboardStats();
   }, []);
+
+  const { refunds, issues, settlements } = stats.todo;
+  const pendientes = [
+    refunds > 0 && ['/admin/orders?refunds=1', `↩️ ${refunds} ${refunds === 1 ? 'transferencia por devolver' : 'transferencias por devolver'}`],
+    issues > 0 && ['/admin/issues', `📣 ${issues} ${issues === 1 ? 'reclamo por revisar' : 'reclamos por revisar'}`],
+    settlements > 0 && ['/admin/settlements', `🧾 ${settlements} ${settlements === 1 ? 'liquidación por saldar' : 'liquidaciones por saldar'}`]
+  ].filter(Boolean);
 
   if (loading) {
     return (
@@ -107,6 +118,16 @@ function PanelAdministrador() {
             </div>
           </div>
 
+          <div className="stat-card card card-elevated animate-fade-in-up animate-delay-3">
+            <div className="stat-icon stat-icon-primary">
+              🏷️
+            </div>
+            <div className="stat-content">
+              <p className="stat-label">Comisión de la Plataforma</p>
+              <p className="stat-value">${stats.commission.toFixed(2)}</p>
+            </div>
+          </div>
+
           <div className="stat-card card card-elevated animate-fade-in-up animate-delay-4">
             <div className="stat-icon stat-icon-info">
               👥
@@ -117,6 +138,13 @@ function PanelAdministrador() {
             </div>
           </div>
         </div>
+
+        {pendientes.length > 0 && (
+          <div className="dashboard-todo" role="status">
+            <strong>Te espera:</strong>
+            {pendientes.map(([ruta, texto]) => <Link key={ruta} to={ruta}>{texto}</Link>)}
+          </div>
+        )}
 
         {/* Quick Actions */}
         <div className="quick-actions animate-fade-in-up animate-delay-5">
@@ -145,6 +173,33 @@ function PanelAdministrador() {
               <div className="action-content">
                 <h3 className="action-title">Gestionar Menú</h3>
                 <p className="action-description">Agregar, editar o eliminar productos</p>
+              </div>
+              <div className="action-arrow">→</div>
+            </Link>
+
+            <Link to="/admin/coupons" className="action-card">
+              <div className="action-icon">🎟️</div>
+              <div className="action-content">
+                <h3 className="action-title">Cupones</h3>
+                <p className="action-description">De la plataforma y de cada restaurante</p>
+              </div>
+              <div className="action-arrow">→</div>
+            </Link>
+
+            <Link to="/admin/settlements" className="action-card">
+              <div className="action-icon">🧾</div>
+              <div className="action-content">
+                <h3 className="action-title">Liquidaciones</h3>
+                <p className="action-description">Restaurantes y efectivo de repartidores</p>
+              </div>
+              <div className="action-arrow">→</div>
+            </Link>
+
+            <Link to="/admin/issues" className="action-card">
+              <div className="action-icon">📣</div>
+              <div className="action-content">
+                <h3 className="action-title">Reclamos</h3>
+                <p className="action-description">Pedidos con algo que faltó o vino mal</p>
               </div>
               <div className="action-arrow">→</div>
             </Link>

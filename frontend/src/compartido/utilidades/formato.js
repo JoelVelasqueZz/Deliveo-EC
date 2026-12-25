@@ -20,5 +20,8 @@ export const dia = (fecha) => {
 export const diaYHora = (fecha) => (fecha ? `${dia(fecha)} a las ${hora(fecha)}` : '');
 export const fechaYHora = (fecha) => (fecha ? `${fechaCorta(fecha)}, ${hora(fecha)}` : '');
 
+/** El día de Ecuador como "2026-12-24", hoy o hace unos días. Es el formato de los campos de fecha y de los reportes. */
+export const diaEnEcuador = (haceDias = 0) => new Date(Date.now() - haceDias * 86400000).toLocaleDateString('en-CA', { timeZone: ZONA });
+
 /** El mensaje del servidor, si lo hay. */
 export const mensajeDe = (error, porDefecto) => error?.response?.data?.error || porDefecto;

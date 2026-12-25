@@ -1,24 +1,23 @@
 const pool = require('../configuracion/base-de-datos');
 const { pedir, responderFallo } = require('../servicios/interno');
+const { revisarRango } = require('../servicios/fechas');
+const { SUMAS_PLATAFORMA } = require('../servicios/dinero');
 
 // Los mismos estados que cuentan como ingreso en el panel principal
 const CON_INGRESO = "status NOT IN ('pending', 'cancelled')";
+// req.alcance: el restaurante elegido, o null para todos
+const deRestaurante = (n, columna = 'restaurant_id') => `($${n}::uuid IS NULL OR ${columna} = $${n})`;
 // El día final entra completo
 const enRango = (columna) => `${columna} >= $1::date AND ${columna} < $2::date + 1`;
 
-const esFecha = (valor) => /^\d{4}-\d{2}-\d{2}$/.test(valor) && !isNaN(Date.parse(valor))
-  && new Date(valor).toISOString().startsWith(valor);
-
 // Fechas de la petición, o null si ya se respondió con el error
 const leerRango = (req, res) => {
-  const { startDate, endDate } = req.query;
-  let error;
-  if (!startDate || !endDate) error = 'Se requieren fechas de inicio y fin';
-  else if (!esFecha(startDate) || !esFecha(endDate)) error = 'Las fechas no son válidas';
-  else if (startDate > endDate) error = 'La fecha de inicio no puede ser posterior a la de fin';
-  if (!error) return { startDate, endDate };
-  res.status(400).json({ error });
-  return null;
+  try {
+    return revisarRango(req.query);
+  } catch (error) {
+    res.status(error.codigo).json({ error: error.message });
+    return null;
+  }
 };
 
 // ============================================
@@ -51,10 +50,10 @@ const getSalesReport = async (req, res) => {
         COUNT(CASE WHEN status = 'delivered' THEN 1 END) as delivered_orders,
         COUNT(CASE WHEN status = 'cancelled' THEN 1 END) as cancelled_orders
       FROM orders
-      WHERE ${enRango('created_at')}
+      WHERE ${enRango('created_at')} AND ${deRestaurante(4)}
       GROUP BY TO_CHAR(created_at, $3)
       ORDER BY period DESC`,
-      [startDate, endDate, dateFormat]
+      [startDate, endDate, dateFormat, req.alcance]
     );
 
     // Calcular totales generales
@@ -116,10 +115,11 @@ const getTopProductsReport = async (req, res) => {
       WHERE o.status = 'delivered'
         AND ${enRango('o.created_at')}
         AND ($3::uuid[] IS NULL OR oi.product_id = ANY($3::uuid[]))
+        AND ${deRestaurante(5, 'o.restaurant_id')}
       GROUP BY oi.product_id, CASE WHEN oi.product_id IS NULL THEN oi.product_name END
       ORDER BY total_quantity DESC, total_revenue DESC, product_name
       LIMIT $4`,
-      [startDate, endDate, deCategoria, parseInt(limit)]
+      [startDate, endDate, deCategoria, parseInt(limit), req.alcance]
     );
 
     // Un producto que ya se borró del menú sale con el nombre que tenía al venderse
@@ -161,6 +161,28 @@ const getTopProductsReport = async (req, res) => {
 };
 
 // ============================================
+// REPORTE POR RESTAURANTE
+// ============================================
+// Lo entregado y cómo se repartió. La fila de totales se suma en la base, no a partir de las demás.
+const getRestaurantsReport = async (req, res) => {
+  try {
+    const rango = leerRango(req, res);
+    if (!rango) return;
+    const donde = `FROM orders WHERE status = 'delivered' AND ${enRango('created_at')} AND ${deRestaurante(3)}`;
+    const valores = [rango.startDate, rango.endDate, req.alcance];
+    const [filas, { rows: [totals] }, { restaurantes }] = await Promise.all([
+      pool.query(`SELECT restaurant_id AS id, ${SUMAS_PLATAFORMA} ${donde} GROUP BY restaurant_id ORDER BY total DESC`, valores),
+      pool.query(`SELECT ${SUMAS_PLATAFORMA} ${donde}`, valores),
+      pedir('menu', '/restaurantes')
+    ]);
+    const nombres = new Map(restaurantes.map((r) => [r.id, r.name]));
+    res.json({ success: true, data: filas.rows.map((f) => ({ ...f, name: nombres.get(f.id) ?? 'Restaurante eliminado' })), totals, filters: rango });
+  } catch (error) {
+    responderFallo(res, error, 'Error al generar reporte por restaurante');
+  }
+};
+
+// ============================================
 // REPORTE DE CLIENTES
 // ============================================
 const getCustomersReport = async (req, res) => {
@@ -176,8 +198,8 @@ const getCustomersReport = async (req, res) => {
       pool.query(
         `SELECT user_id, COUNT(*) as total_orders, SUM(total) as total_spent, AVG(total) as average_order, MAX(created_at) as last_order
          FROM orders
-         WHERE status = 'delivered' AND user_id IS NOT NULL AND ${enRango('created_at')}
-         GROUP BY user_id`, [startDate, endDate])
+         WHERE status = 'delivered' AND user_id IS NOT NULL AND ${enRango('created_at')} AND ${deRestaurante(3)}
+         GROUP BY user_id`, [startDate, endDate, req.alcance])
     ]);
     const porCliente = new Map(compras.rows.map(({ user_id, ...totales }) => [user_id, totales]));
     const SIN_COMPRAS = { total_orders: '0', total_spent: '0', average_order: '0', last_order: null };
@@ -233,11 +255,11 @@ const getFinancialReport = async (req, res) => {
         COUNT(*) as payment_count
       FROM orders
       WHERE status = 'delivered'
-        AND ${enRango('created_at')}
+        AND ${enRango('created_at')} AND ${deRestaurante(3)}
       GROUP BY payment_method
     `;
 
-    const result = await pool.query(query, [startDate, endDate]);
+    const result = await pool.query(query, [startDate, endDate, req.alcance]);
 
     // Calcular totales generales
     let grossRevenue = 0;
@@ -295,12 +317,12 @@ const getOrdersByStatusReport = async (req, res) => {
         COUNT(*) as count,
         COALESCE(SUM(total) FILTER (WHERE ${CON_INGRESO}), 0) as revenue
       FROM orders
-      WHERE ${enRango('created_at')}
+      WHERE ${enRango('created_at')} AND ${deRestaurante(3)}
       GROUP BY status
       ORDER BY count DESC
     `;
 
-    const countResult = await pool.query(countQuery, [startDate, endDate]);
+    const countResult = await pool.query(countQuery, [startDate, endDate, req.alcance]);
 
     // Calcular tiempo promedio de entrega
     const avgTimeQuery = `
@@ -308,10 +330,10 @@ const getOrdersByStatusReport = async (req, res) => {
         COALESCE(AVG(EXTRACT(EPOCH FROM (delivered_at - created_at))/3600), 0) as avg_delivery_hours
       FROM orders
       WHERE status = 'delivered'
-        AND ${enRango('created_at')}
+        AND ${enRango('created_at')} AND ${deRestaurante(3)}
     `;
 
-    const avgTimeResult = await pool.query(avgTimeQuery, [startDate, endDate]);
+    const avgTimeResult = await pool.query(avgTimeQuery, [startDate, endDate, req.alcance]);
 
     // Calcular totales
     const totalOrders = countResult.rows.reduce((sum, row) => sum + parseInt(row.count), 0);
@@ -346,7 +368,7 @@ const getOrdersByStatusReport = async (req, res) => {
 // ============================================
 const getCategories = async (req, res) => {
   try {
-    const { categorias } = await pedir('menu', '/categorias');
+    const { categorias } = await pedir('menu', req.alcance ? `/categorias?restaurante=${req.alcance}` : '/categorias');
     res.json({ success: true, categories: categorias });
   } catch (error) {
     responderFallo(res, error, 'Error al obtener categorías');
@@ -356,6 +378,7 @@ const getCategories = async (req, res) => {
 module.exports = {
   getSalesReport,
   getTopProductsReport,
+  getRestaurantsReport,
   getCustomersReport,
   getFinancialReport,
   getOrdersByStatusReport,

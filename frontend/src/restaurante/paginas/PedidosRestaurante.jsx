@@ -2,12 +2,13 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { miRestaurante } from '../api/restaurante';
 import EstadoDelLocal from '../componentes/EstadoDelLocal';
 import TarjetaPedido from '../componentes/TarjetaPedido';
-import Dialogo from '../componentes/Dialogo';
+import Dialogo from '../../compartido/componentes/Dialogo';
 import ElegirMinutos from '../componentes/ElegirMinutos';
 import { activarSonido, puedeSonar, timbre } from '../utilidades/sonido';
 import { useEnVivo } from '../../compartido/hooks/useEnVivo';
 import { numeroDe } from '../../pedidos/utilidades/estado-pedido';
 import { mensajeDe } from '../../compartido/utilidades/formato';
+import '../../compartido/estilos/paneles.css';
 import './Restaurante.css';
 
 const REPETIR_TIMBRE = 20000;
@@ -101,7 +102,7 @@ function PedidosRestaurante() {
   const programados = (pedidos ?? []).filter((o) => o.status === 'scheduled');
 
   return (
-    <div className="restaurant-panel">
+    <div className="panel-page">
       <div className="container container-7xl">
         <div className="admin-header">
           <div>

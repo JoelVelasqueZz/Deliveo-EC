@@ -29,5 +29,14 @@ export const adminService = {
   refundOrder: async (orderId, result) => {
     const response = await api.post(`/admin/orders/${orderId}/refund`, { result });
     return response.data;
-  }
+  },
+
+  // Lo que se debe a cada restaurante por semana
+  getSettlements: async (filtros) => (await api.get('/admin/settlements', { params: filtros })).data,
+  getSettlement: async (id) => (await api.get(`/admin/settlements/${id}`)).data,
+  paySettlement: async (id) => (await api.post(`/admin/settlements/${id}/pay`)).data,
+
+  // Efectivo de los repartidores: se salda la lista exacta de pedidos que se ve en pantalla
+  getCourierCash: async () => (await api.get('/admin/couriers/cash')).data,
+  receiveCourierCash: async (courierId, orderIds) => (await api.post(`/admin/couriers/${courierId}/cash`, { order_ids: orderIds })).data
 };

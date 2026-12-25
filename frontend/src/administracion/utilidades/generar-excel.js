@@ -25,6 +25,7 @@ export const generateSalesReportExcel = (data, totals, filters) => {
     ['REPORTE DE VENTAS'],
     [''],
     ['Filtros Aplicados:'],
+    ['Restaurante:', filters.restaurant],
     ['Fecha Inicio:', filters.startDate],
     ['Fecha Fin:', filters.endDate],
     ['Agrupación:', filters.groupBy],
@@ -78,6 +79,7 @@ export const generateProductsReportExcel = (data, totals, filters) => {
     ['REPORTE DE PRODUCTOS MÁS VENDIDOS'],
     [''],
     ['Filtros Aplicados:'],
+    ['Restaurante:', filters.restaurant],
     ['Fecha Inicio:', filters.startDate],
     ['Fecha Fin:', filters.endDate],
     ['Límite:', filters.limit],
@@ -134,6 +136,7 @@ export const generateCustomersReportExcel = (data, totals, filters) => {
     ['REPORTE DE CLIENTES'],
     [''],
     ['Filtros Aplicados:'],
+    ['Restaurante:', filters.restaurant],
     ['Fecha Inicio:', filters.startDate],
     ['Fecha Fin:', filters.endDate],
     ['Tipo:', filters.type],
@@ -251,6 +254,7 @@ export const generateOrdersByStatusExcel = (data, totals, filters) => {
     ['REPORTE DE PEDIDOS POR ESTADO'],
     [''],
     ['Filtros Aplicados:'],
+    ['Restaurante:', filters.restaurant],
     ['Fecha Inicio:', filters.startDate],
     ['Fecha Fin:', filters.endDate],
     [''],
@@ -284,6 +288,21 @@ export const generateOrdersByStatusExcel = (data, totals, filters) => {
   // Descargar
   const fileName = `reporte-pedidos-estado-${localDate()}.xlsx`;
   XLSX.writeFile(wb, fileName);
+};
+
+// ============================================
+// REPORTE POR RESTAURANTE EXCEL
+// ============================================
+export const generateRestaurantsReportExcel = (data, totals, filters) => {
+  const wb = XLSX.utils.book_new();
+  const fila = (nombre, r) => [nombre, r.orders, ...['sales', 'discounts', 'tax', 'delivery_fees', 'total', 'commission', 'restaurant_payout', 'courier_earnings', 'platform_net'].map((c) => Number(r[c]))];
+  const ws = XLSX.utils.aoa_to_sheet([
+    ['REPORTE POR RESTAURANTE'], [''], ['Desde:', filters.startDate], ['Hasta:', filters.endDate], ['Restaurante:', filters.restaurant], [''],
+    ['Restaurante', 'Pedidos', 'Productos', 'Descuentos', 'IVA', 'Envíos', 'Total cobrado', 'Comisión', 'Para el restaurante', 'Para repartidores', 'Para la plataforma'],
+    ...data.map((r) => fila(r.name, r)), fila('TOTAL', totals)
+  ]);
+  XLSX.utils.book_append_sheet(wb, ws, 'Restaurantes');
+  XLSX.writeFile(wb, `reporte-restaurantes-${localDate()}.xlsx`);
 };
 
 // ============================================

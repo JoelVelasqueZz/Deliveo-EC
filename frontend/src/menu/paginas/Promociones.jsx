@@ -121,6 +121,7 @@ function Promociones() {
                       )}
 
                       <h3>{coupon.name}</h3>
+                      <p className="coupon-owner">{coupon.restaurant_name ? `🏪 Solo en ${coupon.restaurant_name}` : coupon.user_id ? '🎁 Solo para ti' : '🌎 En todos los restaurantes'}</p>
                       <p className="coupon-description">{coupon.description}</p>
 
                       <div className="coupon-code-section">
@@ -153,7 +154,7 @@ function Promociones() {
                       </div>
 
                       <button
-                        onClick={() => navigate('/menu')}
+                        onClick={() => navigate(coupon.restaurant_id ? `/restaurants/${coupon.restaurant_id}` : '/menu')}
                         className="btn-use-coupon"
                       >
                         Usar Ahora →
@@ -185,6 +186,7 @@ function Promociones() {
                       )}
 
                       <h3>{coupon.name}</h3>
+                      <p className="coupon-owner">{coupon.restaurant_name ? `🏪 Solo en ${coupon.restaurant_name}` : coupon.user_id ? '🎁 Solo para ti' : '🌎 En todos los restaurantes'}</p>
                       <p className="coupon-description">{coupon.description}</p>
 
                       <div className="coupon-code-section">
@@ -243,6 +245,7 @@ function Promociones() {
                       </div>
 
                       <h3>{coupon.name}</h3>
+                      <p className="coupon-owner">{coupon.restaurant_name ? `🏪 Solo en ${coupon.restaurant_name}` : coupon.user_id ? '🎁 Solo para ti' : '🌎 En todos los restaurantes'}</p>
                       <p className="coupon-description">{coupon.description}</p>
 
                       <div className="coupon-code-section">

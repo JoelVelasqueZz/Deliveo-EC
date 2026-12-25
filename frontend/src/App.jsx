@@ -27,12 +27,16 @@ import GestionMenu from './administracion/paginas/GestionMenu';
 import GestionRestaurantes from './administracion/paginas/GestionRestaurantes';
 import GestionUsuarios from './administracion/paginas/GestionUsuarios';
 import Reportes from './administracion/paginas/Reportes';
+import GestionCupones from './administracion/paginas/GestionCupones';
+import Liquidaciones from './administracion/paginas/Liquidaciones';
 import PedidosDisponibles from './repartidor/paginas/PedidosDisponibles';
 import MisEntregas from './repartidor/paginas/MisEntregas';
 import Ganancias from './repartidor/paginas/Ganancias';
 import PedidosRestaurante from './restaurante/paginas/PedidosRestaurante';
 import MenuRestaurante from './restaurante/paginas/MenuRestaurante';
 import AjustesRestaurante from './restaurante/paginas/AjustesRestaurante';
+import VentasRestaurante from './restaurante/paginas/VentasRestaurante';
+import CuponesRestaurante from './restaurante/paginas/CuponesRestaurante';
 import Notificaciones from './compartido/paginas/Notificaciones';
 import EntradaGoogle from './cuenta/paginas/EntradaGoogle';
 
@@ -285,6 +289,22 @@ function AppRoutes() {
             </RutaAdministrador>
           }
         />
+        <Route
+          path="/admin/coupons"
+          element={
+            <RutaAdministrador>
+              <GestionCupones />
+            </RutaAdministrador>
+          }
+        />
+        <Route
+          path="/admin/settlements"
+          element={
+            <RutaAdministrador>
+              <Liquidaciones />
+            </RutaAdministrador>
+          }
+        />
 
         {/* Rutas de Repartidor (Solo para usuarios con rol delivery) */}
         <Route
@@ -292,6 +312,22 @@ function AppRoutes() {
           element={
             <RutaDeRol rol="delivery">
               <PedidosDisponibles />
+            </RutaDeRol>
+          }
+        />
+        <Route
+          path="/restaurant/sales"
+          element={
+            <RutaDeRol rol="restaurant">
+              <VentasRestaurante />
+            </RutaDeRol>
+          }
+        />
+        <Route
+          path="/restaurant/coupons"
+          element={
+            <RutaDeRol rol="restaurant">
+              <CuponesRestaurante />
             </RutaDeRol>
           }
         />
