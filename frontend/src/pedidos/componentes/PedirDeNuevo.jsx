@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ModalConfirmacion from '../../compartido/componentes/ModalConfirmacion';
+import Icono from '../../compartido/componentes/Icono';
 import { useCart } from '../../compartido/contexto/ContextoCarrito';
 import { orderService } from '../api/pedidos';
 import { dinero, mensajeDe } from '../../compartido/utilidades/formato';
@@ -29,7 +30,7 @@ function PedirDeNuevo({ order, className = 'btn btn-outline btn-sm' }) {
 
   return (
     <>
-      <button className={className} onClick={pedir} disabled={ocupado}>🔁 {ocupado ? 'Revisando...' : 'Pedir de nuevo'}</button>
+      <button className={className} onClick={pedir} disabled={ocupado}><Icono nombre="repetir" /> {ocupado ? 'Revisando...' : 'Pedir de nuevo'}</button>
       {aviso && (
         <ModalConfirmacion titulo={aviso.items.length > 0 ? 'Antes de llenar tu carrito' : 'No se puede repetir'} confirmar={aviso.items.length > 0 ? 'Llenar el carrito' : 'Entendido'} cancelar="Cerrar"
           onConfirmar={() => (aviso.items.length > 0 ? llenar(aviso.items) : setAviso(null))} onCancelar={() => setAviso(null)}>

@@ -1,6 +1,11 @@
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useRef } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { menuService } from '../api/menu';
+import FotoPlato from '../../compartido/componentes/FotoPlato';
+import Icono from '../../compartido/componentes/Icono';
+import Mensaje from '../../compartido/componentes/Mensaje';
+import { Cargando, Vacio } from '../../compartido/componentes/Vacio';
+import { volarAlCarrito } from '../../compartido/utilidades/volar';
 import { dinero } from '../../compartido/utilidades/formato';
 import { useCart, MAX_POR_PRODUCTO } from '../../compartido/contexto/ContextoCarrito';
 import './DetalleProducto.css';
@@ -16,6 +21,7 @@ function DetalleProducto() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [addedToCart, setAddedToCart] = useState(false);
+  const foto = useRef(null);
 
   useEffect(() => {
     const loadProduct = async () => {
@@ -54,211 +60,70 @@ function DetalleProducto() {
 
   const alRestaurante = `/restaurants/${product?.restaurant_id}`;
   const handleAddToCart = async () => {
+    if (addedToCart) return;
     if (!await addToCart(product, quantity, selectedExtras)) return;
     setAddedToCart(true);
+    volarAlCarrito(foto.current.firstChild);
     setTimeout(() => navigate(alRestaurante), 1500);
   };
 
-  if (loading) {
+  if (loading) return <Cargando texto="Cargando producto..." />;
+  if (error || !product) {
     return (
-      <div className="product-detail-loading">
-        <div className="loading-spinner loading-spinner-primary loading-spinner-xl"></div>
-        <p className="text-lg text-muted mt-4">Cargando producto...</p>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="product-detail-error">
-        <div className="error-state animate-scale-in">
-          <div className="error-icon">⚠️</div>
-          <h2 className="heading-2">{error}</h2>
-          <button
-            onClick={() => navigate('/menu')}
-            className="btn btn-primary btn-lg hover-lift mt-6"
-          >
-            Ver restaurantes
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (!product) {
-    return (
-      <div className="product-detail-error">
-        <div className="error-state animate-scale-in">
-          <div className="error-icon">🔍</div>
-          <h2 className="heading-2">Producto no encontrado</h2>
-          <button
-            onClick={() => navigate('/menu')}
-            className="btn btn-primary btn-lg hover-lift mt-6"
-          >
-            Ver restaurantes
-          </button>
-        </div>
-      </div>
+      <Vacio icono="plato" titulo={error || 'Producto no encontrado'}>
+        <Link to="/menu" className="btn btn-primary">Ver restaurantes</Link>
+      </Vacio>
     );
   }
 
   return (
-    <div className="product-detail-page">
-      <div className="container container-5xl">
-        {/* Back Button */}
-        <button
-          onClick={() => navigate(alRestaurante)}
-          className="back-button btn btn-outline-secondary hover-lift animate-fade-in-up"
-        >
-          ← {product.restaurant_name}
-        </button>
+    <div className="producto contenedor">
+      <Link to={alRestaurante} className="volver"><Icono nombre="atras" /> {product.restaurant_name}</Link>
 
-        {/* Success Alert */}
-        {addedToCart && (
-          <div className="alert alert-success animate-fade-in-down">
-            <span>✓</span>
-            <p>¡{product.name} agregado al carrito!</p>
-          </div>
-        )}
+      <div className="producto-columnas">
+        <div className="producto-foto" ref={foto}><FotoPlato src={product.image_url} nombre={product.name} tipo={product.category_name} /></div>
 
-        {/* Main Content */}
-        <div className="product-detail-layout animate-fade-in-up animate-delay-1">
-          {/* Image Section */}
-          <div className="product-image-section">
-            <div className="image-wrapper card card-elevated">
-              <img
-                src={product.image_url || '/imagenes/productos/sin-imagen.svg'}
-                alt={product.name}
-                className="product-image"
-              />
+        <div className="producto-datos">
+          <h1>{product.name}</h1>
+          <p className="producto-descripcion">{product.description}</p>
+          <p className="producto-precio">{dinero(product.price)}</p>
+          {(product.preparation_time || product.calories) && (
+            <ul className="producto-extra">
+              {product.preparation_time && <li><Icono nombre="reloj" /> {product.preparation_time} minutos de preparación</li>}
+              {product.calories && <li><Icono nombre="llama" /> {product.calories} kcal</li>}
+            </ul>
+          )}
+
+          {product.extras?.length > 0 && (
+            <fieldset className="producto-extras">
+              <legend>Extras</legend>
+              {product.extras.map((extra) => {
+                const elegido = selectedExtras.some((e) => e.id === extra.id);
+                return (
+                  <label key={extra.id} className="casilla">
+                    <input type="checkbox" checked={elegido} onChange={() => handleExtraToggle(extra)} />
+                    <span>{extra.name}</span>
+                    <strong>+{dinero(extra.price)}</strong>
+                  </label>
+                );
+              })}
+            </fieldset>
+          )}
+
+          {product.sold_out && <Mensaje tipo="warning">Agotado por hoy</Mensaje>}
+          <div className="producto-pedir">
+            <div className="cantidad">
+              <button type="button" className="btn-icon" onClick={() => setQuantity(Math.max(1, quantity - 1))} disabled={quantity <= 1} aria-label="Quitar uno"><Icono nombre="menos" /></button>
+              <output aria-label="Cantidad">{quantity}</output>
+              <button type="button" className="btn-icon" onClick={() => setQuantity(quantity + 1)} disabled={quantity >= MAX_POR_PRODUCTO} aria-label="Agregar uno"><Icono nombre="mas" /></button>
             </div>
-          </div>
-
-          {/* Info Section */}
-          <div className="product-info-section">
-            <div className="info-card card card-elevated">
-              {/* Header */}
-              <div className="product-header">
-                <h1 className="product-title heading-1">{product.name}</h1>
-                <p className="product-description text-lg text-muted">
-                  {product.description}
-                </p>
-                <div className="product-price text-gradient">
-                  ${parseFloat(product.price).toFixed(2)}
-                </div>
-              </div>
-
-              {/* Extras */}
-              {product.extras && product.extras.length > 0 && (
-                <div className="extras-section">
-                  <h3 className="section-title heading-5">
-                    <span className="section-icon">🎁</span>
-                    Extras disponibles
-                  </h3>
-                  <div className="extras-list">
-                    {product.extras.map((extra) => (
-                      <label
-                        key={extra.id}
-                        className={`extra-item ${
-                          selectedExtras.some((e) => e.id === extra.id) ? 'active' : ''
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={selectedExtras.some((e) => e.id === extra.id)}
-                          onChange={() => handleExtraToggle(extra)}
-                          className="checkbox"
-                        />
-                        <div className="extra-info">
-                          <span className="extra-name">{extra.name}</span>
-                          <span className="extra-price">+${parseFloat(extra.price).toFixed(2)}</span>
-                        </div>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Quantity */}
-              <div className="quantity-section">
-                <h3 className="section-title heading-5">
-                  <span className="section-icon">🔢</span>
-                  Cantidad
-                </h3>
-                <div className="quantity-controls">
-                  <button
-                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                    className="quantity-btn btn-gradient hover-lift"
-                    disabled={quantity <= 1}
-                  >
-                    -
-                  </button>
-                  <span className="quantity-display">{quantity}</span>
-                  <button
-                    onClick={() => setQuantity(quantity + 1)}
-                    disabled={quantity >= MAX_POR_PRODUCTO}
-                    className="quantity-btn btn-gradient hover-lift"
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-
-              {/* Total */}
-              <div className="total-section">
-                <span className="total-label">Total:</span>
-                <span className="total-value text-gradient">
-                  {dinero(calculateTotal())}
-                </span>
-              </div>
-
-              {/* Add to Cart Button */}
-              {product.sold_out && <p className="alert alert-warning">⏳ Agotado por hoy</p>}
-              {canOrder && <button
-                onClick={handleAddToCart}
-                disabled={addedToCart || product.sold_out}
-                className="btn btn-success btn-xl btn-block hover-lift"
-              >
-                {addedToCart ? (
-                  <>
-                    <span>✓</span> Agregado al carrito
-                  </>
-                ) : (
-                  <>
-                    <span>🛒</span> Agregar al carrito
-                  </>
-                )}
-              </button>}
-            </div>
+            {canOrder ? (
+              <button type="button" onClick={handleAddToCart} disabled={product.sold_out} aria-disabled={addedToCart} className={`btn btn-lg ${addedToCart ? 'btn-success' : 'btn-primary'}`}>
+                {addedToCart ? <><Icono nombre="listo" /> Agregado al carrito</> : <>Agregar al carrito <span className="numeros">{dinero(calculateTotal())}</span></>}
+              </button>
+            ) : <p className="producto-total">Total <strong>{dinero(calculateTotal())}</strong></p>}
           </div>
         </div>
-
-        {/* Additional Info */}
-        {(product.preparation_time || product.calories) && (
-          <div className="additional-info card animate-fade-in-up animate-delay-2">
-            <h3 className="info-title heading-5">Información Adicional</h3>
-            <div className="info-grid">
-              {product.preparation_time && (
-                <div className="info-item">
-                  <span className="info-icon">⏱️</span>
-                  <div className="info-content">
-                    <span className="info-label">Tiempo de preparación</span>
-                    <span className="info-value">{product.preparation_time} minutos</span>
-                  </div>
-                </div>
-              )}
-              {product.calories && (
-                <div className="info-item">
-                  <span className="info-icon">🔥</span>
-                  <div className="info-content">
-                    <span className="info-label">Calorías</span>
-                    <span className="info-value">{product.calories} kcal</span>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

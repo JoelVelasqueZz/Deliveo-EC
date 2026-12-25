@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { inicioDe } from '../../compartido/utilidades/inicio';
+import { Cargando } from '../../compartido/componentes/Vacio';
 import { useAuth } from '../../compartido/contexto/ContextoAutenticacion';
 import { authService } from '../../compartido/api/autenticacion';
 
@@ -28,55 +29,14 @@ const EntradaGoogle = () => {
         completeLogin(data);
         navigate(inicioDe(data.user), { replace: true });
       } catch (error) {
-        console.error('❌ [GoogleAuth] Error:', error.response?.data?.error || error.message);
+        console.error('[GoogleAuth] Error:', error.response?.data?.error || error.message);
         navigate('/login?error=google_auth_failed', { replace: true });
       }
     };
     entrar();
   }, [navigate, completeLogin]);
 
-  return (
-    <div style={{
-      minHeight: '100vh',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: '#f9fafb'
-    }}>
-      <div style={{ textAlign: 'center' }}>
-        {/* Loading Spinner */}
-        <div style={{
-          width: '64px',
-          height: '64px',
-          border: '4px solid #f3f4f6',
-          borderTop: '4px solid #f97316',
-          borderRadius: '50%',
-          animation: 'spin 1s linear infinite',
-          margin: '0 auto'
-        }} />
-        
-        {/* Loading Text */}
-        <p style={{
-          marginTop: '16px',
-          color: '#6b7280',
-          fontWeight: 500,
-          fontSize: '16px'
-        }}>
-          Completando autenticación con Google...
-        </p>
-      </div>
-
-      {/* CSS Animation */}
-      <style>
-        {`
-          @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-          }
-        `}
-      </style>
-    </div>
-  );
+  return <Cargando texto="Entrando con Google..." />;
 };
 
 export default EntradaGoogle;

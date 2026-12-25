@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import passwordResetService from '../api/recuperar-contrasena';
-import './acceso.css';
+import Mensaje from '../../compartido/componentes/Mensaje';
+import { Acceso, Campo } from '../componentes/Acceso';
 
 function OlvideContrasena() {
   const [email, setEmail] = useState('');
@@ -26,99 +27,21 @@ function OlvideContrasena() {
     }
   };
 
+  const volver = <Link to="/login">Volver a iniciar sesión</Link>;
+  if (success) {
+    return (
+      <Acceso titulo="Revisa tu correo" pie={volver}>
+        <Mensaje tipo="success" icono="correo"><p>Si <strong>{email}</strong> está registrado, recibirás un enlace para cambiar tu contraseña.</p></Mensaje>
+      </Acceso>
+    );
+  }
   return (
-    <div className="auth-page">
-      <div className="auth-container animate-fade-in-up">
-        <div className="auth-card card card-elevated">
-          {!success ? (
-            <>
-              {/* Header */}
-              <div className="auth-header">
-                <div className="auth-icon">🔑</div>
-                <h2 className="heading-3">Recuperar Contraseña</h2>
-                <p className="text-muted">
-                  Ingresa tu email y te enviaremos instrucciones para restablecer tu contraseña
-                </p>
-              </div>
-
-              {/* Error Alert */}
-              {error && (
-                <div className="alert alert-error animate-shake">
-                  <span>⚠️</span>
-                  <p>{error}</p>
-                </div>
-              )}
-
-              {/* Form */}
-              <form onSubmit={handleSubmit} className="auth-form">
-                <div className="form-group">
-                  <label className="label">Email</label>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                    className="input input-lg"
-                    placeholder="tu@email.com"
-                    autoComplete="email"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="btn btn-primary btn-lg btn-block hover-lift"
-                >
-                  {loading ? (
-                    <>
-                      <span className="loading-spinner loading-spinner-primary"></span>
-                      Enviando...
-                    </>
-                  ) : (
-                    'Enviar Email de Recuperación'
-                  )}
-                </button>
-              </form>
-
-              {/* Footer */}
-              <div className="auth-footer">
-                <Link to="/login" className="auth-link text-primary hover-underline">
-                  ← Volver al login
-                </Link>
-              </div>
-            </>
-          ) : (
-            <>
-              {/* Success Message */}
-              <div className="auth-header">
-                <div className="auth-icon">✅</div>
-                <h2 className="heading-3">Email Enviado</h2>
-                <p className="text-muted">
-                  Si el email <strong>{email}</strong> está registrado, recibirás instrucciones para recuperar tu contraseña.
-                </p>
-              </div>
-
-              <div className="alert alert-success">
-                <span>📧</span>
-                <p>Revisa tu bandeja de entrada y sigue las instrucciones del email.</p>
-              </div>
-
-              <div className="auth-footer">
-                <Link to="/login" className="auth-link text-primary hover-underline">
-                  ← Volver al login
-                </Link>
-              </div>
-            </>
-          )}
-        </div>
-
-        <div className="auth-back">
-          <Link to="/" className="text-muted hover-underline">
-            ← Volver al inicio
-          </Link>
-        </div>
-      </div>
-    </div>
+    <Acceso titulo="Recuperar contraseña" texto="Escribe tu correo y te enviaremos un enlace para cambiarla." error={error} pie={volver}>
+      <form onSubmit={handleSubmit}>
+        <Campo etiqueta="Correo electrónico" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="tu@correo.com" autoComplete="email" />
+        <button type="submit" disabled={loading} className="btn btn-primary btn-lg btn-block">{loading ? 'Enviando...' : 'Enviar enlace'}</button>
+      </form>
+    </Acceso>
   );
 }
 

@@ -28,20 +28,20 @@ function CuandoLlega({ restaurantId, valor, onCambiar, minutos, motivo, retiro }
   return (
     <>
       <Opciones nombre="when" etiqueta="Cuándo" valor={valor ? 'later' : 'now'} onCambiar={cambiar} opciones={[
-        { valor: 'now', emoji: '⚡', nombre: 'Lo antes posible', detalle: !valor && motivo ? motivo : minutos && !valor ? `Unos ${minutos} minutos${retiro ? ' para retirarlo' : ''}` : 'En cuanto esté listo' },
-        { valor: 'later', emoji: '🗓️', nombre: 'Programar', detalle: dias?.length === 0 ? 'No hay horas disponibles' : 'Hasta 7 días antes', desactivada: !dias?.length }
+        { valor: 'now', icono: 'reloj', nombre: 'Lo antes posible', detalle: !valor && motivo ? motivo : minutos && !valor ? `Unos ${minutos} minutos${retiro ? ' para retirarlo' : ''}` : 'En cuanto esté listo' },
+        { valor: 'later', icono: 'calendario', nombre: 'Programar', detalle: dias?.length === 0 ? 'No hay horas disponibles' : 'Hasta 7 días antes', desactivada: !dias?.length }
       ]} />
       {valor && (
-        <div className="form-row schedule-row">
+        <div className="form-row pagar-hora">
           <div className="form-group">
-            <label className="label" htmlFor="schedule-day">Día</label>
-            <select id="schedule-day" className="input input-lg" value={elegido} onChange={(e) => elegirDia(e.target.value)}>
+            <label className="form-label" htmlFor="schedule-day">Día</label>
+            <select id="schedule-day" className="form-input" value={elegido} onChange={(e) => elegirDia(e.target.value)}>
               {dias.map((d) => <option key={d.date} value={d.date}>{dia(d.times[0])}</option>)}
             </select>
           </div>
           <div className="form-group">
-            <label className="label" htmlFor="schedule-time">Hora</label>
-            <select id="schedule-time" className="input input-lg" value={valor} onChange={(e) => onCambiar(e.target.value)}>
+            <label className="form-label" htmlFor="schedule-time">Hora</label>
+            <select id="schedule-time" className="form-input" value={valor} onChange={(e) => onCambiar(e.target.value)}>
               {horas.map((h) => <option key={h} value={h}>{hora(h)}</option>)}
             </select>
           </div>

@@ -14,12 +14,12 @@ function SelectorPropina({ valor, onCambiar, conCero = true }) {
     onCambiar(Math.min(Number(texto.replace(',', '.')) || 0, MAXIMA));
   };
   return (
-    <div className="tip-options">
-      {conCero && <button type="button" className={`tip-chip ${valor === 0 && !otro ? 'active' : ''}`} onClick={() => elegir(0)}>Sin propina</button>}
+    <div className="fichas propina">
+      {conCero && <button type="button" className={`ficha ${valor === 0 && !otro ? 'active' : ''}`} onClick={() => elegir(0)}>Sin propina</button>}
       {SUGERIDAS.map((monto) => (
-        <button key={monto} type="button" className={`tip-chip ${valor === monto && !otro ? 'active' : ''}`} onClick={() => elegir(monto)}>{dinero(monto)}</button>
+        <button key={monto} type="button" className={`ficha ${valor === monto && !otro ? 'active' : ''}`} onClick={() => elegir(monto)}>{dinero(monto)}</button>
       ))}
-      <input className={`input tip-input ${otro ? 'active' : ''}`} inputMode="decimal" placeholder="Otro monto" aria-label="Otro monto de propina" value={otro} onChange={(e) => escribir(e.target.value)} />
+      <input className={`form-input ${otro ? 'active' : ''}`} inputMode="decimal" placeholder="Otro monto" aria-label="Otro monto de propina" value={otro} onChange={(e) => escribir(e.target.value)} />
     </div>
   );
 }

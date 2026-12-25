@@ -1,7 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { menuService } from '../api/menu';
 import TarjetaRestaurante from '../componentes/TarjetaRestaurante';
-import './PaginaRestaurante.css';
+import Icono from '../../compartido/componentes/Icono';
+import Mensaje from '../../compartido/componentes/Mensaje';
+import { Cargando, Vacio } from '../../compartido/componentes/Vacio';
 import './Restaurantes.css';
 
 function Restaurantes() {
@@ -31,50 +33,36 @@ function Restaurantes() {
     return () => { clearTimeout(espera); clearInterval(cada); };
   }, [busqueda, tipo, soloAbiertos]);
 
-  const chip = (texto, activo, alPulsar) => (
-    <button key={texto} type="button" onClick={alPulsar} className={`category-chip ${activo ? 'active' : ''} hover-grow`} aria-pressed={activo}>{texto}</button>
+  const ficha = (texto, activo, alPulsar) => (
+    <button key={texto} type="button" onClick={alPulsar} className={`ficha ${activo ? 'active' : ''}`} aria-pressed={activo}>{texto}</button>
   );
 
   return (
-    <div className="menu-page">
-      <div className="container container-7xl">
-        <div className="menu-header animate-fade-in-up">
-          <h1 className="heading-1 text-gradient">🍽️ Restaurantes</h1>
-          <p className="text-lg text-muted">Elige dónde quieres pedir hoy</p>
+    <div className="pagina contenedor">
+      <header className="pagina-cabeza">
+        <div>
+          <h1>Restaurantes</h1>
+          <p>Elige dónde quieres pedir hoy</p>
         </div>
-
-        <div className="menu-search animate-fade-in-up animate-delay-1">
-          <div className="search-box">
-            <input type="search" placeholder="Busca un restaurante o un plato..." aria-label="Buscar restaurante o plato"
-              value={busqueda} onChange={(e) => setBusqueda(e.target.value)} className="input input-lg" />
-          </div>
+        <div className="busqueda">
+          <Icono nombre="buscar" />
+          <input type="search" placeholder="Busca un restaurante o un plato" aria-label="Buscar restaurante o plato" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} className="form-input" />
         </div>
+      </header>
 
-        <div className="menu-categories animate-fade-in-up animate-delay-2">
-          {chip('Todos', !tipo, () => setTipo(''))}
-          {(datos?.cuisines ?? []).map((c) => chip(c, tipo === c, () => setTipo(tipo === c ? '' : c)))}
-          {chip('🟢 Reciben pedidos ahora', soloAbiertos, () => setSoloAbiertos(!soloAbiertos))}
+      <div className="locales-filtros">
+        <div className="fichas">
+          {ficha('Todos', !tipo, () => setTipo(''))}
+          {(datos?.cuisines ?? []).map((c) => ficha(c, tipo === c, () => setTipo(tipo === c ? '' : c)))}
         </div>
-
-        {error ? (
-          <div className="alert alert-error animate-shake"><span>⚠️</span><p>{error}</p></div>
-        ) : !datos ? (
-          <div className="menu-loading">
-            <div className="loading-spinner loading-spinner-primary loading-spinner-xl"></div>
-            <p className="text-lg text-muted mt-4">Buscando restaurantes...</p>
-          </div>
-        ) : datos.restaurants.length === 0 ? (
-          <div className="menu-empty">
-            <div className="empty-icon">😕</div>
-            <h3 className="heading-3">No encontramos restaurantes</h3>
-            <p className="text-muted">Prueba con otra búsqueda o quita algún filtro</p>
-          </div>
-        ) : (
-          <div className="restaurants-grid">
-            {datos.restaurants.map((r, i) => <TarjetaRestaurante key={r.id} restaurante={r} retraso={`${i * 0.05}s`} />)}
-          </div>
-        )}
+        <label className="casilla"><input type="checkbox" checked={soloAbiertos} onChange={(e) => setSoloAbiertos(e.target.checked)} /> Reciben pedidos ahora</label>
       </div>
+
+      {error ? <Mensaje tipo="error">{error}</Mensaje> : !datos ? <Cargando texto="Buscando restaurantes..." /> : datos.restaurants.length === 0 ? (
+        <Vacio icono="buscar" titulo="No encontramos restaurantes" texto="Prueba con otra búsqueda o quita algún filtro." />
+      ) : (
+        <div className="locales">{datos.restaurants.map((r) => <TarjetaRestaurante key={r.id} restaurante={r} />)}</div>
+      )}
     </div>
   );
 }

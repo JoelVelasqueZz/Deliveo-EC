@@ -20,8 +20,8 @@ function ResenasPublicas({ restaurante }) {
 
   if (resenas.length === 0) return null;
   return (
-    <section className="restaurant-reviews">
-      <h2 className="heading-3">Reseñas</h2>
+    <section className="carta-resenas">
+      <h2>Reseñas</h2>
       {resenas.map((r) => <Resena key={r.id} resena={r} restaurante={restaurante.name} />)}
       {pagina < paginas && <button className="btn btn-outline" onClick={() => setPagina(pagina + 1)}>Ver más</button>}
     </section>

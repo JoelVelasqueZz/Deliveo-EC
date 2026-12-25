@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import passwordResetService from '../api/recuperar-contrasena';
-import './acceso.css';
+import Mensaje from '../../compartido/componentes/Mensaje';
+import { Cargando } from '../../compartido/componentes/Vacio';
+import { Acceso, Campo } from '../componentes/Acceso';
 
 function RestablecerContrasena() {
   const [searchParams] = useSearchParams();
@@ -20,7 +22,7 @@ function RestablecerContrasena() {
   useEffect(() => {
     const verifyToken = async () => {
       if (!token) {
-        setError('Token no proporcionado');
+        setError('Al enlace le falta una parte. Ábrelo otra vez desde el correo');
         setVerifying(false);
         return;
       }
@@ -69,131 +71,30 @@ function RestablecerContrasena() {
     }
   };
 
-  if (verifying) {
-    return (
-      <div className="auth-page">
-        <div className="auth-container">
-          <div className="auth-card card card-elevated">
-            <div className="auth-header">
-              <div className="auth-icon">
-                <span className="loading-spinner loading-spinner-primary"></span>
-              </div>
-              <p className="text-muted">Verificando token...</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (verifying) return <Cargando texto="Comprobando el enlace..." />;
 
   if (error && !email) {
     return (
-      <div className="auth-page">
-        <div className="auth-container">
-          <div className="auth-card card card-elevated">
-            <div className="auth-header">
-              <div className="auth-icon">❌</div>
-              <h2 className="heading-3">Token Inválido</h2>
-              <p className="text-muted">{error}</p>
-            </div>
-            <div className="auth-footer">
-              <Link to="/forgot-password" className="auth-link text-primary hover-underline">
-                Solicitar nuevo token
-              </Link>
-            </div>
-          </div>
-        </div>
-      </div>
+      <Acceso titulo="Este enlace ya no sirve" texto="Caducó o ya se usó. Pide otro y te llegará al correo.">
+        <Link to="/forgot-password" className="btn btn-primary btn-lg btn-block acceso-otro">Pedir otro enlace</Link>
+      </Acceso>
     );
   }
-
+  if (success) {
+    return (
+      <Acceso titulo="Contraseña cambiada" pie={<Link to="/login">Iniciar sesión</Link>}>
+        <Mensaje tipo="success">Ya puedes entrar con tu contraseña nueva. Te llevamos en un momento.</Mensaje>
+      </Acceso>
+    );
+  }
   return (
-    <div className="auth-page">
-      <div className="auth-container animate-fade-in-up">
-        <div className="auth-card card card-elevated">
-          {!success ? (
-            <>
-              {/* Header */}
-              <div className="auth-header">
-                <div className="auth-icon">🔐</div>
-                <h2 className="heading-3">Nueva Contraseña</h2>
-                <p className="text-muted">
-                  Ingresa tu nueva contraseña para <strong>{email}</strong>
-                </p>
-              </div>
-
-              {/* Error Alert */}
-              {error && (
-                <div className="alert alert-error animate-shake">
-                  <span>⚠️</span>
-                  <p>{error}</p>
-                </div>
-              )}
-
-              {/* Form */}
-              <form onSubmit={handleSubmit} className="auth-form">
-                <div className="form-group">
-                  <label className="label">Nueva Contraseña</label>
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    className="input input-lg"
-                    placeholder="••••••••"
-                    autoComplete="new-password"
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="label">Confirmar Contraseña</label>
-                  <input
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    required
-                    className="input input-lg"
-                    placeholder="••••••••"
-                    autoComplete="new-password"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="btn btn-primary btn-lg btn-block hover-lift"
-                >
-                  {loading ? (
-                    <>
-                      <span className="loading-spinner loading-spinner-primary"></span>
-                      Actualizando...
-                    </>
-                  ) : (
-                    'Actualizar Contraseña'
-                  )}
-                </button>
-              </form>
-            </>
-          ) : (
-            <>
-              {/* Success Message */}
-              <div className="auth-header">
-                <div className="auth-icon">✅</div>
-                <h2 className="heading-3">¡Contraseña Actualizada!</h2>
-                <p className="text-muted">
-                  Tu contraseña ha sido actualizada exitosamente. Redirigiendo al login...
-                </p>
-              </div>
-
-              <div className="alert alert-success">
-                <span>🎉</span>
-                <p>Ya puedes iniciar sesión con tu nueva contraseña</p>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+    <Acceso titulo="Contraseña nueva" texto={<>Para <strong>{email}</strong></>} error={error}>
+      <form onSubmit={handleSubmit}>
+        <Campo etiqueta="Contraseña nueva" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required placeholder="Mínimo 6 caracteres" autoComplete="new-password" />
+        <Campo etiqueta="Confirmar contraseña" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required autoComplete="new-password" />
+        <button type="submit" disabled={loading} className="btn btn-primary btn-lg btn-block">{loading ? 'Guardando...' : 'Cambiar contraseña'}</button>
+      </form>
+    </Acceso>
   );
 }
 

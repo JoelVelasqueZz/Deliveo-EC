@@ -6,52 +6,20 @@ import {
   validateCVV,
   formatCardNumber
 } from '../utilidades/validar-tarjeta';
+import Mensaje from '../../compartido/componentes/Mensaje';
 import './FormularioTarjeta.css';
 
-// Componente de tarjeta visual custom
-const CreditCardPreview = ({ number, name, expiry, cvc, focused, cardType }) => {
-  const formatNumber = (num) => {
-    const cleaned = num.replace(/\s/g, '');
-    if (cardType === 'amex') {
-      return cleaned.replace(/(\d{4})(\d{6})(\d{5})/, '$1 $2 $3');
-    }
-    return cleaned.replace(/(\d{4})/g, '$1 ').trim();
-  };
-
-  const maskedNumber = number ? formatNumber(number) : '•••• •••• •••• ••••';
-  const displayName = name || 'NOMBRE COMPLETO';
-  const displayExpiry = expiry || 'MM/YY';
-
-  return (
-    <div className={`credit-card-preview ${cardType} ${focused === 'cvc' ? 'flipped' : ''}`}>
-      <div className="card-front">
-        <div className="card-chip">
-          <div className="chip-line"></div>
-          <div className="chip-line"></div>
-          <div className="chip-line"></div>
-          <div className="chip-line"></div>
-        </div>
-        <div className="card-type-logo">{cardType !== 'unknown' ? cardType.toUpperCase() : ''}</div>
-        <div className="card-number">{maskedNumber}</div>
-        <div className="card-holder">
-          <div className="card-label">Titular</div>
-          <div className="card-value">{displayName}</div>
-        </div>
-        <div className="card-expiry">
-          <div className="card-label">Vence</div>
-          <div className="card-value">{displayExpiry}</div>
-        </div>
-      </div>
-      <div className="card-back">
-        <div className="card-stripe"></div>
-        <div className="card-cvv">
-          <div className="cvv-label">CVV</div>
-          <div className="cvv-value">{cvc || '•••'}</div>
-        </div>
-      </div>
+/** La tarjeta dibujada: se llena mientras se escribe. */
+const DibujoTarjeta = ({ number, name, expiry, cvc, focused, cardType }) => (
+  <div className="tarjeta-dibujo" aria-hidden="true">
+    <span>{cardType !== 'unknown' ? cardType.toUpperCase() : 'TARJETA'}</span>
+    <p>{number ? formatCardNumber(number) : '•••• •••• •••• ••••'}</p>
+    <div>
+      <span>{name || 'NOMBRE COMPLETO'}</span>
+      <span>{focused === 'cvc' ? `CVV ${cvc || '•••'}` : expiry || 'MM/AA'}</span>
     </div>
-  );
-};
+  </div>
+);
 
 const FormularioTarjeta = ({ onPay, amount }) => {
   const [cardData, setCardData] = useState({
@@ -158,124 +126,39 @@ const FormularioTarjeta = ({ onPay, amount }) => {
 
   const cardType = getCardType(cardData.number);
 
+  const campo = (nombre, etiqueta, opciones) => (
+    <div className="form-group">
+      <label className="form-label" htmlFor={`t-${nombre}`}>{etiqueta}</label>
+      <input id={`t-${nombre}`} type="text" name={nombre} value={nombre === 'number' ? formatCardNumber(cardData.number) : cardData[nombre]} onChange={handleInputChange} onFocus={handleInputFocus}
+        className="form-input" aria-invalid={Boolean(errors[nombre])} aria-describedby={errors[nombre] ? `t-${nombre}-error` : undefined} {...opciones} />
+      {errors[nombre] && <span id={`t-${nombre}-error`} className="field-error">{errors[nombre]}</span>}
+    </div>
+  );
+
   return (
-    <div className="credit-card-form">
-      <div className="card-preview">
-        <CreditCardPreview
-          number={cardData.number}
-          name={cardData.name}
-          expiry={cardData.expiry}
-          cvc={cardData.cvc}
-          focused={cardData.focus}
-          cardType={cardType}
-        />
-
-        {cardType !== 'unknown' && cardData.number.length >= 4 && (
-          <div className="card-type-badge">
-            <span className={`card-icon ${cardType}`}>
-              {cardType === 'visa' && '💳 VISA'}
-              {cardType === 'mastercard' && '💳 MASTERCARD'}
-              {cardType === 'amex' && '💳 AMEX'}
-              {cardType === 'discover' && '💳 DISCOVER'}
-            </span>
-          </div>
-        )}
-      </div>
-
-      <form onSubmit={handleSubmit} className="card-form">
-        <div className="form-group">
-          <label>Número de Tarjeta</label>
-          <input
-            type="text"
-            name="number"
-            placeholder="1234 5678 9012 3456"
-            value={formatCardNumber(cardData.number)}
-            onChange={handleInputChange}
-            onFocus={handleInputFocus}
-            maxLength="19"
-            className={errors.number ? 'error' : ''}
-          />
-          {errors.number && <span className="error-message">{errors.number}</span>}
-        </div>
-
-        <div className="form-group">
-          <label>Nombre del Titular</label>
-          <input
-            type="text"
-            name="name"
-            placeholder="JUAN PEREZ"
-            value={cardData.name}
-            onChange={handleInputChange}
-            onFocus={handleInputFocus}
-            className={errors.name ? 'error' : ''}
-          />
-          {errors.name && <span className="error-message">{errors.name}</span>}
-        </div>
-
+    <form onSubmit={handleSubmit} className="tarjeta-form">
+      <DibujoTarjeta number={cardData.number} name={cardData.name} expiry={cardData.expiry} cvc={cardData.cvc} focused={cardData.focus} cardType={cardType} />
+      <div>
+        {campo('number', 'Número de tarjeta', { inputMode: 'numeric', placeholder: '1234 5678 9012 3456', maxLength: 19 })}
+        {campo('name', 'Nombre del titular', { placeholder: 'Como aparece en la tarjeta' })}
         <div className="form-row">
-          <div className="form-group">
-            <label>Fecha de Expiración</label>
-            <input
-              type="text"
-              name="expiry"
-              placeholder="MM/YY"
-              value={cardData.expiry}
-              onChange={handleInputChange}
-              onFocus={handleInputFocus}
-              maxLength="5"
-              className={errors.expiry ? 'error' : ''}
-            />
-            {errors.expiry && <span className="error-message">{errors.expiry}</span>}
-          </div>
-
-          <div className="form-group">
-            <label>CVV</label>
-            <input
-              type="text"
-              name="cvc"
-              placeholder={cardType === 'amex' ? '1234' : '123'}
-              value={cardData.cvc}
-              onChange={handleInputChange}
-              onFocus={handleInputFocus}
-              maxLength={cardType === 'amex' ? '4' : '3'}
-              className={errors.cvc ? 'error' : ''}
-            />
-            {errors.cvc && <span className="error-message">{errors.cvc}</span>}
-          </div>
+          {campo('expiry', 'Fecha de expiración', { inputMode: 'numeric', placeholder: 'MM/AA', maxLength: 5 })}
+          {campo('cvc', 'CVV', { inputMode: 'numeric', placeholder: cardType === 'amex' ? '1234' : '123', maxLength: cardType === 'amex' ? 4 : 3 })}
         </div>
-
-        {errors.submit && (
-          <div className="error-banner">
-            ❌ {errors.submit}
-          </div>
-        )}
-
-        <button
-          type="submit"
-          className="pay-button"
-          disabled={processing}
-        >
-          {processing ? (
-            <>
-              <span className="spinner"></span>
-              Procesando...
-            </>
-          ) : (
-            `Pagar $${amount.toFixed(2)}`
-          )}
-        </button>
-
-        <div className="test-cards-info">
-          <p>🧪 <strong>Tarjetas de prueba:</strong></p>
+        {errors.submit && <Mensaje tipo="error">{errors.submit}</Mensaje>}
+        <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={processing}>{processing ? 'Procesando...' : `Pagar $${amount.toFixed(2)}`}</button>
+        <details className="tarjeta-pruebas">
+          <summary>Tarjetas de prueba</summary>
+          <p>El pago es simulado: no uses una tarjeta real.</p>
           <ul>
             <li>Visa: 4111 1111 1111 1111</li>
             <li>Mastercard: 5500 0000 0000 0004</li>
             <li>Amex: 3400 0000 0000 009</li>
             <li>Siempre rechazada: 4000 0000 0000 0002</li>
           </ul>
-        </div>
-      </form>
-    </div>
+        </details>
+      </div>
+    </form>
   );
 };
 
