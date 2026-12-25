@@ -1,12 +1,9 @@
-// Uso:  node base-de-datos/crear-cuenta-restaurante.js          -> la cuenta de un restaurante
-//       node base-de-datos/crear-cuenta-restaurante.js --demo   -> cuentas para probar los cuatro roles
+// Uso:  node base-de-datos/crear-cuenta-restaurante.js
+// Crea la cuenta que lleva un restaurante. Las de prueba, una por cada rol, las crea demo.js
 // Pregunta la contraseña sin mostrarla. Cada restaurante tiene una sola cuenta.
-// Las cuentas de --demo usan correos .example, que no existen: nunca se les envía nada.
 const path = require('path');
 const C = require('./comun');
 const bcrypt = require(path.join(C.RAIZ, 'backend/ms1-autenticacion/node_modules/bcrypt'));
-
-const enCorreo = (texto) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 const preguntarClave = async () => {
   const clave = await C.preguntar('Contraseña (mínimo 8 caracteres, no se muestra): ', { oculto: true });
@@ -35,27 +32,14 @@ async function unaCuenta(cliente, restaurantes) {
   console.log(`Cuenta creada: ${correo} lleva ${restaurante.name}`);
 }
 
-async function cuentasDeDemostracion(cliente, restaurantes) {
-  console.log('Se creará una cuenta por rol y una por restaurante, todas con la contraseña que escribas.');
-  const hash = await preguntarClave();
-  const cuentas = [
-    { correo: 'cliente@deliveo.example', nombre: 'Clara Cliente', rol: 'customer' },
-    { correo: 'repartidor@deliveo.example', nombre: 'Rene Repartidor', rol: 'delivery' },
-    { correo: 'admin@deliveo.example', nombre: 'Ada Administradora', rol: 'admin' },
-    ...restaurantes.map((r) => ({ correo: `${enCorreo(r.name)}@deliveo.example`, nombre: r.name, rol: 'restaurant', restaurante: r.id })),
-  ];
-  const resumen = [];
-  for (const c of cuentas) resumen.push({ correo: c.correo, rol: c.rol, resultado: await crear(cliente, { ...c, hash }) ? 'creada' : 'ya existía, o su restaurante ya tiene cuenta' });
-  console.table(resumen);
-}
-
 async function principal() {
+  if (process.argv.includes('--demo')) throw new Error('las cuentas de prueba se crean ahora con: node base-de-datos/demo.js');
   const menu = await C.conectar(C.urlDeParte('menu'), { soloLectura: true });
   const cliente = await C.conectar(C.urlDeParte('autenticacion'));
   try {
     const { rows } = await menu.query('SELECT id, name FROM restaurants ORDER BY created_at, name');
     if (rows.length === 0) throw new Error('no hay restaurantes. Pon los de ejemplo con base-de-datos/ejemplo.js');
-    await (process.argv.includes('--demo') ? cuentasDeDemostracion : unaCuenta)(cliente, rows);
+    await unaCuenta(cliente, rows);
   } finally { C.dejarDePreguntar(); await Promise.all([menu.end(), cliente.end()]); }
 }
 

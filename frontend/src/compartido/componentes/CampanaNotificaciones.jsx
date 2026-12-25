@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useNotificaciones, getTimeAgo } from '../hooks/useNotificaciones';
+import { mostrarNuevas } from '../utilidades/avisos-nuevos';
 import Icono from './Icono';
 
 const CampanaNotificaciones = () => {
-  const { notifications, unreadCount, open, markAllAsRead } = useNotificaciones();
+  const { notifications, unreadCount, open, markAllAsRead } = useNotificaciones(10, (nuevas) => mostrarNuevas(nuevas, open));
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef(null);
 

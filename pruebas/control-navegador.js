@@ -2,6 +2,7 @@
 // Habla con el navegador por su protocolo de depuración (CDP) con el WebSocket que ya trae Node.
 const fs = require('fs');
 const os = require('os');
+const net = require('net');
 const path = require('path');
 const { spawn } = require('child_process');
 
@@ -11,6 +12,14 @@ const PROGRAMAS = [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
 ];
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Un puerto libre por encima de los que fetch no acepta (el último es 10080): Windows puede repartirlos desde el 1024. */
+async function puertoLibre() {
+  for (;;) {
+    const puerto = await new Promise((ok, mal) => { const s = net.createServer().once('error', mal); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
+    if (puerto > 10080) return puerto;
+  }
+}
 
 /** Se ejecuta en la página: busca el elemento visible más pequeño con ese texto, o el campo de esa etiqueta. */
 const BUSCAR = `(que, tipo) => {
@@ -33,12 +42,12 @@ async function abrir({ base, ancho = 1280, alto = 900, carpeta } = {}) {
   const perfil = fs.mkdtempSync(path.join(os.tmpdir(), 'deliveo-navegador-'));
   const programa = PROGRAMAS.find((p) => fs.existsSync(p));
   if (!programa) throw new Error('No se encontró Edge ni Chrome');
-  const proceso = spawn(programa, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${perfil}`, '--no-first-run', '--disable-extensions', '--mute-audio', '--disable-gpu', '--disable-background-networking', '--disable-sync', '--disable-component-update',
+  const puerto = await puertoLibre();
+  const proceso = spawn(programa, ['--headless=new', `--remote-debugging-port=${puerto}`, `--user-data-dir=${perfil}`, '--no-first-run', '--disable-extensions', '--mute-audio', '--disable-gpu', '--disable-background-networking', '--disable-sync', '--disable-component-update',
     '--autoplay-policy=no-user-gesture-required', `--window-size=${ancho},${alto}`, 'about:blank'], { stdio: 'ignore' });
   const archivo = path.join(perfil, 'DevToolsActivePort');
   for (let i = 0; !fs.existsSync(archivo) && i < 100; i++) await pausa(100);
   await pausa(100);
-  const puerto = fs.readFileSync(archivo, 'utf8').split('\n')[0];
   const [{ webSocketDebuggerUrl }] = (await (await fetch(`http://127.0.0.1:${puerto}/json`)).json()).filter((t) => t.type === 'page');
   const ws = new WebSocket(webSocketDebuggerUrl);
   await new Promise((ok, mal) => { ws.onopen = ok; ws.onerror = mal; });

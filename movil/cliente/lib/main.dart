@@ -11,7 +11,9 @@ Future<void> main() async {
   final servicios = Servicios(
     Api(base: Direcciones.api, almacen: almacen),
     app: 'cliente',
+    telefono: TelefonoAndroid(),
   );
+  await servicios.avisador.empezar();
   await servicios.api.recuperar();
   final tienda = Tienda(servicios);
   await tienda.empezar();

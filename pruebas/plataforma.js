@@ -33,7 +33,7 @@ const plataforma = [
     ok(await local('POST', '/api/restaurant/coupons', { ...base(), code: deTodos.code.toLowerCase() }), 409); ok(await admin('POST', '/api/admin/coupons', { ...base(), restaurant_id: l.cuenta.id }), 400);
     // Vale hasta el final del ultimo dia, y las dos listas dicen de quien es
     const ultimo = ok(await local('POST', '/api/restaurant/coupons', { ...base(), valid_from: hoy(), valid_until: hoy() }), 201).coupon; comprobar(ultimo.valid_until === hoy() && ultimo.valid_from === hoy(), JSON.stringify(ultimo)); const nuevo = await crearUsuario(e); ok(await como(nuevo)('POST', '/api/coupons/validate', { code: ultimo.code, subtotal: 20, restaurant_id: l.id }));
-    const ve = async () => ok(await como(nuevo)('GET', '/api/coupons/available')).coupons.find((c) => c.id === ultimo.id); comprobar((await ve())?.restaurant_name === l.name, 'no dice de que restaurante es'); await e.pool.query("UPDATE restaurants SET status='suspended' WHERE id=$1", [l.id]); comprobar(!(await ve()), 'ofrece el cupon de un suspendido');
+    const ve = async () => ok(await como(nuevo)('GET', '/api/coupons/available')).coupons.find((c) => c.id === ultimo.id); comprobar((await ve())?.max_uses_per_user === 1, 'no dice cuantas veces se puede usar'); comprobar((await ve())?.restaurant_name === l.name, 'no dice de que restaurante es'); await e.pool.query("UPDATE restaurants SET status='suspended' WHERE id=$1", [l.id]); comprobar(!(await ve()), 'ofrece el cupon de un suspendido');
     return [true, 'ok'];
   }],
   ['E2', 'Reportes y liquidacion: lo de cada restaurante suma lo global, y la semana cerrada cuadra con sus pedidos', async (e) => {

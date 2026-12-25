@@ -8,7 +8,7 @@ Plataforma de pedidos de comida con varios restaurantes, con web y dos apps de A
 
 > **Proyecto académico de portafolio.** Los restaurantes son inventados y no se mueve dinero de verdad. Lee [qué es real y qué es simulado](#qué-es-real-y-qué-es-simulado).
 
-**In English.** Deliveo EC is a food delivery platform with several restaurants, built as an academic portfolio project. It has a React 19 web app for the four roles, two Flutter apps for Android (customer and courier), an API gateway and four Express services, each with its own PostgreSQL database. Order updates arrive live over SSE. To try it, run `docker compose up --build --wait` and open <http://localhost:5180>. The interface and the docs are in Spanish.
+**In English.** Deliveo EC is a food delivery platform with several restaurants, built as an academic portfolio project. It has a React 19 web app for the four roles, two Flutter apps for Android (customer and courier), an API gateway and four Express services, each with its own PostgreSQL database. Order updates arrive live over SSE. To try it, run `docker compose up --build --wait`, then `docker compose run --rm demo` to create one account per role and three months of sample activity, and open <http://localhost:5180>. The accounts and their password are listed [below](#cuentas-para-probar). The interface and the docs are in Spanish.
 
 ## Contenido
 
@@ -17,7 +17,9 @@ Plataforma de pedidos de comida con varios restaurantes, con web y dos apps de A
 - [Cómo está hecha](#cómo-está-hecha)
 - [Instalarla con Docker](#instalarla-con-docker), lo más rápido
 - [Instalarla sin Docker](#instalarla-sin-docker)
+- [Cuentas para probar](#cuentas-para-probar)
 - [Probar un pedido completo](#probar-un-pedido-completo)
+- [Correos y notificaciones](#correos-y-notificaciones)
 - [Usar tus credenciales de Google y Gmail](#usar-tus-credenciales-de-google-y-gmail)
 - [Qué es real y qué es simulado](#qué-es-real-y-qué-es-simulado)
 - [Más documentación](#más-documentación)
@@ -39,9 +41,11 @@ El pedido se dibuja como una comanda de cocina, la misma en todas las cuentas.
 | --- | --- |
 | ![Seguimiento de un pedido en camino, con el PIN de entrega](documentos/capturas/seguimiento.webp) | ![Pedidos nuevos, en preparación y listos de un restaurante](documentos/capturas/cocina.webp) |
 
-El administrador ve las ventas de toda la plataforma:
+El administrador ve lo que tiene por resolver y las ventas de toda la plataforma:
 
-![Reporte de ventas del administrador](documentos/capturas/reportes.webp)
+| Lo que espera hoy | Las ventas de tres meses |
+| --- | --- |
+| ![Resumen del administrador, con reclamos y liquidaciones por revisar](documentos/capturas/resumen.webp) | ![Reporte de ventas del administrador](documentos/capturas/reportes.webp) |
 
 **App del cliente:** el menú de un restaurante, un plato con sus extras y el pedido en camino, con su PIN.
 
@@ -90,16 +94,15 @@ docker compose up --build --wait
 
 Está lista cuando el comando termina y los servicios salen como `Healthy`.
 
-**3. Abre <http://localhost:5180>** y entra con una de estas cuentas. La contraseña de todas es `Deliveo-Demo-2026`:
+**3. Crea las cuentas y la actividad.** Hasta aquí solo hay restaurantes con su menú:
 
-| Rol | Correo |
-| --- | --- |
-| Cliente | `cliente@deliveo.example` |
-| Repartidor | `repartidor@deliveo.example` |
-| Administrador | `admin@deliveo.example` |
-| Restaurantes | `la-esquina-naranja@deliveo.example`, `palillo-cometa@deliveo.example`, `brote-contento@deliveo.example`, `limon-marinero@deliveo.example`, `dulce-trasnoche@deliveo.example` |
+```powershell
+docker compose run --rm demo
+```
 
-Ahora puedes [probar un pedido completo](#probar-un-pedido-completo).
+Añade una cuenta por cada rol y tres meses de pedidos, reseñas, reclamos y liquidaciones de personas inventadas.
+
+**4. Abre <http://localhost:5180>** y entra con cualquiera de las [cuentas para probar](#cuentas-para-probar). La contraseña de todas es `Deliveo-Demo-2026`. Después puedes [hacer un pedido completo](#probar-un-pedido-completo).
 
 | Para | Comando |
 | --- | --- |
@@ -108,9 +111,7 @@ Ahora puedes [probar un pedido completo](#probar-un-pedido-completo).
 | Borrarla por completo, con sus datos | `docker compose down --volumes` |
 | Leer los correos que habría enviado | `docker compose cp pedidos:/datos/correos correos-pedidos` y `docker compose cp autenticacion:/datos/correos correos-cuenta` |
 
-El último comando falla si todavía no se ha creado ningún correo de ese tipo, por ejemplo al registrar una cuenta.
-
-La contraseña es pública porque las cuentas son de demostración, y la aplicación solo se abre en tu computadora. Para poner otra, de 8 caracteres o más, define la variable `CLAVE_DEMO` antes del primer arranque.
+El último comando falla si todavía no se ha creado ningún correo de ese tipo.
 
 **Si algo falla**
 
@@ -160,15 +161,15 @@ node base-de-datos/ejemplo.js
 
 Crea cinco restaurantes con horario, menú, extras y cupones. Dos abren las 24 horas, para que siempre haya dónde pedir.
 
-### 4. Crear las cuentas
+### 4. Crear las cuentas y la actividad
 
 ```powershell
-node base-de-datos/crear-cuenta-restaurante.js --demo
+node base-de-datos/demo.js
 ```
 
-Pide una contraseña y la usa en todas las cuentas de demostración, que son [las mismas que con Docker](#instalarla-con-docker). Sus correos no existen y nunca reciben mensajes.
+Crea las [cuentas para probar](#cuentas-para-probar) y tres meses de actividad. La contraseña es distinta en cada instalación: queda en el archivo `cuentas-demo.txt`, en la carpeta del proyecto, que Git no sube.
 
-Para usar tu propio correo, crea el administrador con `node base-de-datos/crear-admin.js` y la cuenta de un restaurante con `node base-de-datos/crear-cuenta-restaurante.js`.
+Si prefieres empezar sin datos de ejemplo, salta este paso y crea el administrador con `node base-de-datos/crear-admin.js`.
 
 ### 5. Encenderla
 
@@ -202,15 +203,74 @@ Con los pasos 1 a 4 hechos, abre `iniciar-deliveo.bat` con doble clic, en lugar 
 
 Con la aplicación encendida sin Docker, sigue los pasos de [movil/README.md](movil/README.md): explica cómo compilarlas, instalarlas y usarlas por cable o por wifi.
 
+## Cuentas para probar
+
+Solo existen si alguien ejecuta el comando `demo`. Entran directo, sin códigos ni verificación, y sus correos terminan en `.example`, un dominio que no existe: nunca reciben mensajes.
+
+| Rol | Correo | Lo que ya tiene |
+| --- | --- | --- |
+| Cliente | `cliente@deliveo.example` | Pedidos, favoritos, direcciones y un cupón por un reclamo |
+| Repartidor | `repartidor@deliveo.example` | Entregas disponibles, ganancias y calificaciones |
+| Administrador | `admin@deliveo.example` | Reclamos y liquidaciones por resolver, y reportes de tres meses |
+| Restaurantes | `la-esquina-naranja@deliveo.example`<br>`palillo-cometa@deliveo.example`<br>`brote-contento@deliveo.example`<br>`limon-marinero@deliveo.example`<br>`dulce-trasnoche@deliveo.example` | Pedidos en cocina, ventas y reseñas |
+
+La contraseña es la misma para todas: con Docker, `Deliveo-Demo-2026`; sin Docker, la de `cuentas-demo.txt`. La de Docker es pública porque esa instalación solo se abre en tu computadora. Para poner otra, de 8 caracteres o más, define la variable `CLAVE_DEMO` antes de crear las cuentas.
+
+### Renovar o borrar los datos de ejemplo
+
+| Para | Con Docker | Sin Docker |
+| --- | --- | --- |
+| Renovar la actividad hasta hoy | `docker compose run --rm demo` | `node base-de-datos/demo.js` |
+| Borrar la actividad y dejar las cuentas | `docker compose run --rm demo --deshacer` | `node base-de-datos/demo.js --deshacer` |
+| Borrar también las cuentas de prueba | `docker compose run --rm demo --quitar` | `node base-de-datos/demo.js --quitar` |
+
+Los pedidos en curso se quedan quietos con el paso de los días: renueva la actividad antes de enseñar el proyecto. Ninguno de estos comandos toca las cuentas ni los pedidos que hagas tú.
+
+### Registrar un cliente nuevo
+
+En la web pulsa **Registrarse**, y en la app, **Crear una cuenta**. Escribe nombre, correo y contraseña. Entra al momento, sin confirmar el correo. Usa un correo tuyo o uno inventado que termine en `.example`: si [activas Gmail](#enviar-correos-con-gmail), los mensajes salen de verdad.
+
+### Nombrar un administrador o un repartidor
+
+La persona se registra primero como cliente. Después hay dos formas:
+
+- **Desde el panel:** entra como administrador, abre **Usuarios** y cambia su rol.
+- **Desde la terminal,** si todavía no hay ningún administrador. El rol es `admin`, `repartidor` o `cliente`:
+
+  | Con Docker | Sin Docker |
+  | --- | --- |
+  | `docker compose run --rm cuentas nombrar ana@correo.example repartidor` | `node base-de-datos/nombrar.js ana@correo.example repartidor` |
+
+La persona tiene que volver a iniciar sesión. La cuenta de un restaurante la crea el administrador en **Restaurantes**.
+
 ## Probar un pedido completo
 
-Abre cada cuenta en un navegador distinto o en una ventana de incógnito, porque la sesión se comparte entre pestañas.
+Usa las [cuentas para probar](#cuentas-para-probar). Abre cada una en un navegador distinto o en una ventana de incógnito, porque la sesión se comparte entre pestañas.
 
-1. **Cliente:** elige un restaurante abierto, llena el carrito y paga. Con la tarjeta de prueba `4111 1111 1111 1111`, cualquier fecha futura y cualquier código, el pago se aprueba. Con `4000 0000 0000 0002` se rechaza.
+1. **Cliente:** elige un restaurante abierto, llena el carrito y paga. Dos abren las 24 horas. La tarjeta guardada acepta cualquier código de 3 dígitos. Con una nueva, usa `4111 1111 1111 1111` y cualquier fecha futura: el pago se aprueba. Con `4000 0000 0000 0002` se rechaza.
 2. **Restaurante:** el pedido aparece solo, con sonido. Acéptalo con los minutos de preparación y márcalo como listo. Si nadie responde en 10 minutos, se cancela y se devuelve el dinero.
 3. **Repartidor:** acepta la entrega, recógela y pide al cliente su PIN de 4 dígitos, que está en el detalle del pedido.
-4. **Cliente:** califica el pedido, deja una propina o reporta un problema.
+4. **Cliente:** descarga el comprobante, califica el pedido, deja una propina o reporta un problema.
 5. **Administrador:** mira la comisión, resuelve reclamos y revisa el efectivo de los repartidores y las liquidaciones.
+
+## Correos y notificaciones
+
+Lo que pasa con un pedido llega como **notificación**, en la campana y en la pantalla. En la web, el botón **Activar** de la página de Notificaciones hace que también avise el navegador. En las apps llegan como notificaciones de Android, abiertas o minimizadas.
+
+El **correo** queda para lo que conviene guardar:
+
+| Correo | Cuándo sale |
+| --- | --- |
+| Comprobante del pedido, con su PDF | Una vez, al entregarse o retirarse |
+| Pedido cancelado, con el motivo y qué pasa con el pago | Al cancelarse |
+| Resultado de la devolución de una transferencia | Cuando el administrador la resuelve |
+| Código para entrar | Con la verificación en dos pasos por correo |
+| Recuperar la contraseña | Al pedirlo |
+| Cuenta nueva de un restaurante | Cuando el administrador la crea |
+
+![Correo con el comprobante de un pedido y su PDF](documentos/capturas/comprobante.webp)
+
+El comprobante no tiene validez tributaria: no es una factura.
 
 ## Usar tus credenciales de Google y Gmail
 
@@ -271,13 +331,14 @@ Para dejar de enviarlos, vuelve a poner `MAIL_MODE=archivo`.
 | **Pagos con tarjeta** | Simulados. No hay ningún banco detrás: usa solo las tarjetas de prueba, nunca una de verdad. |
 | **Transferencias** | Simuladas. Se sube un comprobante y alguien lo revisa, pero la cuenta bancaria no existe. |
 | **Reembolsos, comisiones, propinas y liquidaciones** | Se calculan y se guardan de verdad, pero no se mueve dinero. |
-| **Restaurantes, direcciones y cuentas de ejemplo** | Inventados, sin relación con negocios ni personas. |
-| **Fotos de comida** | Hechas con inteligencia artificial, salvo unas pocas de Pexels: [origen y licencias](documentos/creditos-imagenes.md). |
+| **Restaurantes, personas, direcciones, pedidos y reseñas de ejemplo** | Inventados, sin relación con negocios ni personas reales. |
+| **Comprobantes** | Con los montos del pedido, pero sin validez tributaria. |
+| **Fotos de comida** | Unas son de fotógrafos con licencia libre y otras están hechas con inteligencia artificial: [origen y licencias](documentos/creditos-imagenes.md). |
 | **Correos** | Se guardan en una carpeta. Solo se envían si pones tu cuenta de Gmail. |
 | **Entrar con Google** | Real, con tus credenciales. |
 | **Pedidos en vivo, PIN de entrega, dos pasos y permisos** | Reales: funcionan como en una aplicación en uso. |
 
-Las apps no están en Play Store y solo avisan mientras están abiertas: [lo que falta para publicarlas](movil/README.md#lo-que-falta-para-publicarlas).
+Las apps no están en Play Store y avisan mientras están abiertas o minimizadas, no cerradas: [lo que falta para publicarlas](movil/README.md#lo-que-falta-para-publicarlas).
 
 ## Más documentación
 

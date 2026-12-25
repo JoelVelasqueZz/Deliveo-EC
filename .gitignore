@@ -27,6 +27,9 @@ Thumbs.db
 dist/
 build/
 
+# Contraseña de las cuentas de prueba, la escribe base-de-datos/demo.js
+/cuentas-demo.txt
+
 # Correos guardados en desarrollo y comprobantes de los clientes
 /backend/*/correos-locales/
 /backend/ms3-pedidos/comprobantes/

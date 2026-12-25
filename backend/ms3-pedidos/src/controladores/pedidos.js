@@ -10,6 +10,9 @@ const { anotarCambio } = require('../servicios/eventos-vivo');
 const { paraCliente, paraAdmin } = require('../servicios/vistas');
 const { nuevoPin } = require('../servicios/pin');
 const comprobantes = require('../servicios/comprobantes');
+const { comprobanteDe } = require('../servicios/comprobante');
+const { pdfDe } = require('../servicios/comprobante-pdf');
+const { clienteDe } = require('../servicios/correos-pedido');
 const { conPersonas } = require('../servicios/usuarios');
 const { resenaDe } = require('../servicios/resenas');
 const { reclamoDe } = require('../servicios/reclamos');
@@ -445,6 +448,22 @@ const getReceipt = async (req, res) => {
   }
 };
 
+// ============================================
+// COMPROBANTE DEL PEDIDO EN PDF
+// ============================================
+// El mismo que va en el correo. Solo de lo entregado, y solo para quien lo pidió o un administrador.
+const getSummaryPdf = async (req, res) => {
+  try {
+    const { rows: [order] } = await pool.query(
+      "SELECT * FROM orders WHERE id = $1 AND status = 'delivered' AND ($2 OR user_id = $3)", [req.params.id, req.user.role === 'admin', req.user.userId]);
+    if (!order) return res.status(404).json({ error: 'Comprobante no encontrado' });
+    const c = await comprobanteDe(order, await clienteDe(order));
+    comprobantes.enviarArchivo(res, { contenido: await pdfDe(c), mime: 'application/pdf', ext: 'pdf' }, `comprobante-${c.numero}`);
+  } catch (error) {
+    responderFallo(res, error, 'Error al crear el comprobante');
+  }
+};
+
 module.exports = {
   quoteOrder,
   createOrder,
@@ -456,5 +475,6 @@ module.exports = {
   renewPin,
   getUserOrderStats,
   uploadReceipt,
-  getReceipt
+  getReceipt,
+  getSummaryPdf
 };

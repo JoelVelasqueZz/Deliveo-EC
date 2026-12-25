@@ -1,22 +1,27 @@
 import 'package:flutter/widgets.dart';
 
 import 'api.dart';
+import 'avisador.dart';
 import 'cargador.dart';
 import 'en_vivo.dart';
+import 'telefono.dart';
 
 /// Un aviso de la campana: "Recibiste una propina".
 class Notificacion {
-  Notificacion(Datos d)
-    : id = '${d['id']}',
+  Notificacion(this.datos)
+    : id = '${datos['id'] ?? ''}',
+      tipo = '${datos['type'] ?? ''}',
       // Los avisos anteriores al diseño nuevo empiezan con un emoji
-      titulo = '${d['title'] ?? ''}'.replaceFirst(RegExp(r'^[^\p{L}\p{N}¡¿]+', unicode: true), ''),
-      texto = '${d['message'] ?? ''}',
-      leida = d['is_read'] == true,
-      creada = d['created_at'],
-      pedido = d['related_order_id'] as String?,
-      destino = d['action_url'] as String?;
+      titulo = '${datos['title'] ?? ''}'.replaceFirst(RegExp(r'^[^\p{L}\p{N}¡¿]+', unicode: true), ''),
+      texto = '${datos['message'] ?? ''}',
+      leida = datos['is_read'] == true,
+      creada = datos['created_at'],
+      pedido = datos['related_order_id'] as String?,
+      destino = datos['action_url'] as String?;
 
+  final Datos datos;
   final String id;
+  final String tipo;
   final String titulo;
   final String texto;
   final bool leida;
@@ -38,7 +43,9 @@ class Bandeja {
 
 /// Lo que usa toda la app: la sesión, la conexión en vivo y la campana.
 class Servicios {
-  Servicios(this.api, {required this.app, EnVivo? enVivo}) : enVivo = enVivo ?? EnVivo(api);
+  Servicios(this.api, {required this.app, EnVivo? enVivo, Telefono? telefono}) : enVivo = enVivo ?? EnVivo(api) {
+    avisador = Avisador(api, this.enVivo, telefono);
+  }
 
   /// 'repartidor' o 'cliente'. Es el nombre con el que el servidor conoce a esta app.
   final String app;
@@ -46,6 +53,7 @@ class Servicios {
 
   final Api api;
   final EnVivo enVivo;
+  late final Avisador avisador;
 
   Cargador<Bandeja>? _bandeja;
 
@@ -54,9 +62,21 @@ class Servicios {
     pedir: () => api.get('/notifications?limit=50'),
     leer: Bandeja.de,
     enVivo: enVivo,
-    interesa: (evento) => evento.tipo != 'available',
+    deAvisos: true,
     respaldo: const Duration(seconds: 30),
+    alCargar: avisador.revisar,
   );
+
+  /// Se abrió desde un aviso del teléfono: ya está leída.
+  Future<void> leida(Notificacion n) async {
+    if (n.id.isEmpty) return;
+    try {
+      await api.patch('/notifications/${n.id}/read');
+    } on ErrorApi catch (error) {
+      debugPrint('Quedó sin leer: ${error.estado}');
+    }
+    await _bandeja?.cargar();
+  }
 
   void olvidar() {
     _bandeja?.dispose();

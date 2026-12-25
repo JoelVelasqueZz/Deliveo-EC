@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:compartido/compartido.dart';
+import 'package:compartido/pruebas.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -159,15 +160,18 @@ class Servidor {
   void avisar(String tipo) => vivo?.add(utf8.encode('id: ${DateTime.now().microsecondsSinceEpoch}\ndata: {"type":"$tipo","order_id":"x"}\n\n'));
 }
 
-Future<Servicios> servicios(Servidor servidor, {bool conSesion = true, Almacen? almacen}) async {
+Future<Servicios> servicios(Servidor servidor, {bool conSesion = true, Almacen? almacen, TelefonoDePrueba? telefono}) async {
   http.Client cliente() => MockClient.streaming(servidor.responder);
   final api = Api(base: 'http://x/api', almacen: almacen ?? AlmacenEnMemoria(), cliente: cliente());
   if (conSesion) await api.abrirSesion(Servidor.sesion());
-  return Servicios(
+  final s = Servicios(
     api,
     app: 'repartidor',
     enVivo: EnVivo(api, cliente: cliente),
+    telefono: telefono,
   );
+  await s.avisador.empezar();
+  return s;
 }
 
 bool _conLetra = false;
@@ -189,7 +193,14 @@ Future<void> cargarLetra() async {
 }
 
 extension Abrir on WidgetTester {
-  Future<Servicios> abrir(Servidor servidor, {bool conSesion = true, Size tamano = const Size(411, 890), double letra = 1, Almacen? almacen}) async {
+  Future<Servicios> abrir(
+    Servidor servidor, {
+    bool conSesion = true,
+    Size tamano = const Size(411, 890),
+    double letra = 1,
+    Almacen? almacen,
+    TelefonoDePrueba? telefono,
+  }) async {
     await runAsync(cargarLetra);
     view
       ..physicalSize = tamano
@@ -197,7 +208,7 @@ extension Abrir on WidgetTester {
     platformDispatcher.textScaleFactorTestValue = letra;
     addTearDown(view.reset);
     addTearDown(platformDispatcher.clearAllTestValues);
-    final s = await servicios(servidor, conSesion: conSesion, almacen: almacen);
+    final s = await servicios(servidor, conSesion: conSesion, almacen: almacen, telefono: telefono);
     await pumpWidget(AppRepartidor(s));
     await asentar();
     return s;

@@ -40,6 +40,9 @@ router.post('/:id/pin', orderController.renewPin);
 router.put('/:id/receipt', express.raw({ type: () => true, limit: MAXIMO }), orderController.uploadReceipt);
 router.get('/:id/receipt', orderController.getReceipt);
 
+// Comprobante del pedido ya entregado, en PDF
+router.get('/:id/summary.pdf', orderController.getSummaryPdf);
+
 // Después de la entrega
 router.post('/:id/review', despues.createReview);
 router.post('/:id/issue', despues.createIssue);

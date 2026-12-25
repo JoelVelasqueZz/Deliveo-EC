@@ -66,12 +66,15 @@ jobs:
       - uses: actions/checkout@v7
       - name: Construir y encender
         run: docker compose up --build --detach --wait
+      - name: Crear las cuentas y la actividad de demostración
+        run: docker compose run --rm demo
       - name: Entrar con una cuenta de demostración
         run: |
           curl --fail --silent --show-error http://localhost:5180/ | grep -q "Deliveo EC"
           curl --fail --silent --show-error http://localhost:5180/api/menu/restaurants | grep -q "Dulce Trasnoche"
           curl --fail --silent --show-error --output /dev/null http://localhost:5180/api/auth/login \
             --json '{"email":"cliente@deliveo.example","password":"Deliveo-Demo-2026"}'
+          docker compose run --rm cuentas reglas-demo
       - name: Registros, si algo falló
         if: failure()
         run: docker compose logs

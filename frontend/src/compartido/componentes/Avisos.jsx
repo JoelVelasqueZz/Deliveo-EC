@@ -16,6 +16,7 @@ function Avisos() {
         <div key={a.id} className={`aviso aviso-${a.tipo}`} role={a.tipo === 'error' ? 'alert' : 'status'}>
           <Icono nombre={ICONOS[a.tipo]} />
           <p>{a.texto}</p>
+          {a.accion && <button type="button" className="aviso-accion" onClick={() => { cerrarAviso(a.id); a.accion.alPulsar(); }}>{a.accion.texto}</button>}
           <button type="button" className="btn-icon btn-sm" onClick={() => cerrarAviso(a.id)} aria-label="Cerrar aviso"><Icono nombre="cerrar" /></button>
         </div>
       ))}

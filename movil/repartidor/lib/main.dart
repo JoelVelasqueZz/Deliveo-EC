@@ -10,7 +10,9 @@ Future<void> main() async {
   final servicios = Servicios(
     Api(base: Direcciones.api, almacen: almacen),
     app: 'repartidor',
+    telefono: TelefonoAndroid(),
   );
+  await servicios.avisador.empezar();
   await servicios.api.recuperar();
   runApp(AppRepartidor(servicios));
 }

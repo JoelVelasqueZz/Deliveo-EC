@@ -1,9 +1,9 @@
 const axios = require('axios');
 const { SERVICES } = require('../configuracion/direcciones');
 
-// El comprobante de una transferencia y la foto de un reclamo son archivos, no JSON: pasan tal cual en los dos sentidos.
+// El comprobante de una transferencia, el del pedido en PDF y la foto de un reclamo son archivos, no JSON: pasan tal cual en los dos sentidos.
 const reenviarArchivo = async (req, res) => {
-  const que = /\/issue\/photo\/?$/i.test(req.path) ? 'issue/photo' : 'receipt';
+  const que = req.path.match(/\/(issue\/photo|summary\.pdf)\/?$/i)?.[1].toLowerCase() ?? 'receipt';
   try {
     const response = await axios({
       method: req.method,

@@ -17,6 +17,7 @@ export const orderService = {
   // Comprobante de una transferencia
   uploadReceipt: (id, file) => datos(api.put(`/orders/${id}/receipt`, file, { headers: { 'Content-Type': file.type } })),
   getReceipt: (id) => datos(api.get(`/orders/${id}/receipt`, { responseType: 'blob' })),
+  getSummaryPdf: (id) => datos(api.get(`/orders/${id}/summary.pdf`, { responseType: 'blob' })),
 
   // Después de la entrega
   review: (id, resena) => datos(api.post(`/orders/${id}/review`, resena)),

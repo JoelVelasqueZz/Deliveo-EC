@@ -8,7 +8,7 @@ const { fork } = require('child_process');
 
 const args = process.argv.slice(2);
 const solo = args.find((a) => a.startsWith('--solo='))?.slice(7).split(',');
-const LOTES = [['S1', 'S6', 'S7', 'S8', 'S9'], ['S2', 'S3', 'S4', 'S5'], ['P', 'F'], ['1', '2', '4', '7'], ['8'], ['3', '5'], ['6', '9'], ['R'], ['D1', 'D3', 'D4', 'D5'], ['D2', 'D6', 'D7', 'D8', 'D9'], ['E']];
+const LOTES = [['M1'], ['M2', 'M3'], ['S1', 'S6', 'S7', 'S8', 'S9'], ['S2', 'S3', 'S4', 'S5'], ['P', 'F'], ['1', '2', '4', '7'], ['8'], ['3', '5'], ['6', '9'], ['R'], ['D1', 'D3', 'D4', 'D5'], ['D2', 'D6', 'D7', 'D8', 'D9'], ['E']];
 // Cada lote abre unas 15 conexiones y PostgreSQL suele admitir 100 en total: no caben todos a la vez.
 const A_LA_VEZ = 4;
 
@@ -20,9 +20,10 @@ async function lote() {
   const { restaurantes } = require('./restaurantes');
   const { pedidos } = require('./pedido-completo');
   const { plataforma } = require('./plataforma');
+  const { demostracion } = require('./demostracion');
   const mios = process.env.PRUEBAS_IDS.split(',');
   const toca = ([id]) => mios.some((m) => id.startsWith(m)) && (!solo || solo.some((s) => id.startsWith(s)));
-  const listas = [[ataques.filter(toca), false], [permisos.filter(toca), true], [flujos.filter(toca), true], [servicios.filter(toca), true], [restaurantes.filter(toca), true], [pedidos.filter(toca), true], [plataforma.filter(toca), true]];
+  const listas = [[ataques.filter(toca), false], [permisos.filter(toca), true], [flujos.filter(toca), true], [servicios.filter(toca), true], [restaurantes.filter(toca), true], [pedidos.filter(toca), true], [plataforma.filter(toca), true], [demostracion.filter(toca), true]];
   if (!listas.some(([l]) => l.length)) return process.send({ salida: [], mal: 0 });
   const e = await T.levantar({ backend: path.join(T.RAIZ, 'backend'), secreto: crypto.randomBytes(48).toString('hex') });
   const salida = []; let mal = 0; let sinProbar = 0;
@@ -69,7 +70,7 @@ async function principal() {
   await Promise.all(Array.from({ length: A_LA_VEZ }, async () => {
     while (cola.length) { const [n, ids] = cola.shift(); partes.push(await probar(ids, n)); }
   }));
-  const titulo = { P: 'PERMISOS DE CADA RUTA', F: 'FLUJOS NORMALES', S: 'UNA BASE POR SERVICIO', R: 'VARIOS RESTAURANTES', D: 'EL PEDIDO ENTRE LOS CUATRO ROLES', E: 'PLATAFORMA Y DESPUES DE LA ENTREGA' };
+  const titulo = { P: 'PERMISOS DE CADA RUTA', F: 'FLUJOS NORMALES', S: 'UNA BASE POR SERVICIO', R: 'VARIOS RESTAURANTES', D: 'EL PEDIDO ENTRE LOS CUATRO ROLES', E: 'PLATAFORMA Y DESPUES DE LA ENTREGA', M: 'DATOS DE DEMOSTRACION' };
   let anterior;
   for (const [id, linea] of partes.flatMap((p) => p.salida).sort((a, b) => a[0].localeCompare(b[0], 'es', { numeric: true }))) {
     const t = titulo[id[0]] || 'ATAQUES';

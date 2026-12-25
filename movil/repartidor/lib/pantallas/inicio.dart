@@ -8,6 +8,7 @@ import 'disponibles.dart';
 import 'entregado.dart';
 import 'entregas.dart';
 import 'ganancias.dart';
+import 'pedido.dart';
 
 /// Las tres pestañas. Abre donde hace falta: en la entrega que lleva, o en los pedidos disponibles.
 class Inicio extends StatefulWidget {
@@ -18,7 +19,8 @@ class Inicio extends StatefulWidget {
 }
 
 class _InicioState extends State<Inicio> {
-  late final _reparto = Reparto(Servicios.de(context));
+  late final _servicios = Servicios.de(context);
+  late final _reparto = Reparto(_servicios);
 
   /// Nula hasta saber si lleva algo.
   int? _pestana;
@@ -31,12 +33,36 @@ class _InicioState extends State<Inicio> {
       ..entregas.addListener(_elegirPestana)
       ..resueltas.addListener(_alResolver)
       ..empezar();
+    _servicios.avisador.tocada.addListener(_alTocarAviso);
+    _alTocarAviso(); // pudo abrirse la app con ese toque
   }
 
   @override
   void dispose() {
+    _servicios.avisador.tocada.removeListener(_alTocarAviso);
     _reparto.dispose();
     super.dispose();
+  }
+
+  void _alTocarAviso() {
+    final n = _servicios.avisador.tocada.value;
+    if (n == null) return;
+    _servicios.avisador.tocada.value = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _abrirAviso(n) : null);
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  Future<void> _abrirAviso(Notificacion n) async {
+    if (n.tipo != tipoDisponible) {
+      setState(() => _pestana = 2); // los demás son propinas
+      return _servicios.leida(n);
+    }
+    setState(() => _pestana = 0);
+    await _reparto.disponibles.cargar();
+    final pedido = _reparto.disponibles.datos?.where((e) => e.id == n.pedido).firstOrNull;
+    if (!mounted) return;
+    if (pedido == null) return avisar('Ese pedido ya lo lleva otra persona', TipoAviso.info);
+    if (await irA<bool>(context, PantallaPedido(_reparto, pedido)) ?? false) setState(() => _pestana = 1);
   }
 
   void _elegirPestana() {
@@ -58,7 +84,9 @@ class _InicioState extends State<Inicio> {
   }
 
   Future<void> _celebrar(Entrega entrega) async {
-    await irA<void>(context, PantallaEntregado(entrega, quedan: _reparto.entregas.datos?.length ?? 0));
+    // La lista puede no haberse puesto al día todavía: la que acaba de entregar no cuenta
+    final quedan = _reparto.entregas.datos?.where((e) => e.id != entrega.id).length ?? 0;
+    await irA<void>(context, PantallaEntregado(entrega, quedan: quedan));
     // Terminada la última, lo siguiente es buscar otra
     if (mounted && (_reparto.entregas.datos?.isEmpty ?? false)) setState(() => _pestana = 0);
   }

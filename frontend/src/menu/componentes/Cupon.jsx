@@ -3,7 +3,7 @@ import './Cupon.css';
 
 const VALOR = {
   percentage: (c) => [`${+c.value} %`, 'de descuento'],
-  fixed: (c) => [`$${+c.value}`, 'de descuento'],
+  fixed: (c) => [`$${Number.isInteger(+c.value) ? +c.value : Number(c.value).toFixed(2)}`, 'de descuento'],
   free_shipping: () => ['Envío', 'gratis']
 };
 const donde = (c) => (c.restaurant_name ? `Solo en ${c.restaurant_name}` : c.is_personal ? 'Solo para ti' : 'En todos los restaurantes');

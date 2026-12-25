@@ -1,5 +1,7 @@
 # La aplicación completa, con datos de ejemplo:
 #   docker compose up --build --wait     y abre http://localhost:5180
+#   docker compose run --rm demo         cuentas para probar cada rol y tres meses de actividad (--deshacer, --quitar)
+#   docker compose run --rm cuentas nombrar <correo> <admin|repartidor|cliente>
 #   docker compose down                  la apaga y conserva los datos
 #   docker compose down --volumes        la apaga y borra los datos
 # Solo se abre un puerto, y solo en este equipo. No usa ni toca un PostgreSQL ya instalado.
@@ -38,8 +40,8 @@ services:
 
   preparar:
     build: { context: ., target: preparar }
+    image: deliveo-ec-preparar
     environment:
-      CLAVE_DEMO: ${CLAVE_DEMO:-Deliveo-Demo-2026}
       # Bases con otro nombre: aquí no hace falta el usuario de las pruebas automáticas
       DELIVEO_PREFIJO: deliveo_docker_
     volumes:
@@ -51,6 +53,29 @@ services:
       - claves-pagos:/claves/ms4-pagos
     depends_on:
       bd: { condition: service_healthy }
+
+  # No se encienden con los demás: solo cuando se piden con "docker compose run"
+  demo: &guion
+    image: deliveo-ec-preparar
+    profiles: [guiones]
+    init: true
+    entrypoint: ["node", "docker/guion.js", "demo"]
+    command: []
+    environment:
+      # Una contraseña pública: esta app solo se abre en este equipo
+      CLAVE_DEMO: ${CLAVE_DEMO:-Deliveo-Demo-2026}
+      DELIVEO_PREFIJO: deliveo_docker_
+    volumes:
+      - claves-autenticacion:/claves/ms1-autenticacion:ro
+      - claves-menu:/claves/ms2-menu:ro
+      - claves-pedidos:/claves/ms3-pedidos:ro
+      - claves-pagos:/claves/ms4-pagos:ro
+    depends_on:
+      preparar: { condition: service_completed_successfully }
+
+  cuentas:
+    <<: *guion
+    entrypoint: ["node", "docker/guion.js"]
 
   autenticacion:
     <<: *servicio

@@ -14,6 +14,8 @@ const conexiones = new Set();
 
 /** Lo que se envía de un evento a esta persona, o null si no es asunto suyo. */
 const paraQuien = (evento, { userId, role, restaurantId }) => {
+  // Una notificación es solo de su dueño: tampoco la ve un administrador
+  if (evento.type === 'notice') return evento.user_id === userId ? { type: 'notice', order_id: evento.order_id } : null;
   const suyo = evento.user_id === userId || (role === 'delivery' && evento.courier_id === userId)
     || (role === 'restaurant' && evento.restaurant_id === restaurantId) || role === 'admin';
   if (suyo) return { type: evento.type, order_id: evento.order_id };

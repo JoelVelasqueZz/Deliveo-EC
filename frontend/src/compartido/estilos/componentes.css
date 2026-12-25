@@ -65,6 +65,8 @@
   .aviso p { flex: 1; padding-block: 6px; }
   .aviso > .icono { color: var(--maracuya); }
   .aviso-bien > .icono { color: #7fd6a5; }
+  .aviso-accion { min-height: 40px; padding-inline: 12px; font-weight: 700; color: var(--maracuya); border-radius: var(--r-1); }
+  .aviso-accion:hover { background: rgb(255 255 255 / 0.15); }
   .aviso .btn-icon:hover { background: rgb(255 255 255 / 0.15); }
 
   /* ---------- Formularios ---------- */

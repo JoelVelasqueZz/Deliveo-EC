@@ -6,6 +6,9 @@ import 'package:flutter/foundation.dart';
 import 'entrega.dart';
 import 'ganancias.dart';
 
+/// Un aviso del teléfono que no está en la campana: hay un pedido para llevar.
+const tipoDisponible = 'disponible';
+
 enum Paso { aceptar, recoger, entregar }
 
 /// Se cortó la conexión justo al hacer algo y no se pudo saber si quedó hecho.
@@ -64,7 +67,32 @@ class Reparto extends ChangeNotifier {
 
   Api get _api => servicios.api;
 
+  static const _clave = 'recibir_minimizada';
+
+  /// Si quiere enterarse de los pedidos con la app minimizada. Lo enciende y lo apaga el repartidor.
+  bool _minimizada = false;
+  bool get minimizada => _minimizada && servicios.avisador.permitido;
+
+  Future<void> recibirMinimizada(bool si) async {
+    if (si && !await activarAvisos(servicios)) return;
+    _ponerMinimizada(si);
+    await _api.almacen.guardar(_clave, si ? 'si' : 'no');
+  }
+
+  void _ponerMinimizada(bool si) {
+    if (_cerrado) return;
+    _minimizada = si;
+    si ? servicios.avisador.seguir('Recibiendo pedidos', 'Te avisamos aunque uses otra app') : servicios.avisador.dejar(yaMismo: true);
+    notifyListeners();
+  }
+
   void empezar() {
+    servicios.avisador.addListener(notifyListeners); // el permiso se puede quitar en los ajustes
+    unawaited(
+      _api.almacen.leer(_clave).then((v) {
+        if (v == 'si') _ponerMinimizada(true);
+      }),
+    );
     unawaited(entregas.empezar());
     unawaited(disponibles.empezar());
     unawaited(ganancias.empezar());
@@ -76,11 +104,24 @@ class Reparto extends ChangeNotifier {
     final antes = _vistos;
     _vistos = ahora;
     nuevos.removeWhere((id) => !ahora.contains(id));
+    antes?.difference(ahora).forEach(servicios.avisador.quitar); // ya lo lleva otro
     if (antes == null) return; // la primera vez, todos son "nuevos"
     final llegados = ahora.difference(antes);
     if (llegados.isEmpty) return;
     nuevos.addAll(llegados);
     alLlegarPedido?.call();
+    // En plena entrega, un pedido nuevo es ruido
+    if (!minimizada || servicios.enVivo.alFrente || (entregas.datos?.isNotEmpty ?? false)) return;
+    for (final e in lista.where((e) => llegados.contains(e.id))) {
+      servicios.avisador.mostrar(
+        Notificacion({
+          'type': tipoDisponible,
+          'related_order_id': e.id,
+          'title': e.gana == null ? 'Pedido disponible' : 'Pedido disponible: ganas ${dinero(e.gana)}',
+          'message': '${e.local}, hacia ${e.destino}',
+        }),
+      );
+    }
   }
 
   /// El servidor no avisa cuando el cliente genera otro PIN: con uno bloqueado se pregunta cada poco.
@@ -160,6 +201,7 @@ class Reparto extends ChangeNotifier {
   @override
   void dispose() {
     _cerrado = true;
+    servicios.avisador.removeListener(notifyListeners);
     _porPin?.cancel();
     entregas.dispose();
     disponibles.dispose();

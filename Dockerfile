@@ -1,4 +1,4 @@
-# Tres imágenes en un solo archivo: "servicio" (los cinco servicios), "preparar" (crea las bases) y "web".
+# Tres imágenes en un solo archivo: "servicio" (los cinco servicios), "preparar" (crea las bases y ejecuta los guiones) y "web".
 # No se usan a mano: las construye y las une compose.yaml.
 
 # ---------- Un servicio. SERVICIO dice cuál ----------
@@ -14,14 +14,14 @@ USER node
 ENV HOST=0.0.0.0 TRUST_PROXY=uniquelocal
 CMD ["node", "--env-file=/claves/.env", "src/index.js"]
 
-# ---------- Crea las claves, las bases, los restaurantes y las cuentas de demostración ----------
+# ---------- Crea las claves, las bases y los restaurantes. También ejecuta los guiones de base-de-datos/ ----------
 FROM node:22-alpine AS preparar
 WORKDIR /app
 COPY backend/ms1-autenticacion/package.json backend/ms1-autenticacion/package-lock.json backend/ms1-autenticacion/
 RUN npm ci --omit=dev --no-fund --no-audit --prefix backend/ms1-autenticacion
 COPY backend backend
 COPY base-de-datos base-de-datos
-COPY docker/preparar.js docker/
+COPY docker/preparar.js docker/guion.js docker/
 CMD ["node", "docker/preparar.js"]
 
 # ---------- La web ----------

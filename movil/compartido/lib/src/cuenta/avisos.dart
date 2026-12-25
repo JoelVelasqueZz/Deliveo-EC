@@ -5,6 +5,7 @@ import '../datos/formato.dart';
 import '../datos/servicios.dart';
 import '../diseno/avisos.dart';
 import '../diseno/estilo.dart';
+import '../diseno/hoja.dart';
 import '../diseno/marco.dart';
 import '../diseno/piezas.dart';
 import '../diseno/trazos.dart';
@@ -30,6 +31,56 @@ class Campana extends StatelessWidget {
         cuenta: bandeja.datos?.sinLeer ?? 0,
         alTocar: () => irA(context, PantallaAvisos(vacio: vacio, alAbrir: alAbrir)),
       ),
+    );
+  }
+}
+
+/// Pide el permiso de avisos. Si ya se negó, Android no vuelve a preguntar: se dice dónde cambiarlo.
+Future<bool> activarAvisos(Servicios s) async {
+  if (await s.avisador.pedirPermiso()) return true;
+  avisar('Para recibirlos, permite las notificaciones en Ajustes > Aplicaciones > ${s.esCliente ? 'Deliveo EC' : 'Deliveo Reparto'}.', TipoAviso.info);
+  return false;
+}
+
+/// Después del primer pedido, que es cuando se entiende para qué sirven. Se pregunta una sola vez.
+Future<void> ofrecerAvisos(BuildContext context) async {
+  const clave = 'visto_avisos';
+  final s = Servicios.de(context);
+  if (!s.avisador.disponible || s.avisador.permitido || await s.api.almacen.leer(clave) != null) return;
+  await s.api.almacen.guardar(clave, 'si');
+  if (!context.mounted) return;
+  final si = await preguntar(
+    context,
+    '¿Te avisamos cómo va?',
+    texto: 'Te llega una notificación en cada paso de tu pedido, aunque estés en otra app.',
+    confirmar: 'Sí, avísame',
+    cancelar: 'Ahora no',
+  );
+  if (si) await activarAvisos(s);
+}
+
+/// Se ve mientras los avisos del teléfono están apagados.
+class _AvisosApagados extends StatelessWidget {
+  const _AvisosApagados();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Servicios.de(context);
+    return ListenableBuilder(
+      listenable: s.avisador,
+      builder: (context, _) => !s.avisador.disponible || s.avisador.permitido
+          ? const SizedBox.shrink()
+          : Container(
+              color: Colores.panel,
+              padding: const EdgeInsets.fromLTRB(margen, 12, 12, 12),
+              child: Row(
+                children: [
+                  Expanded(child: Text('Los avisos del teléfono están apagados.', style: Letra.asap(15.5, alto: 1.3))),
+                  const SizedBox(width: 12),
+                  Boton('Activar', ancho: false, tipo: TipoBoton.borde, alTocar: () => activarAvisos(s)),
+                ],
+              ),
+            ),
     );
   }
 }
@@ -104,6 +155,7 @@ class _PantallaAvisosState extends State<PantallaAvisos> {
                   ),
               ],
             ),
+            const _AvisosApagados(),
             Expanded(
               child: b == null
                   ? (_bandeja.error == null
