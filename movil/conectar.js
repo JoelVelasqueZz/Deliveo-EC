@@ -34,10 +34,11 @@ const puente = net.createServer((celular) => {
 let antes = null;
 function revisar() {
   const r = pedir('devices');
-  if (r.error) {
+  if (r.error?.code === 'ENOENT') {
     console.error('No encuentro adb. Está en la carpeta platform-tools del SDK de Android: ponla en el PATH o define ANDROID_HOME.');
     process.exit(1);
   }
+  if (r.error || r.status !== 0) return; // adb tarda o se está reiniciando: se prueba otra vez en unos segundos
   const equipos = r.stdout.split('\n').slice(1).map((l) => l.trim().split(/\s+/)).filter((l) => l.length === 2);
   const estado = JSON.stringify(equipos);
   // Al desconectarlo, el celular olvida el camino: se comprueba cada vez
