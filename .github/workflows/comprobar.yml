@@ -1,0 +1,102 @@
+name: Comprobar
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# Si llega otro cambio a la misma rama, la ejecución anterior ya no interesa
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: Pruebas de los servicios
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/*/package-lock.json
+      - name: Instalar dependencias
+        run: for servicio in backend/ms*; do npm ci --prefix "$servicio" --no-fund --no-audit; done
+      # Se usa el PostgreSQL que ya trae la máquina, y no un contenedor, para probar también las reglas de acceso
+      - name: Encender PostgreSQL y crear las bases
+        run: |
+          sudo service postgresql start
+          clave=$(openssl rand -hex 24)
+          sudo -u postgres psql -qc "ALTER ROLE postgres PASSWORD '$clave'"
+          sudo env "PATH=$PATH" "ADMIN_DATABASE_URL=postgresql://postgres:$clave@localhost:5432/postgres" node base-de-datos/crear-bases.js --accesos
+          sudo chown "$(id -u)" backend/*/.env pruebas/.env
+      - name: Pruebas
+        run: node pruebas/ejecutar.js
+
+  web:
+    name: Web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Instalar dependencias
+        run: npm ci --no-fund --no-audit
+      - name: Revisar el código con ESLint
+        run: npm run lint
+      - name: Compilar
+        run: npm run build
+
+  docker:
+    name: Docker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Construir y encender
+        run: docker compose up --build --detach --wait
+      - name: Entrar con una cuenta de demostración
+        run: |
+          curl --fail --silent --show-error http://localhost:5180/ | grep -q "Deliveo EC"
+          curl --fail --silent --show-error http://localhost:5180/api/menu/restaurants | grep -q "Dulce Trasnoche"
+          curl --fail --silent --show-error --output /dev/null http://localhost:5180/api/auth/login \
+            --json '{"email":"cliente@deliveo.example","password":"Deliveo-Demo-2026"}'
+      - name: Registros, si algo falló
+        if: failure()
+        run: docker compose logs
+
+  # Solo avisa. Un aviso publicado hoy sobre una dependencia no debe poner en rojo un cambio que no la toca.
+  dependencias:
+    name: Avisos de seguridad en dependencias
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: npm audit
+        run: |
+          echo "## npm audit" >> "$GITHUB_STEP_SUMMARY"
+          for carpeta in frontend backend/ms*; do
+            if salida=$(npm audit --prefix "$carpeta" 2>&1); then
+              echo "- **$carpeta**: sin avisos" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning title=npm audit::$carpeta tiene avisos. Están en el resumen."
+              {
+                echo "- **$carpeta**: con avisos"
+                echo "~~~"
+                echo "$salida"
+                echo "~~~"
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done

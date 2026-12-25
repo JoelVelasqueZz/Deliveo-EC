@@ -348,7 +348,7 @@
               "name": "Tallarín salteado mixto",
               "description": "Tallarines con pollo, res, camarón y verduras crujientes",
               "price": 6.9,
-              "image_url": null,
+              "image_url": "/imagenes/productos/tallarin-salteado.webp",
               "preparation_time": 16,
               "calories": 780,
               "extras": [
@@ -457,7 +457,7 @@
               "name": "Bowl de quinoa y aguacate",
               "description": "Quinoa, aguacate, garbanzo crocante, tomate y limón",
               "price": 6.5,
-              "image_url": null,
+              "image_url": "/imagenes/productos/bowl-quinoa.webp",
               "preparation_time": 10,
               "calories": 480,
               "extras": [
@@ -588,7 +588,7 @@
               "name": "Ceviche mixto",
               "description": "Camarón, pescado y calamar",
               "price": 9.75,
-              "image_url": null,
+              "image_url": "/imagenes/productos/ceviche-mixto.webp",
               "preparation_time": 12,
               "calories": 380,
               "extras": [
