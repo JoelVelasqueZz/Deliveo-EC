@@ -1,7 +1,7 @@
 # La aplicación completa, con datos de ejemplo:
-#   docker compose up --build        y abre http://localhost:5180
-#   docker compose down              la apaga y conserva los datos
-#   docker compose down --volumes    la apaga y borra los datos
+#   docker compose up --build --wait     y abre http://localhost:5180
+#   docker compose down                  la apaga y conserva los datos
+#   docker compose down --volumes        la apaga y borra los datos
 # Solo se abre un puerto, y solo en este equipo. No usa ni toca un PostgreSQL ya instalado.
 name: deliveo-ec
 
