@@ -1,60 +1,34 @@
 import { useNotificaciones, getTimeAgo } from '../hooks/useNotificaciones';
-import '../componentes/CampanaNotificaciones.css';
+import Icono from '../componentes/Icono';
+import Mensaje from '../componentes/Mensaje';
+import { Cargando, Vacio } from '../componentes/Vacio';
+import './Notificaciones.css';
 
 function Notificaciones() {
   const { notifications, unreadCount, loading, error, open, markAllAsRead, remove } = useNotificaciones(100);
 
   return (
-    <div className="container container-4xl" style={{ padding: '2rem 1rem', minHeight: '80vh' }}>
-      <div className="notification-header">
-        <h1 className="heading-1">🔔 Notificaciones</h1>
-        {unreadCount > 0 && (
-          <button onClick={markAllAsRead} className="mark-all-read-btn">
-            Marcar todas como leídas
-          </button>
-        )}
-      </div>
-
-      {error && (
-        <div className="alert alert-error">
-          <span>⚠️</span>
-          <p>{error}</p>
-        </div>
-      )}
-
-      {loading ? (
-        <p className="no-notifications">Cargando notificaciones...</p>
-      ) : notifications.length === 0 ? (
-        <div className="no-notifications">
-          <span className="no-notif-icon">🔕</span>
-          <p>No tienes notificaciones</p>
-        </div>
+    <div className="avisitos contenedor contenedor-corto">
+      <header className="pagina-cabeza">
+        <h1>Notificaciones</h1>
+        {unreadCount > 0 && <button type="button" onClick={markAllAsRead} className="btn btn-outline btn-sm">Marcar todas como leídas</button>}
+      </header>
+      {error && <Mensaje tipo="error">{error}</Mensaje>}
+      {loading ? <Cargando texto="Cargando notificaciones..." /> : notifications.length === 0 ? (
+        <Vacio icono="campana" titulo="No tienes notificaciones" texto="Aquí te contaremos cómo van tus pedidos." />
       ) : (
-        <div className="card">
+        <ul>
           {notifications.map((notif) => (
-            <div
-              key={notif.id}
-              className={`notification-item ${!notif.is_read ? 'unread' : ''}`}
-              onClick={() => open(notif)}
-            >
-              <div className="notif-content">
-                <h4>{notif.title}</h4>
-                <p>{notif.message}</p>
-                <span className="notif-time">{getTimeAgo(notif.created_at)}</span>
-              </div>
-              {!notif.is_read && <span className="unread-dot"></span>}
-              <button
-                className="mark-all-read-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  remove(notif.id);
-                }}
-              >
-                Eliminar
+            <li key={notif.id}>
+              <button type="button" className={`avisito ${notif.is_read ? '' : 'sin-leer'}`} onClick={() => open(notif)}>
+                <strong>{notif.title}</strong>
+                <span>{notif.message}</span>
+                <small>{getTimeAgo(notif.created_at)}</small>
               </button>
-            </div>
+              <button type="button" className="btn-icon" onClick={() => remove(notif.id)} aria-label={`Eliminar: ${notif.title}`}><Icono nombre="borrar" /></button>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );

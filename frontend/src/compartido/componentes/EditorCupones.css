@@ -1,57 +1,12 @@
-.coupon-admin {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 1rem 0;
-  border-bottom: 1px solid var(--gray-200);
+@layer paginas {
+  .cupones-lista li { display: grid; grid-template-columns: 116px minmax(0, 1fr) auto; align-items: center; gap: 8px 18px; padding-block: 14px; border-top: 1px solid var(--linea); }
+  .cupones-valor { padding: 12px 8px; font-size: var(--t-3); line-height: 1.2; text-align: center; color: var(--mora); background: var(--mora-suave); border-radius: var(--r-1); }
+  .cupones-lista .apagado .cupones-valor { color: var(--gris); background: var(--panel); }
 }
-
-.coupon-admin.off .coupon-admin-value,
-.coupon-admin.off code {
-  opacity: 0.5;
-}
-
-.coupon-admin-value {
-  flex: 0 0 5.5rem;
-  padding: 0.75rem 0.25rem;
-  text-align: center;
-  color: white;
-  background: linear-gradient(135deg, #ff6b35, #f7931e);
-  border-radius: 10px;
-}
-
-.coupon-admin-text {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.coupon-admin code {
-  padding: 0.1rem 0.5rem;
-  font-weight: 700;
-  background: var(--gray-100);
-  border-radius: 6px;
-}
-
-.coupon-admin-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-}
-
-.coupon-first {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
-}
-
-@media (max-width: 700px) {
-  .coupon-admin {
-    flex-wrap: wrap;
-  }
-
-  .coupon-admin-actions {
-    width: 100%;
+@media (max-width: 767px) {
+  @layer paginas {
+    .cupones-lista li { grid-template-columns: 88px minmax(0, 1fr); align-items: start; }
+    .cupones-valor { padding: 10px 6px; font-size: var(--t-3); }
+    .cupones-lista .panel-acciones { grid-column: 2; }
   }
 }

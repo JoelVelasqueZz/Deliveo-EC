@@ -1,7 +1,14 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Link } from 'react-router-dom';
 import { userService } from '../api/usuarios';
-import './GestionUsuarios.css';
+import Dialogo from '../../compartido/componentes/Dialogo';
+import Icono from '../../compartido/componentes/Icono';
+import ModalConfirmacion from '../../compartido/componentes/ModalConfirmacion';
+import { Inicial } from '../../compartido/componentes/MenuCuenta';
+import { Cargando, Vacio } from '../../compartido/componentes/Vacio';
+import Ventana from '../../compartido/componentes/Ventana';
+import { avisar, preguntar } from '../../compartido/utilidades/avisos';
+import { NOMBRE_ROL } from '../../compartido/utilidades/inicio';
+import { dinero, fechaCorta, fechaYHora } from '../../compartido/utilidades/formato';
 
 const GestionUsuarios = () => {
   // Estados principales
@@ -70,12 +77,13 @@ const GestionUsuarios = () => {
       setUsers(data.users);
       setPagination(prev => ({
         ...prev,
+        page: Math.min(prev.page, Math.max(1, data.pagination.totalPages)),
         total: data.pagination.total,
         totalPages: data.pagination.totalPages
       }));
     } catch (error) {
       console.error('Error al cargar usuarios:', error);
-      alert('Error al cargar usuarios');
+      avisar('No se pudieron cargar los usuarios');
     } finally {
       setLoading(false);
     }
@@ -131,18 +139,18 @@ const GestionUsuarios = () => {
   const handleChangeRole = async () => {
     try {
       if (!roleForm.role) {
-        alert('Debe seleccionar un rol');
+        avisar('Elige un rol');
         return;
       }
 
       await userService.changeUserRole(selectedUser.id, roleForm);
-      alert('Rol actualizado exitosamente');
+      avisar('Rol cambiado', 'bien');
       setShowRoleModal(false);
       loadStats();
       loadUsers();
     } catch (error) {
       console.error('Error al cambiar rol:', error);
-      alert(error.response?.data?.error || 'Error al cambiar rol');
+      avisar(error.response?.data?.error || 'Error al cambiar rol');
     }
   };
 
@@ -150,18 +158,18 @@ const GestionUsuarios = () => {
     try {
       const newStatus = !user.is_active;
       const confirmMessage = newStatus
-        ? `¿Activar usuario ${user.name}?`
-        : `¿Desactivar usuario ${user.name}?`;
+        ? `¿Activar la cuenta de ${user.name}?`
+        : `¿Desactivar la cuenta de ${user.name}?`;
 
-      if (!confirm(confirmMessage)) return;
+      if (!await preguntar(confirmMessage, { confirmar: newStatus ? 'Activar' : 'Desactivar', peligro: !newStatus })) return;
 
       await userService.toggleUserStatus(user.id, { is_active: newStatus });
-      alert(`Usuario ${newStatus ? 'activado' : 'desactivado'} exitosamente`);
+      avisar(newStatus ? 'Cuenta activada' : 'Cuenta desactivada', 'bien');
       loadStats();
       loadUsers();
     } catch (error) {
       console.error('Error al cambiar estado:', error);
-      alert(error.response?.data?.error || 'Error al cambiar estado');
+      avisar(error.response?.data?.error || 'Error al cambiar estado');
     }
   };
 
@@ -173,35 +181,20 @@ const GestionUsuarios = () => {
   const handleDeleteUser = async () => {
     try {
       await userService.deleteUser(selectedUser.id);
-      alert('Usuario eliminado exitosamente');
+      avisar('Usuario eliminado', 'bien');
       setShowDeleteModal(false);
       loadStats();
       loadUsers();
     } catch (error) {
       console.error('Error al eliminar usuario:', error);
-      alert(error.response?.data?.error || 'Error al eliminar usuario');
+      avisar(error.response?.data?.error || 'Error al eliminar usuario');
     }
   };
 
   // ============================================
   // UTILIDADES
   // ============================================
-  const getRoleBadge = (role) => {
-    const badges = {
-      admin: { label: 'Admin', color: 'badge-error' },
-      delivery: { label: 'Repartidor', color: 'badge-info' },
-      restaurant: { label: 'Restaurante', color: 'badge-success' },
-      customer: { label: 'Cliente', color: 'badge-primary' }
-    };
-    const badge = badges[role] || { label: role, color: 'badge-secondary' };
-    return <span className={`badge ${badge.color}`}>{badge.label}</span>;
-  };
-
-  const getStatusBadge = (isActive) => {
-    return isActive
-      ? <span className="badge badge-success">Activo</span>
-      : <span className="badge badge-warning">Inactivo</span>;
-  };
+  const getStatusBadge = (isActive) => <span className={`badge ${isActive ? 'badge-success' : 'badge-warning'}`}>{isActive ? 'Activa' : 'Inactiva'}</span>;
 
   // has_password puede ser null: cuenta antigua de Google de la que no se sabe
   const getAccessLabel = ({ google, has_password: hasPassword }) => {
@@ -210,401 +203,127 @@ const GestionUsuarios = () => {
     return hasPassword === false ? 'Solo Google' : 'Google (contraseña sin confirmar)';
   };
 
-  const formatDate = (dateString) => {
-    if (!dateString) return 'Nunca';
-    const date = new Date(dateString);
-    return date.toLocaleDateString('es-ES', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
+  const formatDate = (fecha) => fechaYHora(fecha) || 'Nunca';
 
-  // ============================================
-  // RENDER
-  // ============================================
   return (
-    <div className="user-management">
-      <div className="container">
-        <div className="section-header">
-          <h1 className="section-title">Gestión de Usuarios</h1>
-          <Link to="/admin/dashboard" className="btn btn-secondary">
-            ← Volver al Dashboard
-          </Link>
+    <div className="panel-page">
+      <header className="panel-cabeza">
+        <div>
+          <h1>Usuarios</h1>
+          <p>Roles, estado y forma de entrar</p>
         </div>
+      </header>
 
-        {/* Estadísticas */}
-        <div className="stats-grid">
-          <div className="stat-card">
-            <div className="stat-icon" style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }}>
-              👥
-            </div>
-            <div className="stat-info">
-              <p className="stat-label">Total Usuarios</p>
-              <p className="stat-value">{stats.totalUsers}</p>
-            </div>
-          </div>
+      <dl className="cifras">
+        <div><dt>En total</dt><dd>{stats.totalUsers}</dd></div>
+        <div><dt>Clientes activos</dt><dd>{stats.activeCustomers}</dd></div>
+        <div><dt>Administradores</dt><dd>{stats.totalAdmins}</dd></div>
+        <div><dt>Nuevos en 7 días</dt><dd>{stats.newUsers}</dd></div>
+      </dl>
 
-          <div className="stat-card">
-            <div className="stat-icon" style={{ background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)' }}>
-              🛍️
-            </div>
-            <div className="stat-info">
-              <p className="stat-label">Clientes Activos</p>
-              <p className="stat-value">{stats.activeCustomers}</p>
-            </div>
-          </div>
-
-          <div className="stat-card">
-            <div className="stat-icon" style={{ background: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)' }}>
-              🔐
-            </div>
-            <div className="stat-info">
-              <p className="stat-label">Administradores</p>
-              <p className="stat-value">{stats.totalAdmins}</p>
-            </div>
-          </div>
-
-          <div className="stat-card">
-            <div className="stat-icon" style={{ background: 'linear-gradient(135deg, #fa709a 0%, #fee140 100%)' }}>
-              ⭐
-            </div>
-            <div className="stat-info">
-              <p className="stat-label">Nuevos (7 días)</p>
-              <p className="stat-value">{stats.newUsers}</p>
-            </div>
-          </div>
+      <div className="filtros">
+        <div className="form-group ancho">
+          <label className="form-label" htmlFor="u-search">Buscar</label>
+          <input id="u-search" type="search" className="form-input" placeholder="Nombre o correo" value={filters.search} onChange={handleSearchChange} />
         </div>
-
-        {/* Filtros */}
-        <div className="filters-card">
-          <div className="filters-grid">
-            <div className="filter-group">
-              <label className="filter-label">Rol</label>
-              <select
-                className="filter-select"
-                value={filters.role}
-                onChange={(e) => handleFilterChange('role', e.target.value)}
-              >
-                <option value="all">Todos</option>
-                <option value="customer">Clientes</option>
-                <option value="delivery">Repartidores</option>
-                <option value="restaurant">Restaurantes</option>
-                <option value="admin">Administradores</option>
-              </select>
-            </div>
-
-            <div className="filter-group">
-              <label className="filter-label">Estado</label>
-              <select
-                className="filter-select"
-                value={filters.status}
-                onChange={(e) => handleFilterChange('status', e.target.value)}
-              >
-                <option value="all">Todos</option>
-                <option value="active">Activos</option>
-                <option value="inactive">Inactivos</option>
-              </select>
-            </div>
-
-            <div className="filter-group">
-              <label className="filter-label">Buscar</label>
-              <input
-                type="text"
-                className="filter-input"
-                placeholder="Nombre o email..."
-                value={filters.search}
-                onChange={handleSearchChange}
-              />
-            </div>
-          </div>
+        <div className="form-group">
+          <label className="form-label" htmlFor="u-role">Rol</label>
+          <select id="u-role" className="form-input" value={filters.role} onChange={(e) => handleFilterChange('role', e.target.value)}>
+            <option value="all">Todos</option>
+            <option value="customer">Clientes</option>
+            <option value="delivery">Repartidores</option>
+            <option value="restaurant">Restaurantes</option>
+            <option value="admin">Administradores</option>
+          </select>
         </div>
-
-        {/* Tabla de usuarios */}
-        <div className="table-container">
-          {loading ? (
-            <div className="text-center py-4">
-              <p>Cargando usuarios...</p>
-            </div>
-          ) : users.length === 0 ? (
-            <div className="text-center py-4">
-              <p>No se encontraron usuarios</p>
-            </div>
-          ) : (
-            <>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>Nombre</th>
-                    <th>Email</th>
-                    <th>Teléfono</th>
-                    <th>Rol</th>
-                    <th>Estado</th>
-                    <th>Registro</th>
-                    <th>Último Login</th>
-                    <th>Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {users.map((user) => (
-                    <tr key={user.id}>
-                      <td>{user.id}</td>
-                      <td>{user.name}</td>
-                      <td>
-                        {user.email}
-                        <br />
-                        <small className="text-muted">{getAccessLabel(user)}</small>
-                      </td>
-                      <td>{user.phone || '-'}</td>
-                      <td>{getRoleBadge(user.role)}</td>
-                      <td>{getStatusBadge(user.is_active)}</td>
-                      <td>{formatDate(user.created_at)}</td>
-                      <td>{formatDate(user.last_login)}</td>
-                      <td>
-                        <div className="action-buttons">
-                          <button
-                            className="btn-icon btn-icon-sm"
-                            onClick={() => handleViewDetails(user)}
-                            title="Ver detalles"
-                          >
-                            👁️
-                          </button>
-                          <button
-                            className="btn-icon btn-icon-sm"
-                            onClick={() => handleOpenRoleModal(user)}
-                            title="Cambiar rol"
-                          >
-                            🔄
-                          </button>
-                          <button
-                            className="btn-icon btn-icon-sm"
-                            onClick={() => handleToggleStatus(user)}
-                            title={user.is_active ? 'Desactivar' : 'Activar'}
-                          >
-                            {user.is_active ? '🔓' : '🔒'}
-                          </button>
-                          <button
-                            className="btn-icon btn-icon-sm"
-                            onClick={() => handleOpenDeleteModal(user)}
-                            title="Eliminar usuario"
-                          >
-                            🗑️
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              {/* Paginación */}
-              {pagination.totalPages > 1 && (
-                <div className="pagination">
-                  <button
-                    className="btn btn-secondary"
-                    onClick={() => setPagination(prev => ({ ...prev, page: prev.page - 1 }))}
-                    disabled={pagination.page === 1}
-                  >
-                    ← Anterior
-                  </button>
-                  <span className="pagination-info">
-                    Página {pagination.page} de {pagination.totalPages} ({pagination.total} usuarios)
-                  </span>
-                  <button
-                    className="btn btn-secondary"
-                    onClick={() => setPagination(prev => ({ ...prev, page: prev.page + 1 }))}
-                    disabled={pagination.page === pagination.totalPages}
-                  >
-                    Siguiente →
-                  </button>
-                </div>
-              )}
-            </>
-          )}
+        <div className="form-group">
+          <label className="form-label" htmlFor="u-status">Estado</label>
+          <select id="u-status" className="form-input" value={filters.status} onChange={(e) => handleFilterChange('status', e.target.value)}>
+            <option value="all">Todas</option>
+            <option value="active">Activas</option>
+            <option value="inactive">Inactivas</option>
+          </select>
         </div>
-
-        {/* Modal: Detalles de Usuario */}
-        {showDetailsModal && selectedUser && (
-          <div className="modal">
-            <div className="modal-content modal-large">
-              <div className="modal-header">
-                <h2>Detalles del Usuario</h2>
-                <button className="modal-close" onClick={() => setShowDetailsModal(false)}>
-                  ×
-                </button>
-              </div>
-              <div className="modal-body">
-                <div className="form-row">
-                  <div className="form-group">
-                    <label className="form-label">ID</label>
-                    <p>{selectedUser.id}</p>
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Nombre</label>
-                    <p>{selectedUser.name}</p>
-                  </div>
-                </div>
-
-                <div className="form-row">
-                  <div className="form-group">
-                    <label className="form-label">Email</label>
-                    <p>{selectedUser.email}</p>
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Teléfono</label>
-                    <p>{selectedUser.phone || 'No proporcionado'}</p>
-                  </div>
-                </div>
-
-                <div className="form-row">
-                  <div className="form-group">
-                    <label className="form-label">Entra con</label>
-                    <p>{getAccessLabel(selectedUser)}</p>
-                  </div>
-                </div>
-
-                <div className="form-row">
-                  <div className="form-group">
-                    <label className="form-label">Rol</label>
-                    <p>{getRoleBadge(selectedUser.role)}</p>
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Estado</label>
-                    <p>{getStatusBadge(selectedUser.is_active)}</p>
-                  </div>
-                </div>
-
-                <div className="form-row">
-                  <div className="form-group">
-                    <label className="form-label">Fecha de Registro</label>
-                    <p>{formatDate(selectedUser.created_at)}</p>
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Último Login</label>
-                    <p>{formatDate(selectedUser.last_login)}</p>
-                  </div>
-                </div>
-
-                {/* Estadísticas de pedidos (solo clientes) */}
-                {selectedUser.role === 'customer' && (
-                  <div className="user-stats-section">
-                    <h3>Estadísticas de Pedidos</h3>
-                    {userOrderStats ? (
-                      <div className="stats-grid-small">
-                        <div className="stat-item">
-                          <span className="stat-label-small">Total Pedidos</span>
-                          <span className="stat-value-small">{userOrderStats.totalOrders}</span>
-                        </div>
-                        <div className="stat-item">
-                          <span className="stat-label-small">Total Gastado</span>
-                          <span className="stat-value-small">${userOrderStats.totalSpent.toFixed(2)}</span>
-                        </div>
-                        <div className="stat-item">
-                          <span className="stat-label-small">Promedio por Pedido</span>
-                          <span className="stat-value-small">${userOrderStats.averageOrder.toFixed(2)}</span>
-                        </div>
-                        <div className="stat-item">
-                          <span className="stat-label-small">Último Pedido</span>
-                          <span className="stat-value-small">{formatDate(userOrderStats.lastOrderDate)}</span>
-                        </div>
-                      </div>
-                    ) : (
-                      <p>Cargando estadísticas...</p>
-                    )}
-                  </div>
-                )}
-              </div>
-              <div className="modal-footer">
-                <button className="btn btn-secondary" onClick={() => setShowDetailsModal(false)}>
-                  Cerrar
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Modal: Cambiar Rol */}
-        {showRoleModal && selectedUser && (
-          <div className="modal">
-            <div className="modal-content">
-              <div className="modal-header">
-                <h2>Cambiar Rol de Usuario</h2>
-                <button className="modal-close" onClick={() => setShowRoleModal(false)}>
-                  ×
-                </button>
-              </div>
-              <div className="modal-body">
-                <p><strong>Usuario:</strong> {selectedUser.name} ({selectedUser.email})</p>
-                <p><strong>Rol actual:</strong> {getRoleBadge(selectedUser.role)}</p>
-
-                <div className="form-group mb-3">
-                  <label className="form-label">Nuevo Rol *</label>
-                  <select
-                    className="form-select"
-                    value={roleForm.role}
-                    onChange={(e) => setRoleForm({ ...roleForm, role: e.target.value })}
-                  >
-                    <option value="customer">Cliente</option>
-                    <option value="delivery">Repartidor</option>
-                    <option value="admin">Administrador</option>
-                  </select>
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Notas (opcional)</label>
-                  <textarea
-                    className="form-textarea"
-                    rows="3"
-                    placeholder="Motivo del cambio de rol..."
-                    value={roleForm.notes}
-                    onChange={(e) => setRoleForm({ ...roleForm, notes: e.target.value })}
-                  />
-                </div>
-              </div>
-              <div className="modal-footer">
-                <button className="btn btn-secondary" onClick={() => setShowRoleModal(false)}>
-                  Cancelar
-                </button>
-                <button className="btn btn-primary" onClick={handleChangeRole}>
-                  Guardar Cambios
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Modal: Eliminar Usuario */}
-        {showDeleteModal && selectedUser && (
-          <div className="modal">
-            <div className="modal-content">
-              <div className="modal-header">
-                <h2>Eliminar Usuario</h2>
-                <button className="modal-close" onClick={() => setShowDeleteModal(false)}>
-                  ×
-                </button>
-              </div>
-              <div className="modal-body">
-                <p>¿Estás seguro que deseas eliminar este usuario?</p>
-                <p><strong>Nombre:</strong> {selectedUser.name}</p>
-                <p><strong>Email:</strong> {selectedUser.email}</p>
-                <p><strong>Rol:</strong> {getRoleBadge(selectedUser.role)}</p>
-                <p className="text-warning">⚠️ Esta acción no se puede deshacer.</p>
-              </div>
-              <div className="modal-footer">
-                <button className="btn btn-secondary" onClick={() => setShowDeleteModal(false)}>
-                  Cancelar
-                </button>
-                <button className="btn btn-danger" onClick={handleDeleteUser}>
-                  Eliminar Usuario
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
+
+      {loading && users.length === 0 ? <Cargando texto="Cargando usuarios..." /> : users.length === 0 ? <Vacio icono="personas" titulo="Nadie coincide" texto="Prueba con otro nombre o quita los filtros." /> : (
+        <div className="table-container">
+          <table className="data-table apilable">
+            <thead><tr><th>Nombre</th><th>Rol</th><th>Teléfono</th><th>Última vez</th><th>Cuenta</th><th><span className="visually-hidden">Acciones</span></th></tr></thead>
+            <tbody>
+              {users.map((user) => (
+                <tr key={user.id}>
+                  <td className="todo"><div className="usuario"><Inicial nombre={user.name} /><div><strong>{user.name}</strong><small>{user.email}</small></div></div></td>
+                  <td data-l="Rol">{NOMBRE_ROL[user.role] ?? user.role}<small>{getAccessLabel(user)}</small></td>
+                  <td data-l="Teléfono">{user.phone || 'Sin teléfono'}</td>
+                  <td data-l="Última vez">{formatDate(user.last_login)}<small>Desde el {fechaCorta(user.created_at)}</small></td>
+                  <td data-l="Cuenta">{getStatusBadge(user.is_active)}</td>
+                  <td className="acciones">
+                    <button className="btn-icon" onClick={() => handleViewDetails(user)} title="Ver detalles" aria-label={`Ver a ${user.name}`}><Icono nombre="ojo" /></button>
+                    <button className="btn-icon" onClick={() => handleOpenRoleModal(user)} title="Cambiar rol" aria-label={`Cambiar el rol de ${user.name}`}><Icono nombre="llave" /></button>
+                    <button className="btn-icon" onClick={() => handleToggleStatus(user)} title={user.is_active ? 'Desactivar' : 'Activar'} aria-label={`${user.is_active ? 'Desactivar' : 'Activar'} a ${user.name}`}><Icono nombre={user.is_active ? 'pausa' : 'reanudar'} /></button>
+                    <button className="btn-icon" onClick={() => handleOpenDeleteModal(user)} title="Eliminar usuario" aria-label={`Eliminar a ${user.name}`}><Icono nombre="borrar" /></button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {pagination.totalPages > 1 && (
+        <nav className="paginas" aria-label="Páginas">
+          <button className="btn btn-outline btn-sm" onClick={() => setPagination((prev) => ({ ...prev, page: prev.page - 1 }))} disabled={pagination.page === 1}><Icono nombre="atras" /> Anterior</button>
+          <span>Página {pagination.page} de {pagination.totalPages}, {pagination.total} usuarios</span>
+          <button className="btn btn-outline btn-sm" onClick={() => setPagination((prev) => ({ ...prev, page: prev.page + 1 }))} disabled={pagination.page === pagination.totalPages}>Siguiente <Icono nombre="adelante" /></button>
+        </nav>
+      )}
+
+      {showDetailsModal && selectedUser && (
+        <Ventana titulo={selectedUser.name} onCerrar={() => setShowDetailsModal(false)}>
+          <dl className="reclamos-datos">
+            <div><dt>Correo</dt><dd>{selectedUser.email}</dd></div>
+            <div><dt>Teléfono</dt><dd>{selectedUser.phone || 'Sin teléfono'}</dd></div>
+            <div><dt>Rol</dt><dd>{NOMBRE_ROL[selectedUser.role] ?? selectedUser.role}</dd></div>
+            <div><dt>Cuenta</dt><dd>{getStatusBadge(selectedUser.is_active)}</dd></div>
+            <div><dt>Entra con</dt><dd>{getAccessLabel(selectedUser)}</dd></div>
+            <div><dt>Número interno</dt><dd>{selectedUser.id}</dd></div>
+            <div><dt>Se registró</dt><dd>{formatDate(selectedUser.created_at)}</dd></div>
+            <div><dt>Última vez</dt><dd>{formatDate(selectedUser.last_login)}</dd></div>
+          </dl>
+          {selectedUser.role === 'customer' && (userOrderStats ? (
+            <dl className="cifras usuario-cifras">
+              <div><dt>Pedidos</dt><dd>{userOrderStats.totalOrders}</dd></div>
+              <div><dt>Ha gastado</dt><dd>{dinero(userOrderStats.totalSpent)}</dd></div>
+              <div><dt>Promedio</dt><dd>{dinero(userOrderStats.averageOrder)}</dd></div>
+              <div><dt>Último pedido</dt><dd>{fechaCorta(userOrderStats.lastOrderDate) || 'Ninguno'}</dd></div>
+            </dl>
+          ) : <p className="panel-vacio">Cargando sus pedidos...</p>)}
+        </Ventana>
+      )}
+
+      {showRoleModal && selectedUser && (
+        <Dialogo titulo={`Rol de ${selectedUser.name}`} confirmar="Guardar cambios" onCerrar={() => setShowRoleModal(false)} onEnviar={handleChangeRole}>
+          <p className="form-hint">{selectedUser.email}. Ahora es {(NOMBRE_ROL[selectedUser.role] ?? selectedUser.role).toLowerCase()}.</p>
+          <div className="form-group">
+            <label className="form-label" htmlFor="nuevo-rol">Nuevo rol</label>
+            <select id="nuevo-rol" className="form-input" value={roleForm.role} onChange={(e) => setRoleForm({ ...roleForm, role: e.target.value })}>
+              <option value="customer">Cliente</option>
+              <option value="delivery">Repartidor</option>
+              <option value="admin">Administrador</option>
+            </select>
+          </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor="rol-notas">Notas <small>(opcional)</small></label>
+            <textarea id="rol-notas" className="form-input" rows="3" placeholder="Motivo del cambio" value={roleForm.notes} onChange={(e) => setRoleForm({ ...roleForm, notes: e.target.value })} />
+          </div>
+        </Dialogo>
+      )}
+
+      {showDeleteModal && selectedUser && (
+        <ModalConfirmacion titulo={`¿Eliminar a ${selectedUser.name}?`} confirmar="Eliminar usuario" peligro onConfirmar={handleDeleteUser} onCancelar={() => setShowDeleteModal(false)}>
+          <p>{selectedUser.email}, {(NOMBRE_ROL[selectedUser.role] ?? selectedUser.role).toLowerCase()}. No se puede deshacer.</p>
+        </ModalConfirmacion>
+      )}
     </div>
   );
 };

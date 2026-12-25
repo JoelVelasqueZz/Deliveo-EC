@@ -33,7 +33,7 @@ async function abrir({ base, ancho = 1280, alto = 900, carpeta } = {}) {
   const perfil = fs.mkdtempSync(path.join(os.tmpdir(), 'deliveo-navegador-'));
   const programa = PROGRAMAS.find((p) => fs.existsSync(p));
   if (!programa) throw new Error('No se encontró Edge ni Chrome');
-  const proceso = spawn(programa, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${perfil}`, '--no-first-run', '--disable-extensions', '--mute-audio',
+  const proceso = spawn(programa, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${perfil}`, '--no-first-run', '--disable-extensions', '--mute-audio', '--disable-gpu', '--disable-background-networking', '--disable-sync', '--disable-component-update',
     '--autoplay-policy=no-user-gesture-required', `--window-size=${ancho},${alto}`, 'about:blank'], { stdio: 'ignore' });
   const archivo = path.join(perfil, 'DevToolsActivePort');
   for (let i = 0; !fs.existsSync(archivo) && i < 100; i++) await pausa(100);
@@ -45,6 +45,8 @@ async function abrir({ base, ancho = 1280, alto = 900, carpeta } = {}) {
 
   let n = 0; const esperas = new Map(); const errores = []; const dialogos = [];
   const cdp = (method, params = {}) => new Promise((ok, mal) => { const id = ++n; esperas.set(id, [ok, mal]); ws.send(JSON.stringify({ id, method, params })); });
+  // Si el navegador se cierra solo, lo que se esperaba de él falla en vez de quedarse esperando
+  ws.onclose = () => { for (const [, mal] of esperas.values()) mal(new Error('el navegador se cerró')); esperas.clear(); };
   ws.onmessage = ({ data }) => {
     const m = JSON.parse(data);
     if (m.id) { const [ok, mal] = esperas.get(m.id); esperas.delete(m.id); if (m.error) mal(new Error(m.error.message)); else ok(m.result); return; }
@@ -104,8 +106,10 @@ async function abrir({ base, ancho = 1280, alto = 900, carpeta } = {}) {
       await cdp('DOM.setFileInputFiles', { nodeId, files: [ruta] }); return pagina;
     },
     /** Guarda la página entera. Avisa si algo se sale de la pantalla a lo ancho. */
-    async captura(nombre) {
-      await pausa(700); // terminan las animaciones de entrada
+    async captura(nombre, espera = 700) {
+      await pausa(espera); // terminan las animaciones de entrada
+      // Las fotos de más abajo se cargan al acercarse: se recorre la página y se espera a todas
+      await evaluar(`(async () => { for (let y = 0; y < Math.min(document.documentElement.scrollHeight, 4000); y += 600) { scrollTo(0, y); await new Promise((ok) => setTimeout(ok, 30)); } scrollTo(0, 0); const fin = Date.now() + 3000; while (Date.now() < fin && [...document.images].some((i) => !i.complete && i.getBoundingClientRect().top < 4000)) await new Promise((ok) => setTimeout(ok, 50)); })()`);
       const { alto: total, sobra } = await evaluar(`({ alto: Math.min(document.documentElement.scrollHeight, 4000), sobra: document.documentElement.scrollWidth - Math.min(${ancho}, document.documentElement.clientWidth) })`);
       if (sobra > 1) errores.push(`${nombre}: la página es ${sobra}px más ancha que la pantalla`);
       await cdp('Emulation.setDeviceMetricsOverride', { width: ancho, height: Math.max(alto, total), deviceScaleFactor: 1, mobile: ancho < 768 });
@@ -117,14 +121,14 @@ async function abrir({ base, ancho = 1280, alto = 900, carpeta } = {}) {
     },
     async entrar(email, clave) {
       await pagina.ir('/login', 'Iniciar'); await pagina.escribir('[type=email]', email); await pagina.escribir('[type=password]', clave);
-      await pagina.pulsar('[type=submit]'); await pagina.esperar('Iniciar Sesión', { noEsta: true }); return pagina;
+      await pagina.pulsar('[type=submit]'); await pagina.esperar('¿Olvidaste tu contraseña?', { noEsta: true }); return pagina;
     },
     async cerrar() {
-      await cdp('Browser.close').catch(() => {}); ws.close();
-      await new Promise((ok) => { if (proceso.exitCode !== null) ok(); else { proceso.on('exit', ok); setTimeout(ok, 3000); } });
-      await pausa(300);
+      const fin = new Promise((ok) => { if (proceso.exitCode !== null) ok(); else { proceso.on('exit', ok); setTimeout(ok, 3000); } });
+      cdp('Browser.close').catch(() => {});
+      await fin; ws.close();
       // El navegador puede tardar en soltar su carpeta temporal. Si no la suelta, se queda: no es motivo para fallar
-      try { fs.rmSync(perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* queda en la carpeta temporal */ }
+      try { await fs.promises.rm(perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* queda en la carpeta temporal */ }
     },
   };
   return pagina;

@@ -1,197 +1,127 @@
-/* Páginas con el fondo azul de los paneles: las del restaurante y las nuevas de administración */
-.panel-page {
-  min-height: 100vh;
-  padding: 2rem 0;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+/* Lo común de las páginas de trabajo: restaurante, reparto y administración. Aquí manda la rapidez: nada de adornos. */
+@layer paginas {
+  .panel-page { max-width: 1280px; margin-inline: auto; padding: 26px var(--margen) 0; }
+  .panel-page h1 { font-size: 1.625rem; }
+  .panel-cabeza { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-bottom: 20px; }
+  .panel-cabeza p { margin-top: 2px; color: var(--gris); }
+  .panel-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+  .panel-page > .pestanas { margin-bottom: 20px; }
+
+  .panel-card { margin-bottom: 16px; padding: 20px; background: var(--blanco); border: 1px solid var(--linea); border-radius: var(--r-2); }
+  .panel-card > h2 { margin-bottom: 12px; }
+  .panel-card > .form-hint { margin-bottom: 14px; }
+  .panel-dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; gap: 16px; }
+  .panel-dos > .panel-card { margin-bottom: 0; }
+  .panel-dos { margin-bottom: 16px; }
+
+  /* Cifras: una sola franja, sin una tarjeta por número */
+  .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(50% - 1px, 170px), 1fr)); gap: 1px; margin-bottom: 16px; overflow: hidden; background: var(--linea); border: 1px solid var(--linea); border-radius: var(--r-2); }
+  .cifras > div { display: grid; align-content: start; gap: 2px; padding: 16px 18px; background: var(--blanco); }
+  .cifras dt { font-size: var(--t-2); color: var(--gris); }
+  .cifras dd { font-size: 1.625rem; font-weight: 700; line-height: 1.2; font-stretch: 88%; font-variant-numeric: tabular-nums; }
+  .cifras small { color: var(--gris); }
+  .cifras .atencion { background: var(--maracuya-suave); }
+  .cifras .atencion :is(dt, small) { color: var(--maracuya-texto); }
+
+  .filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); align-items: end; gap: 12px; margin-bottom: 16px; }
+  .filtros .form-group { margin: 0; }
+  .filtros .form-input { height: 46px; } /* las fechas miden más por dentro */
+  .paginas { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; margin-top: 18px; color: var(--gris); }
+
+  /* Una lista de cosas con sus acciones a la derecha */
+  .panel-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding-block: 14px; border-top: 1px solid var(--linea); }
+  .panel-row:first-of-type { border-top: 0; }
+  .panel-row > div:first-child { flex: 1 1 240px; min-width: 0; }
+  .panel-row small { display: block; color: var(--gris); }
+  .panel-vacio { padding: 26px 0; text-align: center; color: var(--gris); }
+
+  /* ---------- El tablero de comandas ---------- */
+  .tablero { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 24px; }
+  .riel h2 { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; font-size: var(--t-4); }
+  .riel h2 span { font-weight: 500; color: var(--gris); font-variant-numeric: tabular-nums; }
+  .riel-comandas { position: relative; display: grid; gap: 18px; padding-top: 5px; }
+  .riel-comandas::before { content: ''; position: absolute; z-index: 1; top: 0; right: -4px; left: -4px; height: 10px; background: var(--tinta); border-radius: 3px; }
+  /* En la cocina se lee de lejos y de pasada */
+  .riel .comanda-platos { font-size: 1.0625rem; font-weight: 600; }
+  .riel .comanda-platos b { font-size: 1.25rem; line-height: 1.25; }
+  .riel .comanda-platos small { font-weight: 400; }
+  .riel-ancho { margin-top: 32px; }
+  .riel-ancho .riel-comandas { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); align-items: start; }
+  .riel-vacio { padding: 30px 14px 0; font-size: var(--t-2); text-align: center; color: var(--gris); }
+  .riel .form-hint + .riel-comandas { margin-top: 10px; }
 }
 
-.panel-card {
-  margin-bottom: 1.5rem;
-  padding: 1.5rem;
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+@media (max-width: 1023px) {
+  @layer paginas { .tablero { grid-template-columns: minmax(0, 1fr); gap: 32px; } }
 }
-
-.panel-card h2 {
-  margin-bottom: 0.75rem;
-  font-size: 1.25rem;
-}
-
-.panel-card > .form-hint {
-  margin-bottom: 1rem;
-}
-
-.panel-card > .btn {
-  margin-top: 1rem;
-}
-
-.panel-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-}
-
-.panel-tabs button {
-  padding: 0.6rem 1.25rem;
-  font-weight: 600;
-  color: white;
-  background: rgba(255, 255, 255, 0.2);
-  border: none;
-  border-radius: 999px;
-}
-
-.panel-tabs button.active {
-  color: #4c51bf;
-  background: white;
-}
-
-.panel-loading {
-  color: white;
-  text-align: center;
-}
-
-.panel-pages {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  margin-top: 1rem;
-}
-
-.panel-table {
-  overflow-x: auto;
-}
-
-.panel-table table {
-  width: 100%;
-  font-size: 0.9rem;
-  border-collapse: collapse;
-}
-
-.panel-table th,
-.panel-table td {
-  padding: 0.65rem 0.75rem;
-  text-align: right;
-  white-space: nowrap;
-  border-bottom: 1px solid var(--gray-200);
-}
-
-.panel-table th:first-child,
-.panel-table td:first-child {
-  text-align: left;
-}
-
-.panel-table small {
-  display: block;
-  color: var(--gray-600);
-}
-
-.panel-table tfoot td {
-  font-weight: 700;
-  border-top: 2px solid var(--gray-300);
-}
-
-.panel-figures {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
-}
-
-.panel-figures div {
-  padding: 0.9rem 1rem;
-  background: var(--gray-50);
-  border-radius: 10px;
-}
-
-.panel-figures span {
-  display: block;
-  font-size: 0.8125rem;
-  color: var(--gray-600);
-}
-
-.panel-figures strong {
-  font-size: 1.35rem;
-}
-
-.panel-figures .main {
-  color: white;
-  background: linear-gradient(135deg, #667eea, #764ba2);
-}
-
-.panel-figures .main span {
-  color: white;
-}
-
-.panel-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.panel-row > h2 {
-  margin-bottom: 0;
-}
-
-.panel-dates {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0.75rem 0 1.25rem;
-}
-
-.panel-dates input {
-  width: auto;
-}
-
-.settlement {
-  padding: 1rem 0;
-  border-bottom: 1px solid var(--gray-200);
-}
-
-.settlement .panel-table {
-  margin-top: 1rem;
-}
-
-.settlement-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-@media (max-width: 768px) {
-  .panel-row .btn-sm,
-  .panel-dates .btn-sm,
-  .coupon-admin-actions .btn-sm {
-    width: auto;
-  }
-
-  .panel-table td:first-child {
-    min-width: 8.5rem;
-    white-space: normal;
+@media (max-width: 599px) {
+  @layer paginas {
+    .panel-page { padding-top: 18px; }
+    .cifras dd { font-size: 1.375rem; }
+    .cifras > div { padding: 12px 14px; }
+    .cifras > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .filtros .ancho, .filtros > .btn { grid-column: 1 / -1; }
+    .filtros .form-input { padding-inline: 10px; }
   }
 }
 
-.issue-text {
-  margin: 0.5rem 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+@layer paginas {
+  .panel-lista > * + * { border-top: 1px solid var(--linea); }
+  .panel-lista .panel-row { border: 0; }
+  .panel-lista .table-container, .panel-lista .cuenta { margin-bottom: 16px; }
+  .panel-titulo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin-bottom: 12px; }
+  .panel-titulo .form-input { width: auto; min-width: 170px; }
+  .panel-monto { font-size: var(--t-4); font-variant-numeric: tabular-nums; }
+  .cuenta { max-width: 460px; }
+  .rango { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+  .rango .form-input { width: 160px; min-height: 40px; padding-block: 6px; }
+  .data-table small { display: block; color: var(--gris); }
+  .data-table .acciones { width: 1%; white-space: nowrap; text-align: right; }
+  .panel-card .table-container { margin-top: 14px; }
 }
-
-.issue-actions {
-  margin-top: 0.75rem;
+@media (max-width: 767px) {
+  @layer paginas {
+    /* En el celular cada fila es una ficha: no hay que arrastrar la tabla */
+    .apilable, .apilable tbody { display: block; }
+    .apilable thead { display: none; }
+    .apilable tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; padding: 14px; border-top: 1px solid var(--linea); }
+    .apilable tr:first-child { border-top: 0; }
+    .apilable td { display: block; padding: 0; border: 0; overflow-wrap: anywhere; }
+    .apilable td.numero { text-align: left; }
+    .apilable td[data-l]::before { content: attr(data-l); display: block; font-size: var(--t-1); color: var(--gris); }
+    .apilable td:is(.todo, [data-l='Correo']) { grid-column: 1 / -1; }
+    .apilable td.acciones { grid-column: 1 / -1; width: auto; text-align: left; }
+    .rango .form-input { flex: 1 1 130px; }
+  }
 }
-
-.private-photo {
-  display: block;
-  max-width: min(100%, 420px);
-  margin: 0.75rem 0;
-  border-radius: 8px;
+@layer paginas { .cifras .cifras-pie { font-size: var(--t-2); font-weight: 400; font-stretch: 100%; line-height: 1.4; color: var(--gris); } }
+@layer paginas {
+  .reclamos-estado { width: auto; min-width: 170px; }
+  .reclamos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); align-items: start; gap: 16px; }
+  .reclamos .panel-card { display: grid; gap: 14px; margin: 0; }
+  .reclamos .panel-titulo { margin: 0; }
+  .reclamos blockquote { padding: 12px 14px; font-size: var(--t-4); background: var(--panel); border-radius: var(--r-1); overflow-wrap: anywhere; }
+  .reclamos .private-photo { max-height: 220px; margin: 0; }
+  .reclamos-datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; }
+  .reclamos-datos dt { font-size: var(--t-1); color: var(--gris); }
+  .reclamos-datos dd { overflow-wrap: anywhere; }
+  .reclamos-datos small { display: block; color: var(--gris); }
+  .reclamos-datos .todo { grid-column: 1 / -1; }
+  @media (max-width: 599px) { .reclamos-datos { grid-template-columns: minmax(0, 1fr); } }
+}
+@layer paginas {
+  @media (min-width: 900px) {
+    .data-table .direccion { min-width: 200px; }
+    .data-table .cliente { min-width: 170px; overflow-wrap: anywhere; }
+    .filtros { display: flex; flex-wrap: wrap; }
+    .filtros > * { flex: 1 1 150px; }
+    .filtros > .ancho { flex-basis: 230px; }
+    .filtros > .btn { flex: 0 0 150px; }
+  }
+  .data-table .cuando { white-space: nowrap; }
+  .usuario { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .usuario > div { min-width: 0; overflow-wrap: anywhere; }
+  .usuario-cifras { margin-top: 18px; }
+  .usuario-cifras dd { font-size: 1.1875rem; }
 }

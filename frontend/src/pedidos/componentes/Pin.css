@@ -1,0 +1,13 @@
+@layer paginas {
+  .pin-form { display: flex; gap: 8px; }
+  .pin-form .btn { flex: 1; }
+  .pin-form .pin-input { flex: 0 1 130px; font-size: 1.25rem; font-weight: 700; letter-spacing: 0.24em; text-align: center; }
+  .pin-form .pin-input::placeholder { font-weight: 500; letter-spacing: 0.08em; }
+  .pin-bloqueado { display: flex; gap: 8px; padding: 10px 12px; font-weight: 600; color: var(--rojo-fuerte); background: var(--rojo-suave); border-radius: var(--r-1); }
+  .pin-talon { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+  .pin-talon h2 { font-size: var(--t-3); }
+  .pin-talon div p { font-size: var(--t-2); color: var(--gris); }
+  .pin-talon .link-button { font-size: var(--t-2); }
+  .pin-digits { flex: none; white-space: nowrap; font: 800 clamp(2.5rem, 9vw, 3.25rem) / 1 var(--letra); font-stretch: 78%; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; color: var(--mora); }
+  .pin-digits.blocked { color: var(--gris); text-decoration: line-through; }
+}

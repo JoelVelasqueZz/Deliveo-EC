@@ -1,10 +1,12 @@
-import './PieDePagina.css';
+import Logo from './Logo';
 
 function PieDePagina() {
   return (
-    <footer className="page-footer">
-      <p><strong>🍔 DELIVEO EC</strong></p>
-      <p>Proyecto académico. Datos de ejemplo, sin relación con negocios reales.</p>
+    <footer className="pie">
+      <div className="contenedor">
+        <Logo tamano={24} />
+        <p>Proyecto académico. Datos de ejemplo, sin relación con negocios reales.</p>
+      </div>
     </footer>
   );
 }

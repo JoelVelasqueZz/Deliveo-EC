@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import cardService from '../../cuenta/api/tarjetas';
+import Icono from '../../compartido/componentes/Icono';
+import Mensaje from '../../compartido/componentes/Mensaje';
 import FormularioTarjeta from './FormularioTarjeta';
 
 const estaVencida = (card) => new Date(card.expiry_year, card.expiry_month, 1) <= new Date();
@@ -74,95 +76,46 @@ const PagoTarjeta = ({ amount, onPay, onDone }) => {
   const cvvLength = selectedCard?.card_type === 'amex' ? 4 : 3;
 
   return (
-    <div className="payment-form-container">
+    <div>
       {savedCards.length > 0 && (
-        <div className="saved-cards-section">
-          <div className="payment-method-toggle">
-            <button type="button" className={!useNewCard ? 'active' : ''} onClick={() => setUseNewCard(false)} disabled={processing}>
-              📋 Usar Tarjeta Guardada
-            </button>
-            <button type="button" className={useNewCard ? 'active' : ''} onClick={() => setUseNewCard(true)} disabled={processing}>
-              ➕ Nueva Tarjeta
-            </button>
-          </div>
-
-          {!useNewCard && (
-            <div className="saved-cards-list">
-              {savedCards.map((card) => (
-                <div
-                  key={card.id}
-                  className={`saved-card-option ${selectedCardId === card.id ? 'selected' : ''}`}
-                  onClick={() => !estaVencida(card) && setSelectedCardId(card.id)}
-                  style={estaVencida(card) ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}
-                >
-                  <div className="card-radio">
-                    <input
-                      type="radio"
-                      name="saved-card"
-                      checked={selectedCardId === card.id}
-                      disabled={estaVencida(card)}
-                      onChange={() => setSelectedCardId(card.id)}
-                    />
-                  </div>
-                  <div className="card-details">
-                    <div className="card-header">
-                      <span className="card-type">💳 {card.card_type.toUpperCase()}</span>
-                      {card.is_default && <span className="default-badge-small">⭐ Predeterminada</span>}
-                    </div>
-                    <div className="card-number">•••• •••• •••• {card.last_four_digits}</div>
-                    <div className="card-info-row">
-                      <span>{card.cardholder_name}</span>
-                      <span>
-                        {estaVencida(card) ? 'Vencida: ' : 'Exp: '}
-                        {String(card.expiry_month).padStart(2, '0')}/{card.expiry_year}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              ))}
-
-              {/* CVV requerido incluso con tarjeta guardada */}
-              <div className="cvv-required">
-                <label htmlFor="saved-card-cvv">Código de Seguridad (CVV) *</label>
-                <input
-                  id="saved-card-cvv"
-                  type="text"
-                  inputMode="numeric"
-                  value={cvv}
-                  onChange={(e) => setCvv(e.target.value.replace(/\D/g, '').slice(0, cvvLength))}
-                  placeholder={cvvLength === 4 ? '1234' : '123'}
-                />
-                <small>Por seguridad, ingresa el CVV de tu tarjeta</small>
-              </div>
-
-              {error && <div className="error-banner">❌ {error}</div>}
-
-              <button
-                type="button"
-                className="pay-button"
-                disabled={!selectedCard || cvv.length !== cvvLength || processing}
-                onClick={payWithSavedCard}
-              >
-                {processing ? 'Procesando...' : `Pagar $${amount.toFixed(2)}`}
-              </button>
-            </div>
-          )}
+        <div className="fichas tarjeta-modo">
+          <button type="button" className={`ficha ${useNewCard ? '' : 'active'}`} aria-pressed={!useNewCard} onClick={() => setUseNewCard(false)} disabled={processing}>Tarjeta guardada</button>
+          <button type="button" className={`ficha ${useNewCard ? 'active' : ''}`} aria-pressed={useNewCard} onClick={() => setUseNewCard(true)} disabled={processing}>Otra tarjeta</button>
         </div>
       )}
 
-      {(useNewCard || savedCards.length === 0) && (
-        <div className="new-card-form">
-          <FormularioTarjeta amount={amount} onPay={payWithNewCard} />
-          <div className="save-card-checkbox">
-            <input
-              type="checkbox"
-              id="saveCard"
-              checked={saveCardForFuture}
-              onChange={(e) => setSaveCardForFuture(e.target.checked)}
-            />
-            <label htmlFor="saveCard">💾 Guardar esta tarjeta para futuros pedidos</label>
+      {savedCards.length > 0 && !useNewCard && (
+        <>
+          <div className="tarjeta-guardadas" role="radiogroup" aria-label="Tarjeta guardada">
+            {savedCards.map((card) => (
+              <label key={card.id} className={`opcion ${selectedCardId === card.id ? 'active' : ''} ${estaVencida(card) ? 'disabled' : ''}`}>
+                <input type="radio" name="saved-card" checked={selectedCardId === card.id} disabled={estaVencida(card)} onChange={() => setSelectedCardId(card.id)} />
+                <Icono nombre="tarjeta" />
+                <span>
+                  <strong>{card.card_type.toUpperCase()} •••• {card.last_four_digits}</strong>
+                  <small>{card.cardholder_name}, {estaVencida(card) ? 'venció en' : 'vence en'} {String(card.expiry_month).padStart(2, '0')}/{card.expiry_year}</small>
+                </span>
+                {card.is_default && <span className="badge">Principal</span>}
+              </label>
+            ))}
           </div>
-        </div>
+          {/* CVV requerido incluso con tarjeta guardada */}
+          <div className="form-group">
+            <label className="form-label" htmlFor="saved-card-cvv">Código de seguridad (CVV)</label>
+            <input id="saved-card-cvv" className="form-input" type="text" inputMode="numeric" value={cvv} onChange={(e) => setCvv(e.target.value.replace(/\D/g, '').slice(0, cvvLength))} placeholder={cvvLength === 4 ? '1234' : '123'} />
+          </div>
+          {error && <Mensaje tipo="error">{error}</Mensaje>}
+          <button type="button" className="btn btn-primary btn-lg btn-block" disabled={!selectedCard || cvv.length !== cvvLength || processing} onClick={payWithSavedCard}>
+            {processing ? 'Procesando...' : `Pagar $${amount.toFixed(2)}`}
+          </button>
+        </>
+      )}
+
+      {(useNewCard || savedCards.length === 0) && (
+        <>
+          <FormularioTarjeta amount={amount} onPay={payWithNewCard} />
+          <label className="casilla tarjeta-recordar"><input type="checkbox" checked={saveCardForFuture} onChange={(e) => setSaveCardForFuture(e.target.checked)} /> Guardar esta tarjeta para futuros pedidos</label>
+        </>
       )}
     </div>
   );

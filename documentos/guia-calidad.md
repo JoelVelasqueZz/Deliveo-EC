@@ -1,6 +1,6 @@
 > **Documento histórico.** Describe la primera versión de la app, con entrega por QR y EmailJS, que ya no existen. Cómo funciona hoy está en el [README](../README.md).
 
-# Guia de Gestion de Calidad — Sistema Comida Online
+# Guia de Gestion de Calidad — Deliveo EC
 
 ---
 
@@ -185,7 +185,7 @@ WCAG define 4 principios: **Perceptible, Operable, Comprensible, Robusto**
 
 ## 6. Declaracion de calidad
 
-> Este documento mapea el estado actual del producto *Sistema Comida Online* frente a los estandares ISO/IEC 25010, WCAG 2.1, OWASP Top 10 y las fases de calidad del PMBOK 7a edicion.
+> Este documento mapea el estado actual del producto *Deliveo EC* frente a los estandares ISO/IEC 25010, WCAG 2.1, OWASP Top 10 y las fases de calidad del PMBOK 7a edicion.
 >
 > El sistema implementa mecanismos solidos de autenticacion y autorizacion, y cumple parcialmente con los criterios de usabilidad, fiabilidad y mantenibilidad. Sin embargo, **no alcanza el nivel de conformidad A de WCAG 2.1**, por lo que no puede declararse accesible universalmente en su estado actual.
 >

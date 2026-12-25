@@ -3,7 +3,9 @@ import { miRestaurante } from '../api/restaurante';
 import Resena from '../../compartido/componentes/Resena';
 import Dialogo from '../../compartido/componentes/Dialogo';
 import { mensajeDe } from '../../compartido/utilidades/formato';
-import '../../compartido/estilos/paneles.css';
+import Icono from '../../compartido/componentes/Icono';
+import Mensaje from '../../compartido/componentes/Mensaje';
+import { Vacio } from '../../compartido/componentes/Vacio';
 
 function ResenasRestaurante() {
   const [datos, setDatos] = useState(null);
@@ -37,37 +39,38 @@ function ResenasRestaurante() {
 
   return (
     <div className="panel-page">
-      <div className="container container-6xl">
-        <div className="admin-header">
-          <div>
-            <h1 className="heading-1">⭐ Reseñas</h1>
-            <p className="text-lg text-muted">Lo que opinan tus clientes. Tus respuestas son públicas</p>
-          </div>
+      <header className="panel-cabeza">
+        <div>
+          <h1>Reseñas</h1>
+          <p>Lo que opinan tus clientes. Tus respuestas son públicas</p>
         </div>
-        {error && <div className="alert alert-error" role="alert"><span>⚠️</span><p>{error}</p></div>}
-        {datos && (
-          <section className="panel-card">
-            <div className="panel-figures">
-              <div className="main"><span>Calificación</span><strong>{datos.summary.total > 0 ? `⭐ ${datos.summary.average.toFixed(1)}` : 'Sin reseñas'}</strong></div>
-              <div><span>Reseñas</span><strong>{datos.summary.total}</strong></div>
-              <div><span>Sin responder</span><strong>{datos.summary.unanswered}</strong></div>
-            </div>
-            {datos.reviews.length === 0 && <p className="form-hint">Aquí aparecerán las reseñas de los pedidos entregados.</p>}
-            {datos.reviews.map((r) => (
-              <Resena key={r.id} resena={r} restaurante="tu restaurante">
-                <button className="link-button" onClick={() => setRespuesta({ id: r.id, texto: r.reply ?? '' })}>{r.reply ? 'Cambiar la respuesta' : 'Responder'}</button>
-              </Resena>
-            ))}
-            {datos.pages > 1 && (
-              <div className="panel-pages">
-                <button className="btn btn-outline btn-sm" disabled={pagina === 1} onClick={() => setPagina(pagina - 1)}>← Más recientes</button>
-                <span>Página {pagina} de {datos.pages}</span>
-                <button className="btn btn-outline btn-sm" disabled={pagina >= datos.pages} onClick={() => setPagina(pagina + 1)}>Anteriores →</button>
-              </div>
-            )}
-          </section>
+      </header>
+      {error && <Mensaje tipo="error">{error}</Mensaje>}
+      {datos && (
+        <>
+          <dl className="cifras">
+            <div><dt>Calificación</dt><dd>{datos.summary.total > 0 ? `${datos.summary.average.toFixed(1)} de 5` : 'Sin reseñas'}</dd></div>
+            <div><dt>Reseñas</dt><dd>{datos.summary.total}</dd></div>
+            <div className={datos.summary.unanswered > 0 ? 'atencion' : ''}><dt>Sin responder</dt><dd>{datos.summary.unanswered}</dd></div>
+          </dl>
+          {datos.reviews.length === 0 ? <Vacio icono="estrella" titulo="Todavía no hay reseñas" texto="Aquí aparecerán las de los pedidos entregados." /> : (
+            <section className="panel-card">
+              {datos.reviews.map((r) => (
+                <Resena key={r.id} resena={r} restaurante="tu restaurante">
+                  <button className="link-button" onClick={() => setRespuesta({ id: r.id, texto: r.reply ?? '' })}>{r.reply ? 'Cambiar la respuesta' : 'Responder'}</button>
+                </Resena>
+              ))}
+            </section>
+          )}
+          {datos.pages > 1 && (
+          <nav className="paginas" aria-label="Páginas">
+            <button className="btn btn-outline btn-sm" disabled={pagina === 1} onClick={() => setPagina(pagina - 1)}><Icono nombre="atras" /> Más recientes</button>
+            <span>Página {pagina} de {datos.pages}</span>
+            <button className="btn btn-outline btn-sm" disabled={pagina >= datos.pages} onClick={() => setPagina(pagina + 1)}>Anteriores <Icono nombre="adelante" /></button>
+          </nav>
         )}
-      </div>
+        </>
+      )}
       {respuesta && (
         <Dialogo titulo="Responder la reseña" confirmar="Publicar" ocupado={ocupado} error={respuesta.error} onCerrar={() => setRespuesta(null)} onEnviar={responder}>
           <div className="form-group">

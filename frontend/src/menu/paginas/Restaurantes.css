@@ -1,164 +1,27 @@
-.restaurants-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
-  gap: var(--space-6);
+@layer paginas {
+  .busqueda { position: relative; flex: 1 1 320px; max-width: 520px; }
+  .busqueda .icono { position: absolute; top: 14px; left: 14px; color: var(--mora); font-size: 1.125rem; }
+  .busqueda .form-input { min-height: 50px; padding-left: 46px; font-size: var(--t-4); border-radius: var(--r-2); }
+  .locales-filtros { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-bottom: 26px; }
+  .locales { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 36px 28px; }
+
+  .tarjeta-local { display: block; color: inherit; text-decoration: none; }
+  .tarjeta-foto { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--r-3); }
+  .tarjeta-foto .foto { transition: transform 260ms var(--salida); }
+  .tarjeta-local:hover .foto { transform: scale(1.03); }
+  .tarjeta-foto .badge { position: absolute; top: 12px; left: 12px; }
+  .tarjeta-titulo { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 12px; }
+  .tarjeta-titulo h3 { font: 700 1.375rem / 1.15 var(--letra-titulo); }
+  .tarjeta-local:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  .tarjeta-detalle { margin-top: 4px; color: var(--gris); }
+  .tarjeta-datos { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 8px; font-weight: 600; }
+  .tarjeta-horario { margin-top: 2px; font-size: var(--t-2); color: var(--gris); }
+  .tarjeta-cerrada .foto { filter: grayscale(0.85) brightness(1.05); }
 }
-
-.restaurant-card {
-  display: flex;
-  flex-direction: column;
-}
-
-.restaurant-card:hover {
-  color: inherit;
-}
-
-.restaurant-closed .restaurant-image {
-  filter: grayscale(0.8);
-  opacity: 0.75;
-}
-
-.restaurant-cover {
-  position: relative;
-  height: 170px;
-}
-
-.restaurant-image {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.restaurant-image-generic {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 4.5rem;
-  background: var(--gradient-primary-light);
-}
-
-.restaurant-state {
-  position: absolute;
-  top: var(--space-3);
-  left: var(--space-3);
-}
-
-.restaurant-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-5);
-}
-
-.restaurant-title-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.restaurant-name {
-  font-size: var(--text-xl);
-  font-weight: var(--font-bold);
-}
-
-.restaurant-cuisine {
-  font-size: var(--text-sm);
-  font-weight: var(--font-semibold);
-  color: var(--primary-dark);
-}
-
-.restaurant-description {
-  flex: 1;
-  font-size: var(--text-sm);
-  color: var(--gray-600);
-}
-
-.restaurant-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  font-size: var(--text-sm);
-  font-weight: var(--font-medium);
-}
-
-.restaurant-hours {
-  font-size: var(--text-xs);
-  color: var(--gray-600);
-}
-
-.rating {
-  flex-shrink: 0;
-  font-size: var(--text-sm);
-  font-weight: var(--font-semibold);
-  white-space: nowrap;
-}
-
-.rating small,
-.rating-empty {
-  font-weight: var(--font-normal);
-  color: var(--gray-600);
-}
-
-/* Página de un restaurante */
-.restaurant-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 320px) 1fr;
-  margin-bottom: var(--space-8);
-  background: var(--white);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-base);
-  overflow: hidden;
-}
-
-.restaurant-hero .restaurant-image {
-  min-height: 220px;
-}
-
-.restaurant-hero-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-6);
-}
-
-.restaurant-schedule summary {
-  cursor: pointer;
-  font-size: var(--text-sm);
-  font-weight: var(--font-semibold);
-  color: var(--primary-dark);
-}
-
-.restaurant-schedule dl {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--space-1) var(--space-4);
-  margin-top: var(--space-2);
-  font-size: var(--text-sm);
-}
-
-.restaurant-category {
-  margin-bottom: var(--space-10);
-  scroll-margin-top: 100px;
-}
-
-.restaurant-category > h2 {
-  margin-bottom: var(--space-4);
-}
-
-.product-card.sold-out .product-image {
-  filter: grayscale(1);
-  opacity: 0.6;
-}
-
-@media (max-width: 768px) {
-  .restaurant-hero {
-    grid-template-columns: 1fr;
-  }
-
-  .restaurant-hero .restaurant-image {
-    height: 160px;
-    min-height: 0;
+@media (max-width: 599px) {
+  @layer paginas {
+    .locales-filtros .fichas { flex-wrap: nowrap; width: calc(100% + 2 * var(--margen)); margin-inline: calc(-1 * var(--margen)); padding-inline: var(--margen); overflow-x: auto; scrollbar-width: none; }
+    .locales-filtros .ficha { flex: none; }
+    .locales { gap: 28px; }
   }
 }

@@ -24,7 +24,7 @@ const speakeasy = modulo('speakeasy');
 const LOTE = Number(process.env.PRUEBAS_LOTE || 0);
 const BD = `deliveo_pruebas_lote${LOTE}`;
 const baseDe = (parte) => `${BD}_${parte}`;
-const P0 = 4100 + LOTE * 100;
+const P0 = Number(process.env.PRUEBAS_PUERTO || 4100 + LOTE * 100);
 const PUERTOS = { 'ms0-api-gateway': P0, 'ms1-autenticacion': P0 + 1, 'ms2-menu': P0 + 2, 'ms3-pedidos': P0 + 3, 'ms4-pagos': P0 + 4 };
 const PUERTO_GOOGLE = P0 + 90;
 const FRONTEND = 'http://localhost:4173';

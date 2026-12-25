@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import twoFactorService from '../api/dos-pasos';
-import './AjustesDosPasos.css';
+import Mensaje from '../../compartido/componentes/Mensaje';
+import Ventana from '../../compartido/componentes/Ventana';
 
 // Pide la contraseña antes de quitar o cambiar los dos pasos, o un código si la cuenta es de Google
 // y no tiene contraseña (o no se sabe). onConfirmed recibe el permiso de un solo uso que da el servidor.
@@ -39,71 +40,34 @@ function ModalConfirmarIdentidad({ canUseCode, hasPassword, onConfirmed, onCance
   };
 
   return (
-    <div className="totp-setup-modal" role="dialog" aria-modal="true" aria-label="Confirma tu identidad">
-      <div className="modal-overlay" onClick={() => !busy && onCancel()}></div>
-      <form className="modal-content" onSubmit={handleSubmit}>
-        <h3>🔐 Confirma tu identidad</h3>
-
-        {challenge ? (
-          <>
-            <p>
-              {challenge.method === 'totp'
-                ? 'Ingresa el código de 6 dígitos que aparece en tu app de autenticación:'
-                : 'Ingresa el código de 6 dígitos que enviamos a tu correo:'}
-            </p>
-            <input
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              aria-label="Código de confirmación"
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              className="totp-code-input"
-              placeholder="000000"
-              autoFocus
-            />
-          </>
-        ) : !hasPassword ? (
-          <p>Entras con Google y no tienes contraseña. Pide un código para cambiar la verificación en dos pasos.</p>
-        ) : (
-          <>
-            <p>Escribe tu contraseña para cambiar la verificación en dos pasos:</p>
-            <input
-              type="password"
-              autoComplete="current-password"
-              aria-label="Contraseña"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="input"
-              placeholder="••••••••"
-              autoFocus
-            />
-          </>
-        )}
-
-        {error && <div className="alert alert-error" role="alert"><p>⚠️ {error}</p></div>}
-
-        <div className="modal-actions">
-          {(hasPassword || challenge) && (
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={busy || (challenge ? code.length !== 6 : !password)}
-            >
-              {busy ? 'Comprobando...' : 'Confirmar'}
-            </button>
-          )}
+    <Ventana titulo="Confirma que eres tú" ancho="corta" como="form" onSubmit={handleSubmit} onCerrar={() => !busy && onCancel()}
+      pie={(
+        <>
           {canUseCode && (
-            <button type="button" className={`btn ${hasPassword || challenge ? 'btn-secondary' : 'btn-primary'}`} onClick={requestCode} disabled={busy}>
+            <button type="button" className={`btn ${hasPassword || challenge ? 'btn-outline' : 'btn-primary'}`} onClick={requestCode} disabled={busy}>
               {challenge ? 'Pedir otro código' : hasPassword ? 'Entro con Google: usar un código' : 'Pedir código'}
             </button>
           )}
-          <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={busy}>
-            Cancelar
-          </button>
+          {(hasPassword || challenge) && (
+            <button type="submit" className="btn btn-primary" disabled={busy || (challenge ? code.length !== 6 : !password)}>{busy ? 'Comprobando...' : 'Confirmar'}</button>
+          )}
+        </>
+      )}>
+      {challenge ? (
+        <div className="form-group">
+          <label className="form-label" htmlFor="identidad">{challenge.method === 'totp' ? 'Código de 6 dígitos de tu app de autenticación' : 'Código de 6 dígitos que enviamos a tu correo'}</label>
+          <input id="identidad" type="text" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} className="form-input codigo" placeholder="000000" autoFocus />
         </div>
-      </form>
-    </div>
+      ) : !hasPassword ? (
+        <p>Entras con Google y no tienes contraseña. Pide un código para cambiar la verificación en dos pasos.</p>
+      ) : (
+        <div className="form-group">
+          <label className="form-label" htmlFor="identidad">Escribe tu contraseña para hacer el cambio</label>
+          <input id="identidad" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="form-input" data-foco />
+        </div>
+      )}
+      {error && <Mensaje tipo="error">{error}</Mensaje>}
+    </Ventana>
   );
 }
 

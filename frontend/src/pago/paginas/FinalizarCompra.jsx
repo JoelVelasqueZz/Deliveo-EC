@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../../compartido/contexto/ContextoCarrito';
 import { orderService } from '../../pedidos/api/pedidos';
 import { paymentService } from '../api/pagos';
@@ -14,6 +14,11 @@ import AvisoCotizacion from '../componentes/AvisoCotizacion';
 import { useCotizacion, lineasDe } from '../hooks/useCotizacion';
 import { ENTREGA } from '../../pedidos/utilidades/estado-pedido';
 import { dinero, diaYHora, mensajeDe } from '../../compartido/utilidades/formato';
+import { Platos } from '../../compartido/componentes/Comanda';
+import Icono from '../../compartido/componentes/Icono';
+import Mensaje from '../../compartido/componentes/Mensaje';
+import { Vacio } from '../../compartido/componentes/Vacio';
+import './Carrito.css';
 import './FinalizarCompra.css';
 
 function FinalizarCompra() {
@@ -93,13 +98,8 @@ function FinalizarCompra() {
   const { quote, loading: calculando } = cotizacion;
   const listo = quote?.can_order && !calculando;
 
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
-    if (e.target.name === 'payment_method') setShowPaymentForm(false);
-  };
+  const handleChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
+  const elegirPago = (metodo) => { setFormData({ ...formData, payment_method: metodo }); setShowPaymentForm(false); };
 
   const elegir = (campo) => (valor) => setFormData((prev) => ({
     ...prev, [campo]: valor,
@@ -140,7 +140,7 @@ function FinalizarCompra() {
       });
       setAppliedCoupon(coupon);
     } catch (error) {
-      console.error('❌ Error validando cupón:', error?.message);
+      console.error('Error validando cupón:', error?.message);
       setCouponError(error.response?.data?.error || 'Cupón no válido');
       setAppliedCoupon(null);
     } finally {
@@ -200,7 +200,7 @@ function FinalizarCompra() {
     setError('');
 
     if (!retiro && (!formData.street.trim() || !formData.city.trim())) {
-      setError('Por favor completa la dirección de entrega (Calle y Ciudad son requeridos)');
+      setError('Falta la dirección de entrega: escribe la calle y la ciudad');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
@@ -230,6 +230,14 @@ function FinalizarCompra() {
     }
   };
 
+  // El botón está en el resumen y la tarjeta en su paso: se lleva la vista y el teclado hasta ella
+  const zonaTarjeta = useRef(null);
+  useEffect(() => {
+    if (!showPaymentForm || !zonaTarjeta.current) return;
+    zonaTarjeta.current.focus({ preventScroll: true });
+    zonaTarjeta.current.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [showPaymentForm]);
+
   const paidOrder = useRef(null);
   const handleCardPayment = async (card) => {
     const order = await createOrder(); // si falla, el formulario muestra el motivo y no hay pedido
@@ -246,442 +254,173 @@ function FinalizarCompra() {
 
   if (cartItems.length === 0) {
     return (
-      <div className="checkout-empty">
-        <div className="empty-state animate-scale-in">
-          <div className="empty-icon">🛒</div>
-          <h2 className="heading-2">No hay productos en el carrito</h2>
-          <p className="text-lg text-muted mb-6">
-            Agrega productos desde el menú para continuar
-          </p>
-          <button
-            onClick={() => navigate('/menu')}
-            className="btn btn-primary btn-lg hover-lift"
-          >
-            🍕 Ir al Menú
-          </button>
-        </div>
-      </div>
+      <Vacio icono="bolsa" titulo="No hay nada en tu carrito" texto="Agrega algún plato para poder pagar.">
+        <Link to="/menu" className="btn btn-primary">Ver restaurantes</Link>
+      </Vacio>
     );
   }
 
+  const enPuerta = formData.delivery_option === 'door';
+  const direccionNueva = useNewAddress || savedAddresses.length === 0;
+  const campo = (nombre, etiqueta, opciones) => (
+    <div className="form-group">
+      <label className="form-label" htmlFor={`d-${nombre}`}>{etiqueta}</label>
+      <input id={`d-${nombre}`} type="text" name={nombre} value={formData[nombre]} onChange={handleChange} className="form-input" {...opciones} />
+    </div>
+  );
+  const lineas = cartItems.map((item) => {
+    const unidad = parseFloat(item.price) + (item.extras?.reduce((sum, e) => sum + parseFloat(e.price), 0) || 0);
+    return { ...item, unit_price: unidad, subtotal: unidad * item.quantity };
+  });
+
   return (
-    <div className="checkout-page">
-      <div className="container container-7xl">
-        {/* Header */}
-        <div className="checkout-header animate-fade-in-up">
-          <h1 className="heading-1">🛍️ Finalizar Pedido</h1>
-          <p className="text-lg text-muted">Tu pedido de <strong>{restaurant.name}</strong></p>
+    <div className="pagina contenedor pagar">
+      <Link to="/cart" className="volver"><Icono nombre="atras" /> Tu carrito</Link>
+      <header className="pagina-cabeza">
+        <div>
+          <h1>Finalizar pedido</h1>
+          <p>De <strong>{restaurant.name}</strong></p>
+        </div>
+      </header>
+
+      {error && <Mensaje tipo="error">{error}</Mensaje>}
+      <AvisoCotizacion cotizacion={cotizacion} cartItems={cartItems} onQuitar={removeFromCart} />
+
+      <div className="pagar-columnas">
+        <div className="pagar-pasos">
+          <section>
+            <h2>¿Cómo lo quieres?</h2>
+            <Opciones nombre="fulfillment" etiqueta="Entrega o retiro" valor={formData.fulfillment} onCambiar={elegir('fulfillment')} opciones={[
+              { valor: 'delivery', icono: 'moto', nombre: 'A domicilio', detalle: quote ? `Envío ${dinero(quote.restaurant.delivery_fee)}` : 'Te lo llevamos' },
+              { valor: 'pickup', icono: 'tienda', nombre: 'Retiro en el local', detalle: 'Sin costo de envío' }
+            ]} />
+            {retiro && quote && (
+              <p className="form-hint">Retiras en <strong>{[quote.restaurant.address, quote.restaurant.city].filter(Boolean).join(', ') || quote.restaurant.name}</strong>. Al recogerlo te pedirán el PIN de tu pedido.</p>
+            )}
+          </section>
+
+          <section>
+            <h2>¿Para cuándo?</h2>
+            <CuandoLlega restaurantId={restaurant.id} valor={scheduledFor} onCambiar={setScheduledFor} retiro={retiro}
+              minutos={quote?.estimated_minutes} motivo={quote && !quote.can_order && quote.subtotal >= quote.restaurant.min_order ? quote.reason : null} />
+          </section>
+
+          {!retiro && (
+            <section>
+              <h2>Dirección de entrega</h2>
+              {!loadingAddresses && !direccionNueva && (
+                <>
+                  <div className="opciones pagar-direcciones" role="radiogroup" aria-label="Dirección guardada">
+                    {savedAddresses.map((address) => (
+                      <label key={address.id} className={`opcion ${selectedAddressId === address.id ? 'active' : ''}`}>
+                        <input type="radio" name="address" checked={selectedAddressId === address.id} onChange={() => handleSelectAddress(address.id)} />
+                        <Icono nombre="ubicacion" />
+                        <span>
+                          <strong>{address.street}</strong>
+                          <small>{address.city}{address.postal_code && `, ${address.postal_code}`}</small>
+                          {address.reference && <small>{address.reference}</small>}
+                        </span>
+                        {address.is_default && <span className="badge">Principal</span>}
+                      </label>
+                    ))}
+                  </div>
+                  <button type="button" className="link-button" onClick={() => {
+                    setUseNewAddress(true);
+                    setSelectedAddressId(null);
+                    setFormData((prev) => ({ ...prev, street: '', city: '', postal_code: '', reference: '' }));
+                  }}>Usar nueva dirección</button>
+                </>
+              )}
+
+              {direccionNueva && (
+                <>
+                  {savedAddresses.length > 0 && (
+                    <button type="button" className="volver" onClick={() => {
+                      setUseNewAddress(false);
+                      const defaultAddress = savedAddresses.find((addr) => addr.is_default);
+                      if (defaultAddress) handleSelectAddress(defaultAddress.id);
+                    }}><Icono nombre="atras" /> Volver a mis direcciones</button>
+                  )}
+                  {campo('street', 'Calle y número', { required: true, autoComplete: 'street-address', placeholder: 'Ej: Av. Principal 123' })}
+                  <div className="form-row">
+                    {campo('city', 'Ciudad', { required: true, autoComplete: 'address-level2', placeholder: 'Ej: Guayaquil' })}
+                    {campo('postal_code', <>Código postal <small>(opcional)</small></>, { autoComplete: 'postal-code' })}
+                  </div>
+                  {campo('reference', <>Referencia <small>(opcional)</small></>, { placeholder: 'Ej: Casa azul, junto al parque' })}
+                </>
+              )}
+
+              <h3>¿Cómo te lo entregamos?</h3>
+              <Opciones nombre="delivery_option" etiqueta="Opción de entrega" valor={formData.delivery_option} onCambiar={elegir('delivery_option')}
+                opciones={Object.entries(ENTREGA).map(([valor, opcion]) => ({ valor, ...opcion }))} />
+              {campo('delivery_instructions', <>Instrucciones para el repartidor <small>(opcional)</small></>, { maxLength: 300, placeholder: 'Ej: Timbre del segundo piso' })}
+            </section>
+          )}
+
+          {!retiro && (
+            <section>
+              <h2>Propina para el repartidor</h2>
+              <SelectorPropina valor={tip} onCambiar={setTip} />
+              <p className="form-hint">Opcional. Es toda para quien te lo lleva.</p>
+            </section>
+          )}
+
+          <section>
+            <h2>Notas para el restaurante</h2>
+            <textarea name="special_instructions" aria-label="Notas para el restaurante" value={formData.special_instructions} onChange={handleChange} className="form-input" placeholder="Ej: Sin cebolla, sin picante" />
+          </section>
+
+          <section>
+            <h2>¿Cómo pagas?</h2>
+            <Opciones nombre="payment_method" etiqueta="Método de pago" valor={formData.payment_method} onCambiar={elegirPago} opciones={[
+              { valor: 'cash', icono: 'efectivo', nombre: 'Efectivo', detalle: enPuerta ? 'No disponible si lo dejan en la puerta' : retiro ? 'Pagas al retirar' : 'Pagas al recibir', desactivada: enPuerta },
+              { valor: 'card', icono: 'tarjeta', nombre: 'Tarjeta', detalle: 'Crédito o débito' },
+              { valor: 'transfer', icono: 'banco', nombre: 'Transferencia', detalle: 'Bancaria, con comprobante' }
+            ]} />
+            {showPaymentForm && quote && (
+              <div className="pagar-tarjeta" ref={zonaTarjeta} tabIndex={-1} role="group" aria-label="Pago con tarjeta">
+                <PagoTarjeta amount={quote.total} onPay={handleCardPayment} onDone={() => goToOrder(paidOrder.current)} />
+                <button type="button" onClick={() => { setShowPaymentForm(false); document.querySelector('[name=payment_method]:checked')?.focus(); }} className="btn btn-ghost btn-block">Volver a la información de entrega</button>
+              </div>
+            )}
+          </section>
         </div>
 
-        {/* Error Alert */}
-        {error && (
-          <div className="alert alert-error animate-shake">
-            <span>⚠️</span>
-            <p>{error}</p>
-          </div>
-        )}
+        <aside className="cobro" aria-label="Resumen del pedido">
+          <div className="comanda">
+            <div className="comanda-papel">
+              <h2>Resumen</h2>
+              <Platos items={lineas} precios />
 
-        <AvisoCotizacion cotizacion={cotizacion} cartItems={cartItems} onQuitar={removeFromCart} />
-
-        {/* Main Layout */}
-        <div className="checkout-layout">
-          {/* Form Section */}
-          <div className="checkout-form-section">
-            <div className="checkout-form animate-fade-in-up animate-delay-1">
-              <div className="form-section card">
-                <h2 className="form-section-title heading-4">
-                  <span className="section-icon">🛵</span>
-                  ¿Cómo lo quieres?
-                </h2>
-                <Opciones nombre="fulfillment" etiqueta="Entrega o retiro" valor={formData.fulfillment} onCambiar={elegir('fulfillment')} opciones={[
-                  { valor: 'delivery', emoji: '🛵', nombre: 'A domicilio', detalle: quote ? `Envío ${dinero(quote.restaurant.delivery_fee)}` : 'Te lo llevamos' },
-                  { valor: 'pickup', emoji: '🏪', nombre: 'Retiro en el local', detalle: 'Sin costo de envío' }
-                ]} />
-                {retiro && quote && (
-                  <p className="form-hint">📍 Retiras en <strong>{[quote.restaurant.address, quote.restaurant.city].filter(Boolean).join(', ') || quote.restaurant.name}</strong>. Al recogerlo te pedirán el PIN de tu pedido.</p>
-                )}
-              </div>
-
-              <div className="form-section card">
-                <h2 className="form-section-title heading-4">
-                  <span className="section-icon">🕒</span>
-                  ¿Para cuándo?
-                </h2>
-                <CuandoLlega restaurantId={restaurant.id} valor={scheduledFor} onCambiar={setScheduledFor} retiro={retiro}
-                  minutos={quote?.estimated_minutes} motivo={quote && !quote.can_order && quote.subtotal >= quote.restaurant.min_order ? quote.reason : null} />
-              </div>
-
-              {/* Address Section */}
-              {!retiro && (
-              <div className="form-section card">
-                <h2 className="form-section-title heading-4">
-                  <span className="section-icon">📍</span>
-                  Dirección de Entrega
-                </h2>
-
-                {/* Direcciones guardadas */}
-                {!loadingAddresses && savedAddresses.length > 0 && !useNewAddress && (
-                  <div className="saved-addresses-section">
-                    <label className="label">Selecciona una dirección guardada:</label>
-                    <div className="saved-addresses-grid">
-                      {savedAddresses.map((address) => (
-                        <div
-                          key={address.id}
-                          onClick={() => handleSelectAddress(address.id)}
-                          className={`saved-address-option ${selectedAddressId === address.id ? 'selected' : ''}`}
-                        >
-                          {address.is_default && (
-                            <span className="default-badge-small">⭐ Predeterminada</span>
-                          )}
-                          <div className="address-details-compact">
-                            <p className="address-street-compact">{address.street}</p>
-                            <p className="address-city-compact">
-                              {address.city}
-                              {address.postal_code && `, ${address.postal_code}`}
-                            </p>
-                            {address.reference && (
-                              <p className="address-reference-compact">{address.reference}</p>
-                            )}
-                          </div>
-                          {selectedAddressId === address.id && (
-                            <div className="selected-indicator">✓</div>
-                          )}
-                        </div>
-                      ))}
+              <div>
+                {!appliedCoupon ? (
+                  <>
+                    <label className="form-label" htmlFor="coupon">¿Tienes un cupón?</label>
+                    <div className="pagar-cupon">
+                      <input id="coupon" type="text" placeholder="Tu código" value={couponCode} onChange={(e) => setCouponCode(e.target.value.toUpperCase())} disabled={validatingCoupon} className="form-input" onKeyDown={(e) => e.key === 'Enter' && handleApplyCoupon()} />
+                      <button type="button" onClick={handleApplyCoupon} disabled={validatingCoupon || !couponCode.trim() || !quote} className="btn btn-outline">{validatingCoupon ? 'Validando...' : 'Aplicar'}</button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setUseNewAddress(true);
-                        setSelectedAddressId(null);
-                        setFormData(prev => ({
-                          ...prev,
-                          street: '',
-                          city: '',
-                          postal_code: '',
-                          reference: ''
-                        }));
-                      }}
-                      className="btn btn-outline-secondary btn-sm mt-3"
-                    >
-                      + Usar nueva dirección
-                    </button>
+                  </>
+                ) : (
+                  <div className="pagar-aplicado">
+                    <Icono nombre="cupon" />
+                    <p><strong>{appliedCoupon.code}</strong> {!quote?.coupon ? '' : quote.coupon.free_shipping ? 'Envío gratis' : `−${dinero(quote.discount)}`}</p>
+                    <button type="button" onClick={handleRemoveCoupon} className="link-button">Quitar</button>
                   </div>
                 )}
-
-                {/* Formulario de nueva dirección */}
-                {(useNewAddress || savedAddresses.length === 0) && (
-                  <>
-                    {savedAddresses.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setUseNewAddress(false);
-                          // Seleccionar la dirección predeterminada si existe
-                          const defaultAddress = savedAddresses.find(addr => addr.is_default);
-                          if (defaultAddress) {
-                            handleSelectAddress(defaultAddress.id);
-                          }
-                        }}
-                        className="btn btn-ghost btn-sm mb-3"
-                      >
-                        ← Volver a direcciones guardadas
-                      </button>
-                    )}
-
-                    <div className="form-group">
-                      <label className="label">Calle / Dirección *</label>
-                      <input
-                        type="text"
-                        name="street"
-                        value={formData.street}
-                        onChange={handleChange}
-                        required
-                        className="input input-lg"
-                        placeholder="Ej: Av. Principal 123"
-                      />
-                    </div>
-                  </>
-                )}
-
-                {(useNewAddress || savedAddresses.length === 0) && (
-                  <>
-                    <div className="form-row">
-                      <div className="form-group">
-                        <label className="label">Ciudad *</label>
-                        <input
-                          type="text"
-                          name="city"
-                          value={formData.city}
-                          onChange={handleChange}
-                          required
-                          className="input input-lg"
-                          placeholder="Ej: Guayaquil"
-                        />
-                      </div>
-
-                      <div className="form-group">
-                        <label className="label">Código Postal</label>
-                        <input
-                          type="text"
-                          name="postal_code"
-                          value={formData.postal_code}
-                          onChange={handleChange}
-                          className="input input-lg"
-                          placeholder="Opcional"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="form-group">
-                      <label className="label">Referencia</label>
-                      <input
-                        type="text"
-                        name="reference"
-                        value={formData.reference}
-                        onChange={handleChange}
-                        className="input input-lg"
-                        placeholder="Ej: Casa azul, junto al parque"
-                      />
-                      <p className="helper-text">
-                        Ayúdanos a encontrar tu ubicación más fácil
-                      </p>
-                    </div>
-                  </>
-                )}
-
-                <p className="label delivery-option-label">¿Cómo te lo entregamos?</p>
-                <Opciones nombre="delivery_option" etiqueta="Opción de entrega" valor={formData.delivery_option} onCambiar={elegir('delivery_option')}
-                  opciones={Object.entries(ENTREGA).map(([valor, opcion]) => ({ valor, ...opcion }))} />
-                <div className="form-group">
-                  <label className="label" htmlFor="delivery_instructions">Instrucciones para el repartidor</label>
-                  <input id="delivery_instructions" name="delivery_instructions" className="input input-lg" maxLength={300} placeholder="Ej: Timbre del segundo piso"
-                    value={formData.delivery_instructions} onChange={handleChange} />
-                  <p className="helper-text">Opcional. Solo las ve el repartidor que acepta tu pedido</p>
-                </div>
-              </div>
-              )}
-
-              {!retiro && (
-                <div className="form-section card">
-                  <h2 className="form-section-title heading-4">
-                    <span className="section-icon">💛</span>
-                    Propina para el repartidor
-                  </h2>
-                  <SelectorPropina valor={tip} onCambiar={setTip} />
-                  <p className="helper-text">Opcional. Es toda para quien te lo lleva</p>
-                </div>
-              )}
-
-              {/* Payment Section */}
-              <div className="form-section card">
-                <h2 className="form-section-title heading-4">
-                  <span className="section-icon">💳</span>
-                  Método de Pago
-                </h2>
-
-                <div className="payment-methods">
-                  <label className={`payment-option ${formData.payment_method === 'cash' ? 'active' : ''} ${formData.delivery_option === 'door' ? 'disabled' : ''}`}>
-                    <input
-                      type="radio"
-                      name="payment_method"
-                      value="cash"
-                      checked={formData.payment_method === 'cash'}
-                      disabled={formData.delivery_option === 'door'}
-                      onChange={handleChange}
-                      className="radio"
-                    />
-                    <div className="payment-info">
-                      <span className="payment-icon">💵</span>
-                      <div className="payment-details">
-                        <span className="payment-name">Efectivo</span>
-                        <span className="payment-desc">{formData.delivery_option === 'door' ? 'No disponible si lo dejan en la puerta' : retiro ? 'Pagas al retirar' : 'Pago contra entrega'}</span>
-                      </div>
-                    </div>
-                  </label>
-
-                  <label className={`payment-option ${formData.payment_method === 'card' ? 'active' : ''}`}>
-                    <input
-                      type="radio"
-                      name="payment_method"
-                      value="card"
-                      checked={formData.payment_method === 'card'}
-                      onChange={handleChange}
-                      className="radio"
-                    />
-                    <div className="payment-info">
-                      <span className="payment-icon">💳</span>
-                      <div className="payment-details">
-                        <span className="payment-name">Tarjeta</span>
-                        <span className="payment-desc">Crédito / Débito</span>
-                      </div>
-                    </div>
-                  </label>
-
-                  <label className={`payment-option ${formData.payment_method === 'transfer' ? 'active' : ''}`}>
-                    <input
-                      type="radio"
-                      name="payment_method"
-                      value="transfer"
-                      checked={formData.payment_method === 'transfer'}
-                      onChange={handleChange}
-                      className="radio"
-                    />
-                    <div className="payment-info">
-                      <span className="payment-icon">📱</span>
-                      <div className="payment-details">
-                        <span className="payment-name">Transferencia</span>
-                        <span className="payment-desc">Bancaria, con comprobante</span>
-                      </div>
-                    </div>
-                  </label>
-                </div>
-
-                {/* Mostrar formularios de pago según el método seleccionado */}
-                {showPaymentForm && quote && (
-                  <PagoTarjeta
-                    amount={quote.total}
-                    onPay={handleCardPayment}
-                    onDone={() => goToOrder(paidOrder.current)}
-                  />
-                )}
+                {(couponError || quote?.coupon_error) && <p className="field-error" role="alert">{couponError || `${quote.coupon_error}. No se aplicará.`}</p>}
               </div>
 
-              {/* Special Instructions */}
-              <div className="form-section card">
-                <h2 className="form-section-title heading-4">
-                  <span className="section-icon">📝</span>
-                  Notas para el restaurante
-                </h2>
-
-                <div className="form-group">
-                  <textarea
-                    name="special_instructions"
-                    value={formData.special_instructions}
-                    onChange={handleChange}
-                    className="input textarea"
-                    placeholder="Ej: Sin cebolla, sin picante, etc."
-                  />
-                  <p className="helper-text">
-                    Opcional - Indica si tienes alguna preferencia
-                  </p>
-                </div>
-              </div>
-
-              {/* Submit Button - Solo mostrar si no hay formulario de pago activo */}
+              <ResumenCobro quote={quote} loading={calculando} retiro={retiro} />
+              {scheduledFor && <p className="form-hint">Programado para {diaYHora(scheduledFor)}</p>}
               {!showPaymentForm && (
-                <button
-                  type="button"
-                  onClick={handleSubmit}
-                  disabled={loading || !listo}
-                  className="btn btn-success btn-xl btn-block hover-lift"
-                >
-                  {loading ? (
-                    <>
-                      <span className="loading-spinner"></span>
-                      Procesando pedido...
-                    </>
-                  ) : (
-                    <>✓ {formData.payment_method === 'cash' ? 'Confirmar Pedido' : 'Continuar al Pago'}</>
-                  )}
-                </button>
-              )}
-
-              {/* Botón para volver si está en el formulario de pago */}
-              {showPaymentForm && (
-                <button
-                  type="button"
-                  onClick={() => setShowPaymentForm(false)}
-                  className="btn btn-ghost btn-block"
-                >
-                  ← Volver a la información de entrega
+                <button type="button" onClick={handleSubmit} disabled={loading || !listo} className="btn btn-primary btn-lg btn-block">
+                  {loading ? 'Enviando tu pedido...' : formData.payment_method === 'cash' ? 'Confirmar pedido' : 'Continuar al pago'}
                 </button>
               )}
             </div>
           </div>
-
-          {/* Summary Section */}
-          <div className="checkout-summary-section">
-            <div className="summary-sticky animate-fade-in-up animate-delay-2">
-              <div className="summary-card card card-elevated">
-                <h3 className="summary-title heading-4">Resumen del Pedido</h3>
-
-                {/* Items List */}
-                <div className="summary-items">
-                  {cartItems.map((item) => (
-                    <div key={item.cartItemId} className="summary-item">
-                      <div className="item-header">
-                        <span className="item-quantity">{item.quantity}x</span>
-                        <span className="item-name">{item.name}</span>
-                        <span className="item-price">
-                          ${((parseFloat(item.price) + (item.extras?.reduce((sum, e) => sum + parseFloat(e.price), 0) || 0)) * item.quantity).toFixed(2)}
-                        </span>
-                      </div>
-                      {item.extras && item.extras.length > 0 && (
-                        <div className="item-extras">
-                          {item.extras.map((extra) => (
-                            <span key={extra.id} className="extra-tag">
-                              + {extra.name}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-
-                <div className="summary-divider"></div>
-
-                {/* Sección de Cupones */}
-                <div className="coupon-section">
-                  <h4>🎟️ ¿Tienes un cupón?</h4>
-
-                  {!appliedCoupon ? (
-                    <div className="coupon-input-group">
-                      <input
-                        type="text"
-                        placeholder="Ingresa tu código"
-                        value={couponCode}
-                        onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                        disabled={validatingCoupon}
-                        className="coupon-input"
-                        onKeyDown={(e) => e.key === 'Enter' && handleApplyCoupon()}
-                      />
-                      <button
-                        onClick={handleApplyCoupon}
-                        disabled={validatingCoupon || !couponCode.trim() || !quote}
-                        className="apply-coupon-btn"
-                      >
-                        {validatingCoupon ? 'Validando...' : 'Aplicar'}
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="applied-coupon">
-                      <div className="coupon-info">
-                        <span className="coupon-badge">✅ {appliedCoupon.code}</span>
-                        <span className="coupon-savings">{!quote?.coupon ? '' : quote.coupon.free_shipping ? 'Envío gratis' : `-${dinero(quote.discount)}`}</span>
-                      </div>
-                      <button onClick={handleRemoveCoupon} className="remove-coupon-btn">
-                        ✕ Quitar
-                      </button>
-                    </div>
-                  )}
-
-                  {(couponError || quote?.coupon_error) && (
-                    <div className="coupon-error">
-                      ⚠️ {couponError || `${quote.coupon_error}. No se aplicará.`}
-                    </div>
-                  )}
-                </div>
-
-                <div className="summary-divider"></div>
-
-                <ResumenCobro quote={quote} loading={calculando} retiro={retiro} />
-                {scheduledFor && <p className="form-hint">🗓️ Programado para {diaYHora(scheduledFor)}</p>}
-              </div>
-            </div>
-          </div>
-        </div>
+        </aside>
       </div>
     </div>
   );

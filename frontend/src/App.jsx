@@ -1,9 +1,12 @@
-import { useState, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { useState, useEffect, lazy, Suspense } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, Link } from 'react-router-dom';
 import { AuthProvider, useAuth } from './compartido/contexto/ContextoAutenticacion';
 import { CartProvider } from './compartido/contexto/ContextoCarrito';
 import BarraNavegacion from './compartido/componentes/BarraNavegacion';
+import MarcoPanel from './compartido/componentes/MarcoPanel';
 import PieDePagina from './compartido/componentes/PieDePagina';
+import Avisos from './compartido/componentes/Avisos';
+import { Cargando, Vacio } from './compartido/componentes/Vacio';
 
 // Importar páginas
 import Inicio from './menu/paginas/Inicio';
@@ -21,38 +24,40 @@ import DetallePedido from './pedidos/paginas/DetallePedido';
 import Perfil from './cuenta/paginas/Perfil';
 import Favoritos from './menu/paginas/Favoritos';
 import Promociones from './menu/paginas/Promociones';
-import PanelAdministrador from './administracion/paginas/PanelAdministrador';
-import GestionPedidos from './administracion/paginas/GestionPedidos';
-import GestionMenu from './administracion/paginas/GestionMenu';
-import GestionRestaurantes from './administracion/paginas/GestionRestaurantes';
-import GestionUsuarios from './administracion/paginas/GestionUsuarios';
-import Reportes from './administracion/paginas/Reportes';
-import GestionCupones from './administracion/paginas/GestionCupones';
-import Liquidaciones from './administracion/paginas/Liquidaciones';
-import Reclamos from './administracion/paginas/Reclamos';
-import PedidosDisponibles from './repartidor/paginas/PedidosDisponibles';
-import MisEntregas from './repartidor/paginas/MisEntregas';
-import Ganancias from './repartidor/paginas/Ganancias';
-import PedidosRestaurante from './restaurante/paginas/PedidosRestaurante';
-import MenuRestaurante from './restaurante/paginas/MenuRestaurante';
-import AjustesRestaurante from './restaurante/paginas/AjustesRestaurante';
-import VentasRestaurante from './restaurante/paginas/VentasRestaurante';
-import CuponesRestaurante from './restaurante/paginas/CuponesRestaurante';
-import ResenasRestaurante from './restaurante/paginas/ResenasRestaurante';
 import Notificaciones from './compartido/paginas/Notificaciones';
 import EntradaGoogle from './cuenta/paginas/EntradaGoogle';
 
 // Importar componentes
 import RutaAdministrador from './compartido/componentes/RutaAdministrador';
 import ModalCuponBienvenida from './menu/componentes/ModalCuponBienvenida';
-import { inicioDe } from './compartido/utilidades/inicio';
+import { enPanel, inicioDe } from './compartido/utilidades/inicio';
+
+// Los paneles se descargan al entrar en ellos: quien pide comida no baja los reportes del administrador
+const PanelAdministrador = lazy(() => import('./administracion/paginas/PanelAdministrador'));
+const GestionPedidos = lazy(() => import('./administracion/paginas/GestionPedidos'));
+const GestionMenu = lazy(() => import('./administracion/paginas/GestionMenu'));
+const GestionRestaurantes = lazy(() => import('./administracion/paginas/GestionRestaurantes'));
+const GestionUsuarios = lazy(() => import('./administracion/paginas/GestionUsuarios'));
+const Reportes = lazy(() => import('./administracion/paginas/Reportes'));
+const GestionCupones = lazy(() => import('./administracion/paginas/GestionCupones'));
+const Liquidaciones = lazy(() => import('./administracion/paginas/Liquidaciones'));
+const Reclamos = lazy(() => import('./administracion/paginas/Reclamos'));
+const PedidosDisponibles = lazy(() => import('./repartidor/paginas/PedidosDisponibles'));
+const MisEntregas = lazy(() => import('./repartidor/paginas/MisEntregas'));
+const Ganancias = lazy(() => import('./repartidor/paginas/Ganancias'));
+const PedidosRestaurante = lazy(() => import('./restaurante/paginas/PedidosRestaurante'));
+const MenuRestaurante = lazy(() => import('./restaurante/paginas/MenuRestaurante'));
+const AjustesRestaurante = lazy(() => import('./restaurante/paginas/AjustesRestaurante'));
+const VentasRestaurante = lazy(() => import('./restaurante/paginas/VentasRestaurante'));
+const CuponesRestaurante = lazy(() => import('./restaurante/paginas/CuponesRestaurante'));
+const ResenasRestaurante = lazy(() => import('./restaurante/paginas/ResenasRestaurante'));
 
 // Componente para rutas protegidas
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
 
   if (loading) {
-    return <div style={{ padding: '20px', textAlign: 'center' }}>Cargando...</div>;
+    return <Cargando />;
   }
 
   if (!user) {
@@ -78,7 +83,7 @@ function PublicRoute({ children }) {
   const { user, loading } = useAuth();
 
   if (loading) {
-    return <div style={{ padding: '20px', textAlign: 'center' }}>Cargando...</div>;
+    return <Cargando />;
   }
 
   if (user) {
@@ -97,6 +102,8 @@ function IrArriba() {
 
 function AppRoutes() {
   const { user } = useAuth();
+  const { pathname } = useLocation();
+  const panel = enPanel(user, pathname);
   const [showWelcomeModal, setShowWelcomeModal] = useState(false);
 
   useEffect(() => {
@@ -118,13 +125,16 @@ function AppRoutes() {
   };
 
   return (
-    <>
+    <div className={panel ? 'app app-panel' : 'app'}>
+      <a className="saltar" href="#contenido">Ir al contenido</a>
       <IrArriba />
-      <BarraNavegacion />
+      {panel ? <MarcoPanel /> : <BarraNavegacion />}
       <ModalCuponBienvenida
         isOpen={showWelcomeModal}
         onClose={handleCloseWelcomeModal}
       />
+      <main id="contenido">
+      <Suspense fallback={<Cargando />}>
       <Routes>
         {/* Rutas públicas */}
         <Route path="/" element={<Inicio />} />
@@ -367,22 +377,21 @@ function AppRoutes() {
         {/* Ruta 404 */}
         <Route path="*" element={<NotFound />} />
       </Routes>
+      </Suspense>
+      </main>
       <PieDePagina />
-    </>
+      <Avisos />
+    </div>
   );
 }
 
 // Componente 404
 function NotFound() {
   return (
-    <div style={{ textAlign: 'center', padding: '60px 20px' }}>
-      <h1 style={{ fontSize: '72px', margin: 0 }}>404</h1>
-      <h2>Página no encontrada</h2>
-      <p>La página que buscas no existe</p>
-      <a href="/" style={{ color: '#007bff', textDecoration: 'none', fontSize: '18px' }}>
-        Volver al inicio
-      </a>
-    </div>
+    <Vacio icono="buscar" titulo="No encontramos esta página" texto="Puede que el enlace esté mal escrito o que ya no exista.">
+      <Link to="/menu" className="btn btn-primary">Ver restaurantes</Link>
+      <Link to="/" className="btn btn-secondary">Ir al inicio</Link>
+    </Vacio>
   );
 }
 

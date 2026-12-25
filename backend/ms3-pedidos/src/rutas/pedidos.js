@@ -5,8 +5,10 @@ const authMiddleware = require('../intermediarios/verificar-sesion');
 const { isAdminOrDelivery, authorize } = require('../intermediarios/verificar-rol');
 const { MAXIMO } = require('../servicios/comprobantes');
 const despues = require('../controladores/despues-de-la-entrega');
+const { exigirUuid } = require('../servicios/interno');
 
 router.use(authMiddleware);
+exigirUuid(router, 'id', 'userId');
 
 // Estadísticas de pedidos de un usuario (él mismo o un administrador)
 router.get('/user/:userId/stats', orderController.getUserOrderStats);

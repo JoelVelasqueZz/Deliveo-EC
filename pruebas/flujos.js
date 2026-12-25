@@ -120,6 +120,33 @@ const permisos = [
     const r = await pedir('GET', '/api/reports/sales?startDate=zzz&endDate=zzz', { token: a.token });
     return [r.estado >= 400 && !r.datos.details && !/sintaxis|syntax|timestamp/i.test(r.texto), `HTTP ${r.estado} ${r.texto}`];
   }],
+  ['P8', 'Un identificador inventado nunca provoca un error interno, en ninguna ruta ni con ningun rol', async (e) => {
+    const rutas = todasLasRutas(e.backend).filter((r) => r.ruta.includes(ID));
+    const cuentas = [await crearUsuario(e), await crearUsuario(e, { role: 'delivery' }), (await T.crearLocal(e)).cuenta, await crearUsuario(e, { role: 'admin' })];
+    const malas = new Set();
+    for (const r of rutas) for (const id of ['no-es-un-id', `${ID}0`, '%00']) await Promise.all(cuentas.map(async (u) => {
+      const x = await pedir(r.metodo, `http://127.0.0.1:${PUERTOS[r.servicio]}${r.ruta.replaceAll(ID, id)}`, { token: u.token, ...cuerpoDe(r) });
+      if (x.estado >= 500 || x.estado < 400) malas.add(`${r.metodo} ${r.ruta.replaceAll(ID, ':id')} con ${id} (${u.role} ${x.estado})`);
+    }));
+    return [malas.size === 0 && rutas.length > 30, malas.size ? `${malas.size}: ${[...malas].join('; ')}` : `${rutas.length} rutas`];
+  }],
+  ['P9', 'Paginas, limites, fechas y textos imposibles nunca provocan un error interno', async (e) => {
+    const local = (await T.crearLocal(e)).cuenta; const admin = await crearUsuario(e, { role: 'admin' }); const malas = [];
+    const listas = [[admin, '/api/notifications'], [admin, '/api/admin/orders'], [admin, '/api/users'], [admin, '/api/admin/settlements'], [admin, '/api/admin/issues'],
+      [local, '/api/restaurant/orders?group=history&'], [local, '/api/restaurant/reviews'], [local, '/api/restaurant/settlements']];
+    const raros = ['abc', '-1', '0', '1.5', '9'.repeat(25)].flatMap((v) => ['limit', 'page', 'offset'].map((p) => `${p}=${v}`)).concat('dateFrom=ayer', 'dateFrom=0000-01-01', 'search=%00', 'status=%00', 'search[a]=1', 'search=a&search=b');
+    for (const [u, lista] of listas) for (const raro of raros) {
+      const x = await pedir('GET', `${lista}${lista.includes('?') ? '' : '?'}${raro}`, { token: u.token });
+      if (x.estado >= 500 || x.estado === 404) malas.push(`${lista} ${raro.slice(0, 30)} (${x.estado})`);
+    }
+    for (const [ruta, lista] of [['/api/users', 'users'], ['/api/admin/orders', 'orders']]) for (const signo of ['%25', '_']) {
+      const x = ok(await pedir('GET', `${ruta}?search=${signo}`, { token: admin.token }));
+      if (x[lista].some((u) => !`${u.name ?? u.user_name} ${u.email ?? u.user_email}`.includes(decodeURIComponent(signo)))) malas.push(`${ruta} trata ${signo} como comodin`);
+    }
+    const nulo = await pedir('POST', '/api/auth/login', { cuerpo: { email: 'a\u0000@prueba.invalid', password: CLAVE } });
+    if (nulo.estado !== 400) malas.push(`caracter nulo en el cuerpo (${nulo.estado})`);
+    return [malas.length === 0, malas.length ? `${malas.length}: ${malas.join('; ')}` : `${listas.length} listas con ${raros.length} valores`];
+  }],
 ];
 
 const flujos = [
@@ -290,6 +317,7 @@ const flujos = [
       }
     }
     comprobar(ok(await pedir('GET', `/api/orders/${b.order.id}`, { token: a.token })).order.has_receipt === true, 'el detalle no dice que hay comprobante');
+    comprobar(ok(await pedir('GET', '/api/orders', { token: u.token })).orders.find((o) => o.id === b.order.id).has_receipt === true, 'la lista no dice que hay comprobante');
     comprobar(ok(await pedir('GET', '/api/notifications', { token: a.token })).notifications.some((n) => n.related_order_id === b.order.id), 'el administrador no recibe aviso');
     ok(await pedir('POST', `/api/admin/orders/${b.order.id}/confirm-payment`, { token: a.token }));
     const d = ok(await pedir('GET', `/api/orders/${b.order.id}`, { token: u.token })).order;

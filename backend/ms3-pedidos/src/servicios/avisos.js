@@ -10,22 +10,22 @@ const METODOS = { cash: 'Efectivo contra entrega', card: 'Tarjeta', transfer: 'T
 const enElLocal = (o) => o.fulfillment === 'pickup';
 const RESPUESTA = `tiene ${MINUTOS_PARA_ACEPTAR} minutos para aceptarlo`;
 const MENSAJES = {
-  created: ['order_created', '✅ Pedido Creado', (o) => ({
+  created: ['order_created', '✅ Pedido creado', (o) => ({
     transfer: 'Recibimos tu pedido. Haz la transferencia y sube el comprobante para que confirmemos el pago',
     card: 'Recibimos tu pedido. Se enviará al restaurante cuando se apruebe el pago con tarjeta'
   }[o.payment_method] || (o.status === 'scheduled'
     ? `Tu pedido quedó programado para el ${diaYHora(o.scheduled_for)}` : `Tu pedido llegó a ${o.restaurant_name}, que ${RESPUESTA}`))],
-  scheduled: ['status_changed', '🗓️ Pedido Programado', (o) => `Pago aprobado. Tu pedido quedó programado para el ${diaYHora(o.scheduled_for)}`],
-  placed: ['status_changed', '✅ Pedido Enviado', (o, previo) => `${previo === 'pending' ? 'Pago aprobado. ' : ''}Tu pedido llegó a ${o.restaurant_name}, que ${RESPUESTA}`],
-  confirmed: ['status_changed', '✅ Pedido Confirmado', () => 'Tu pedido ha sido confirmado y pronto empezará a prepararse'],
-  preparing: ['status_changed', '👨‍🍳 En Preparación', (o) => (o.estimated_ready_at
+  scheduled: ['status_changed', '🗓️ Pedido programado', (o) => `Pago aprobado. Tu pedido quedó programado para el ${diaYHora(o.scheduled_for)}`],
+  placed: ['status_changed', '✅ Pedido enviado', (o, previo) => `${previo === 'pending' ? 'Pago aprobado. ' : ''}Tu pedido llegó a ${o.restaurant_name}, que ${RESPUESTA}`],
+  confirmed: ['status_changed', '✅ Pedido confirmado', () => 'Tu pedido ha sido confirmado y pronto empezará a prepararse'],
+  preparing: ['status_changed', '👨‍🍳 En preparación', (o) => (o.estimated_ready_at
     ? `${o.restaurant_name} aceptó tu pedido y lo está preparando. ${enElLocal(o) ? 'Estará listo' : 'Te llegará'} hacia las ${hora(enElLocal(o) ? o.estimated_ready_at : o.estimated_delivery)}`
     : 'Los chefs están preparando tu pedido')],
-  ready: ['status_changed', '📦 Pedido Listo', (o) => (enElLocal(o)
+  ready: ['status_changed', '📦 Pedido listo', (o) => (enElLocal(o)
     ? `Tu pedido está listo. Recógelo en ${o.restaurant_name} y di tu PIN` : 'Tu pedido está listo, un repartidor lo recogerá pronto')],
-  delivering: ['status_changed', '🚚 En Camino', () => 'Tu pedido está en camino, llegará pronto'],
+  delivering: ['status_changed', '🚚 En camino', () => 'Tu pedido está en camino, llegará pronto'],
   delivered: ['status_changed', '🎉 Entregado', () => '¡Tu pedido ha sido entregado! Esperamos que lo disfrutes'],
-  cancelled: ['status_changed', '❌ Pedido Cancelado', (o) => [
+  cancelled: ['status_changed', '❌ Pedido cancelado', (o) => [
     'Tu pedido ha sido cancelado',
     o.cancelled_by !== 'customer' && o.cancel_reason && `Motivo: ${o.cancel_reason}`,
     { refunded: 'El pago fue reembolsado', refund_pending: 'Te devolveremos la transferencia', refund_review: 'Revisaremos tu comprobante y, si el dinero llegó, te lo devolveremos' }[o.payment_status]
@@ -73,7 +73,7 @@ const enviarCorreo = async (order, evento, titulo, mensaje) => {
   const enlace = `${FRONTEND_URL}/orders/${order.id}`;
   await enviar({
     para: cliente.email,
-    asunto: `${titulo} #${numero(order.id)} - DELIVEO EC`,
+    asunto: `${titulo} #${numero(order.id)} - Deliveo EC`,
     texto: [`Hola ${cliente.name}:`, `${mensaje}.`, lineas.join('\n'), `Ver el pedido: ${enlace}`].filter(Boolean).join('\n\n'),
     html: `<p>Hola ${escapar(cliente.name)}:</p><p>${escapar(mensaje)}.</p>`
       + (lineas.length ? `<p>${lineas.map(escapar).join('<br>')}</p>` : '')

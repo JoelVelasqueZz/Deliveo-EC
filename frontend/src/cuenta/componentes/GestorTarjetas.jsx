@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import cardService from '../api/tarjetas';
-import './GestorTarjetas.css';
+import Icono from '../../compartido/componentes/Icono';
+import { avisar, preguntar } from '../../compartido/utilidades/avisos';
+import { Campo } from './Acceso';
 
 const GestorTarjetas = () => {
   const [cards, setCards] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
-  const [successMessage, setSuccessMessage] = useState('');
 
   const [formData, setFormData] = useState({
     card_type: 'visa',
@@ -51,8 +52,7 @@ const GestorTarjetas = () => {
         expiry_year: parseInt(formData.expiry_year)
       });
 
-      setSuccessMessage('✅ Tarjeta guardada exitosamente');
-      setTimeout(() => setSuccessMessage(''), 3000);
+      avisar('Tarjeta guardada', 'bien');
 
       setShowForm(false);
       setFormData({
@@ -67,219 +67,89 @@ const GestorTarjetas = () => {
       loadCards();
     } catch (error) {
       console.error('Error guardando tarjeta:', error);
-      alert(error.response?.data?.error || 'Error al guardar tarjeta');
+      avisar(error.response?.data?.error || 'Error al guardar tarjeta');
     }
   };
 
   const handleSetDefault = async (cardId) => {
     try {
       await cardService.setDefault(cardId);
-      setSuccessMessage('✅ Tarjeta predeterminada actualizada');
-      setTimeout(() => setSuccessMessage(''), 3000);
+      avisar('Tarjeta principal cambiada', 'bien');
       loadCards();
     } catch (error) {
       console.error('Error:', error);
-      alert(error.response?.data?.error || 'Error al actualizar tarjeta');
+      avisar(error.response?.data?.error || 'Error al actualizar tarjeta');
     }
   };
 
   const handleDelete = async (cardId) => {
-    if (!confirm('¿Eliminar esta tarjeta?')) return;
+    if (!await preguntar('¿Eliminar esta tarjeta?', { confirmar: 'Eliminar', peligro: true })) return;
 
     try {
       await cardService.deleteCard(cardId);
-      setSuccessMessage('✅ Tarjeta eliminada');
-      setTimeout(() => setSuccessMessage(''), 3000);
+      avisar('Tarjeta eliminada', 'bien');
       loadCards();
     } catch (error) {
       console.error('Error:', error);
-      alert(error.response?.data?.error || 'Error al eliminar tarjeta');
+      avisar(error.response?.data?.error || 'Error al eliminar tarjeta');
     }
   };
 
-  const getCardIcon = (type) => {
-    const icons = {
-      visa: '💳',
-      mastercard: '💳',
-      amex: '💳',
-      discover: '💳'
-    };
-    return icons[type] || '💳';
-  };
-
-  if (loading) {
-    return (
-      <div className="card-manager">
-        <div className="loading-state">
-          <div className="loading-spinner"></div>
-          <p>Cargando tarjetas...</p>
-        </div>
-      </div>
-    );
-  }
+  const lista = (nombre, etiqueta, opciones) => (
+    <div className="form-group">
+      <label className="form-label" htmlFor={`tarjeta-${nombre}`}>{etiqueta}</label>
+      <select id={`tarjeta-${nombre}`} name={nombre} value={formData[nombre]} onChange={handleInputChange} required className="form-input">
+        {opciones.map(([valor, texto]) => <option key={valor} value={valor}>{texto}</option>)}
+      </select>
+    </div>
+  );
+  const vence = (card) => `${String(card.expiry_month).padStart(2, '0')}/${card.expiry_year}`;
 
   return (
-    <div className="card-manager">
-      <div className="card-manager-header">
-        <h3>💳 Mis Tarjetas</h3>
-        <button onClick={() => setShowForm(!showForm)} className="add-card-btn">
-          {showForm ? '✕ Cancelar' : '+ Nueva Tarjeta'}
-        </button>
+    <section className="caja">
+      <div className="perfil-titulo">
+        <h2>Tarjetas</h2>
+        {!showForm && !loading && <button type="button" onClick={() => setShowForm(true)} className="btn btn-outline btn-sm"><Icono nombre="mas" /> Nueva tarjeta</button>}
       </div>
 
-      {successMessage && (
-        <div className="success-message">
-          {successMessage}
-        </div>
-      )}
-
       {showForm && (
-        <div className="card-form-container">
-          <h4>Agregar Nueva Tarjeta</h4>
-          <form onSubmit={handleSubmit} className="card-form">
-            <div className="form-group">
-              <label>Tipo de Tarjeta *</label>
-              <select
-                name="card_type"
-                value={formData.card_type}
-                onChange={handleInputChange}
-                required
-              >
-                <option value="visa">Visa</option>
-                <option value="mastercard">Mastercard</option>
-                <option value="amex">American Express</option>
-                <option value="discover">Discover</option>
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label>Últimos 4 Dígitos *</label>
-              <input
-                type="text"
-                name="last_four_digits"
-                value={formData.last_four_digits}
-                onChange={handleInputChange}
-                placeholder="1234"
-                maxLength="4"
-                pattern="[0-9]{4}"
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label>Nombre del Titular *</label>
-              <input
-                type="text"
-                name="cardholder_name"
-                value={formData.cardholder_name}
-                onChange={handleInputChange}
-                placeholder="Juan Pérez"
-                required
-              />
-            </div>
-
-            <div className="form-row">
-              <div className="form-group">
-                <label>Mes de Expiración *</label>
-                <select
-                  name="expiry_month"
-                  value={formData.expiry_month}
-                  onChange={handleInputChange}
-                  required
-                >
-                  <option value="">Mes</option>
-                  {Array.from({length: 12}, (_, i) => i + 1).map(month => (
-                    <option key={month} value={month}>
-                      {month.toString().padStart(2, '0')}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label>Año de Expiración *</label>
-                <select
-                  name="expiry_year"
-                  value={formData.expiry_year}
-                  onChange={handleInputChange}
-                  required
-                >
-                  <option value="">Año</option>
-                  {Array.from({length: 10}, (_, i) => new Date().getFullYear() + i).map(year => (
-                    <option key={year} value={year}>{year}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="checkbox-group">
-              <input
-                type="checkbox"
-                id="is_default"
-                name="is_default"
-                checked={formData.is_default}
-                onChange={handleInputChange}
-              />
-              <label htmlFor="is_default">Marcar como tarjeta predeterminada</label>
-            </div>
-
-            <div className="form-actions">
-              <button type="submit" className="btn-save">
-                💾 Guardar
-              </button>
-              <button type="button" onClick={() => setShowForm(false)} className="btn-cancel">
-                Cancelar
-              </button>
-            </div>
-          </form>
-        </div>
+        <form onSubmit={handleSubmit} className="perfil-form">
+          <h3>Nueva tarjeta</h3>
+          <div className="form-row">
+            {lista('card_type', 'Tipo de tarjeta', [['visa', 'Visa'], ['mastercard', 'Mastercard'], ['amex', 'American Express'], ['discover', 'Discover']])}
+            <Campo etiqueta="Últimos 4 dígitos" name="last_four_digits" value={formData.last_four_digits} onChange={handleInputChange} placeholder="1234" maxLength="4" pattern="[0-9]{4}" inputMode="numeric" required />
+          </div>
+          <Campo etiqueta="Nombre del titular" name="cardholder_name" value={formData.cardholder_name} onChange={handleInputChange} required />
+          <div className="form-row">
+            {lista('expiry_month', 'Mes de expiración', [['', 'Mes'], ...Array.from({ length: 12 }, (_, i) => [i + 1, String(i + 1).padStart(2, '0')])])}
+            {lista('expiry_year', 'Año de expiración', [['', 'Año'], ...Array.from({ length: 10 }, (_, i) => [new Date().getFullYear() + i, new Date().getFullYear() + i])])}
+          </div>
+          <label className="casilla"><input type="checkbox" name="is_default" checked={formData.is_default} onChange={handleInputChange} /> Usar como tarjeta principal</label>
+          <div className="perfil-acciones">
+            <button type="submit" className="btn btn-primary">Guardar</button>
+            <button type="button" onClick={() => setShowForm(false)} className="btn btn-outline">Cancelar</button>
+          </div>
+        </form>
       )}
 
-      {cards.length === 0 ? (
-        <div className="empty-state">
-          <div className="empty-state-icon">💳</div>
-          <p>No tienes tarjetas guardadas</p>
-        </div>
-      ) : (
-        <div className="cards-list">
+      {loading ? <p className="perfil-vacio">Cargando tarjetas...</p> : cards.length === 0 ? <p className="perfil-vacio">Guarda una tarjeta para pagar más rápido. Solo se guardan sus últimos 4 dígitos.</p> : (
+        <ul className="perfil-lista">
           {cards.map((card) => (
-            <div key={card.id} className="saved-card">
-              {card.is_default && (
-                <span className="default-badge">⭐ Predeterminada</span>
-              )}
-
-              <div className="card-info">
-                <h4>
-                  {getCardIcon(card.card_type)} {card.card_type.toUpperCase()}
-                </h4>
-                <p className="card-number">•••• •••• •••• {card.last_four_digits}</p>
-                <p className="card-name">{card.cardholder_name}</p>
-                <p className="card-expiry">
-                  Expira: {String(card.expiry_month).padStart(2, '0')}/{card.expiry_year}
-                </p>
+            <li key={card.id}>
+              <Icono nombre="tarjeta" />
+              <div>
+                <strong>{card.card_type.toUpperCase()} •••• {card.last_four_digits}</strong>{card.is_default && <span className="badge">Principal</span>}
+                <small>{card.cardholder_name}, vence en {vence(card)}</small>
               </div>
-
-              <div className="card-actions">
-                {!card.is_default && (
-                  <button
-                    onClick={() => handleSetDefault(card.id)}
-                    className="btn-default"
-                  >
-                    ⭐ Predeterminada
-                  </button>
-                )}
-                <button
-                  onClick={() => handleDelete(card.id)}
-                  className="btn-delete"
-                >
-                  🗑️ Eliminar
-                </button>
+              <div className="perfil-botones">
+                {!card.is_default && <button type="button" onClick={() => handleSetDefault(card.id)} className="btn btn-ghost btn-sm">Hacer principal</button>}
+                <button type="button" onClick={() => handleDelete(card.id)} className="btn-icon" aria-label={`Eliminar la tarjeta terminada en ${card.last_four_digits}`}><Icono nombre="borrar" /></button>
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-    </div>
+    </section>
   );
 };
 

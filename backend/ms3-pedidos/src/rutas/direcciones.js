@@ -2,9 +2,11 @@ const express = require('express');
 const router = express.Router();
 const addressController = require('../controladores/direcciones');
 const authMiddleware = require('../intermediarios/verificar-sesion');
+const { exigirUuid } = require('../servicios/interno');
 
 // Todas las rutas requieren autenticación
 router.use(authMiddleware);
+exigirUuid(router, 'id');
 
 // GET /api/addresses - Obtener todas las direcciones del usuario
 router.get('/', addressController.getUserAddresses);

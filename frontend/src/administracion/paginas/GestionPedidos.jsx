@@ -5,8 +5,12 @@ import { restaurantService } from '../api/restaurantes';
 import { paymentMethod, paymentStatusText } from '../../pedidos/utilidades/pago-pedido';
 import { ESTADOS, estadoPedido, esAnterior, esRetiro } from '../../pedidos/utilidades/estado-pedido';
 import { useEnVivo } from '../../compartido/hooks/useEnVivo';
-import { diaYHora, fechaYHora, mensajeDe } from '../../compartido/utilidades/formato';
-import './GestionPedidos.css';
+import { dinero, diaYHora, fechaYHora, mensajeDe } from '../../compartido/utilidades/formato';
+import Dialogo from '../../compartido/componentes/Dialogo';
+import Icono from '../../compartido/componentes/Icono';
+import Mensaje from '../../compartido/componentes/Mensaje';
+import { Cargando, Vacio } from '../../compartido/componentes/Vacio';
+
 
 // A dónde puede hacer avanzar un administrador cada pedido, como lo haría el restaurante. El servidor lo comprueba.
 const SIGUIENTE = { placed: ['preparing'], preparing: ['ready'] };
@@ -15,12 +19,15 @@ const cambiosDe = (order) => {
   const avances = esAnterior(order) ? { confirmed: ['preparing', 'ready'], preparing: ['ready'] } : SIGUIENTE;
   return [...(avances[order.status] ?? []), 'cancelled'];
 };
-const COLOR = { pending: 'warning', scheduled: 'info', placed: 'warning', preparing: 'primary', delivered: 'success', cancelled: 'error' };
 
 const SIN_FILTROS = { status: '', searchTerm: '', dateFrom: '', dateTo: '', restaurant: '', refunds: '' };
 
+const POR_PAGINA = 50;
+
 function GestionPedidos() {
   const [orders, setOrders] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [pagina, setPagina] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [parametros] = useSearchParams();
@@ -44,6 +51,7 @@ function GestionPedidos() {
     pedido.current = este;
     try {
       const data = await adminService.getAllOrders({
+        limit: POR_PAGINA, offset: (pagina - 1) * POR_PAGINA,
         ...(filters.status && { status: filters.status }),
         ...(filters.searchTerm && { search: filters.searchTerm }),
         ...(filters.dateFrom && { dateFrom: filters.dateFrom }),
@@ -53,14 +61,16 @@ function GestionPedidos() {
       });
       if (pedido.current !== este) return;
       setOrders(data.orders || []);
+      setTotal(data.pagination.total);
+      setPagina((p) => Math.min(p, Math.max(1, Math.ceil(data.pagination.total / POR_PAGINA)))); // la última pudo quedarse vacía
       setError('');
     } catch (err) {
-      console.error('❌ Error al cargar pedidos:', err?.message);
-      if (pedido.current === este) setError('Error al cargar los pedidos');
+      console.error('Error al cargar pedidos:', err?.message);
+      if (pedido.current === este) setError('No se pudieron cargar los pedidos');
     } finally {
       if (pedido.current === este) setLoading(false);
     }
-  }, [filters]);
+  }, [filters, pagina]);
   useEnVivo(loadOrders); // se actualiza sin quitar la lista de la pantalla
 
   const handleStatusChange = (order) => {
@@ -97,306 +107,120 @@ function GestionPedidos() {
 
   const handleFilterChange = (field, value) => {
     setFilters(prev => ({ ...prev, [field]: value }));
+    setPagina(1);
   };
 
   const clearFilters = () => {
     setFilters(SIN_FILTROS);
+    setPagina(1);
   };
 
-  if (loading && orders.length === 0) {
-    return (
-      <div className="admin-orders-loading">
-        <div className="loading-spinner loading-spinner-primary loading-spinner-xl"></div>
-        <p className="text-lg text-muted mt-4">Cargando pedidos...</p>
-      </div>
-    );
-  }
+  const paginas = Math.ceil(total / POR_PAGINA);
+
+  if (loading && orders.length === 0) return <Cargando texto="Cargando pedidos..." />;
 
   return (
-    <div className="admin-orders">
-      <div className="container container-7xl">
-        {/* Header */}
-        <div className="admin-header animate-fade-in-up">
-          <div>
-            <h1 className="heading-1">📦 Gestión de Pedidos</h1>
-            <p className="text-lg text-muted">
-              Administra todos los pedidos del sistema
-            </p>
-          </div>
-          <Link to="/admin/dashboard" className="btn btn-secondary">
-            ← Volver al Dashboard
-          </Link>
+    <div className="panel-page">
+      <header className="panel-cabeza">
+        <div>
+          <h1>Pedidos</h1>
+          <p>{total} {total === 1 ? 'pedido' : 'pedidos'} de todos los restaurantes, al día</p>
         </div>
+      </header>
+      {error && <Mensaje tipo="error">{error}</Mensaje>}
 
-        {/* Error Alert */}
-        {error && (
-          <div className="alert alert-error animate-shake" style={{ marginBottom: '2rem' }}>
-            <span>⚠️</span>
-            <p>{error}</p>
-          </div>
-        )}
-
-        {/* Filters */}
-        <div className="filters-card card card-elevated animate-fade-in-up animate-delay-1">
-          <div className="filters-grid">
-            <div className="filter-group">
-              <label className="filter-label">Estado</label>
-              <select
-                value={filters.status}
-                onChange={(e) => handleFilterChange('status', e.target.value)}
-                className="filter-select"
-              >
-                <option value="">Todos los estados</option>
-                {Object.entries(ESTADOS).map(([estado, { texto, emoji }]) => (
-                  <option key={estado} value={estado}>{emoji} {texto}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="filter-group">
-              <label className="filter-label" htmlFor="f-restaurant">Restaurante</label>
-              <select id="f-restaurant" value={filters.restaurant} onChange={(e) => handleFilterChange('restaurant', e.target.value)} className="filter-select">
-                <option value="">Todos</option>
-                {restaurants.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-              </select>
-            </div>
-
-            <div className="filter-group">
-              <label className="filter-label">Buscar</label>
-              <input
-                type="text"
-                value={filters.searchTerm}
-                onChange={(e) => handleFilterChange('searchTerm', e.target.value)}
-                placeholder="ID, nombre o correo..."
-                className="filter-input"
-              />
-            </div>
-
-            <div className="filter-group">
-              <label className="filter-label">Desde</label>
-              <input
-                type="date"
-                value={filters.dateFrom}
-                onChange={(e) => handleFilterChange('dateFrom', e.target.value)}
-                className="filter-input"
-              />
-            </div>
-
-            <div className="filter-group">
-              <label className="filter-label">Hasta</label>
-              <input
-                type="date"
-                value={filters.dateTo}
-                onChange={(e) => handleFilterChange('dateTo', e.target.value)}
-                className="filter-input"
-              />
-            </div>
-          </div>
-
-          <label className="refunds-filter">
-            <input type="checkbox" checked={Boolean(filters.refunds)} onChange={(e) => handleFilterChange('refunds', e.target.checked ? 'true' : '')} /> Solo transferencias por devolver
-          </label>
-
-          {Object.values(filters).some(Boolean) && (
-            <button onClick={clearFilters} className="btn btn-ghost btn-sm">
-              🗑️ Limpiar filtros
-            </button>
-          )}
+      <div className="filtros">
+        <div className="form-group">
+          <label className="form-label" htmlFor="f-status">Estado</label>
+          <select id="f-status" value={filters.status} onChange={(e) => handleFilterChange('status', e.target.value)} className="form-input">
+            <option value="">Todos</option>
+            {Object.entries(ESTADOS).map(([estado, { texto }]) => <option key={estado} value={estado}>{texto}</option>)}
+          </select>
         </div>
-
-        {/* Orders Table */}
-        <div className="orders-table-container card card-elevated animate-fade-in-up animate-delay-2">
-          {orders.length === 0 ? (
-            <div className="empty-state">
-              <div className="empty-icon">📦</div>
-              <h3 className="empty-title">No hay pedidos</h3>
-              <p className="empty-description">
-                No se encontraron pedidos con los filtros aplicados
-              </p>
-            </div>
-          ) : (
-            <div className="table-responsive">
-              <table className="orders-table">
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>Restaurante</th>
-                    <th>Cliente</th>
-                    <th>Fecha</th>
-                    <th>Items</th>
-                    <th>Total</th>
-                    <th>Dirección</th>
-                    <th>Estado</th>
-                    <th>Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {orders.map(order => {
-                    try {
-                      // Validaciones defensivas
-                      if (!order || !order.id) {
-                        console.warn('Orden inválida encontrada:', order);
-                        return null;
-                      }
-
-                      const estado = estadoPedido(order.status);
-                      const cambios = cambiosDe(order);
-                      const orderId = String(order.id).substring(0, 8).toUpperCase();
-                      const orderTotal = parseFloat(order.total || 0).toFixed(2);
-
-                      return (
-                        <tr key={order.id} className="order-row">
-                          <td className="order-id">#{orderId}</td>
-                          <td>{order.restaurant_name || restaurants.find((r) => r.id === order.restaurant_id)?.name || '—'}</td>
-                          <td>
-                            <div className="customer-info">
-                              <div className="customer-name">{order.user_name || 'Desconocido'}</div>
-                              <div className="customer-email">{order.user_email || 'N/A'}</div>
-                            </div>
-                          </td>
-                          <td className="order-date">{fechaYHora(order.created_at)}{order.scheduled_for && <div className="order-scheduled">🗓️ Para {diaYHora(order.scheduled_for)}</div>}</td>
-                          <td className="order-items">{order.item_count || 0} item(s)</td>
-                          <td className="order-total">
-                            ${orderTotal}
-                            <div className="text-muted" style={{ fontSize: '0.75rem', fontWeight: 400 }}>
-                              {paymentMethod(order).icon} {paymentStatusText(order) || paymentMethod(order).text}
-                            </div>
-                          </td>
-                        <td className="order-address">
-                          {esRetiro(order) ? '🏪 Retiro en el local' : order.street && order.city ? (
-                            <div className="address-info">
-                              <div>{order.street}</div>
-                              <div className="text-muted">{order.city}</div>
-                            </div>
-                          ) : (
-                            <span className="text-muted">No especificada</span>
-                          )}
-                        </td>
-                        <td>
-                          <span className={`status-badge status-${COLOR[order.status] ?? 'info'}`}>
-                            {estado.emoji} {estado.texto}
-                          </span>
-                        </td>
-                        <td>
-                          <div className="action-buttons">
-                            <Link
-                              to={`/orders/${order.id}`}
-                              className="btn-icon btn-icon-sm"
-                              title="Ver detalle"
-                            >
-                              👁️
-                            </Link>
-                            <button
-                              onClick={() => handleStatusChange(order)}
-                              className="btn-icon btn-icon-sm"
-                              title={cambios.length ? 'Cambiar estado' : 'Este pedido ya terminó'}
-                              disabled={cambios.length === 0}
-                              style={cambios.length ? undefined : { opacity: 0.4, cursor: 'not-allowed' }}
-                            >
-                              🔄
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                      );
-                    } catch (renderError) {
-                      console.error('❌ Error renderizando orden:', order, renderError);
-                      return null;
-                    }
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+        <div className="form-group">
+          <label className="form-label" htmlFor="f-restaurant">Restaurante</label>
+          <select id="f-restaurant" value={filters.restaurant} onChange={(e) => handleFilterChange('restaurant', e.target.value)} className="form-input">
+            <option value="">Todos</option>
+            {restaurants.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+          </select>
         </div>
-
-        {/* Status Update Modal */}
-        {showStatusModal && selectedOrder && (
-          <div className="modal-overlay" onClick={() => !updating && setShowStatusModal(false)}>
-            <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-              <div className="modal-header">
-                <h2 className="modal-title">Actualizar Estado del Pedido</h2>
-                <button
-                  className="modal-close"
-                  onClick={() => setShowStatusModal(false)}
-                  disabled={updating}
-                >
-                  ✕
-                </button>
-              </div>
-
-              <div className="modal-body">
-                <div className="order-info-summary">
-                  <p><strong>Pedido:</strong> #{selectedOrder.id}</p>
-                  <p><strong>Cliente:</strong> {selectedOrder.user_name}</p>
-                  <p><strong>Total:</strong> ${parseFloat(selectedOrder.total || 0).toFixed(2)}</p>
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Nuevo Estado</label>
-                  <select
-                    value={newStatus}
-                    onChange={(e) => setNewStatus(e.target.value)}
-                    className="form-select"
-                    disabled={updating}
-                  >
-                    <option value="" disabled>Selecciona un estado</option>
-                    {cambiosDe(selectedOrder).map((estado) => (
-                      <option key={estado} value={estado}>{ESTADOS[estado].emoji} {ESTADOS[estado].texto}</option>
-                    ))}
-                  </select>
-                </div>
-
-                {newStatus === 'preparing' && (
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="prep">Minutos de preparación</label>
-                    <input id="prep" type="number" min="1" max="180" className="form-input" value={prepMinutes} onChange={(e) => setPrepMinutes(e.target.value)} disabled={updating} />
-                  </div>
-                )}
-
-                <div className="form-group">
-                  <label className="form-label">{newStatus === 'cancelled' ? 'Motivo (lo verá el cliente)' : 'Notas (opcional)'}</label>
-                  <textarea
-                    value={statusNotes}
-                    onChange={(e) => setStatusNotes(e.target.value)}
-                    placeholder={newStatus === 'cancelled' ? 'Por qué se cancela. Si ya pagó, se le devuelve todo' : 'Agregar notas sobre el cambio de estado...'}
-                    maxLength={300}
-                    className="form-textarea"
-                    rows="3"
-                    disabled={updating}
-                  />
-                </div>
-              </div>
-
-              {modalError && <div className="alert alert-error" role="alert">⚠️ {modalError}</div>}
-
-              <div className="modal-footer">
-                <button
-                  onClick={() => setShowStatusModal(false)}
-                  className="btn btn-secondary"
-                  disabled={updating}
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={handleUpdateStatus}
-                  className="btn btn-primary"
-                  disabled={updating || !newStatus || (newStatus === 'cancelled' && !statusNotes.trim())}
-                >
-                  {updating ? (
-                    <>
-                      <span className="loading-spinner loading-spinner-sm"></span>
-                      Actualizando...
-                    </>
-                  ) : (
-                    'Actualizar Estado'
-                  )}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <div className="form-group ancho">
+          <label className="form-label" htmlFor="f-search">Buscar</label>
+          <input id="f-search" type="search" value={filters.searchTerm} onChange={(e) => handleFilterChange('searchTerm', e.target.value)} placeholder="Nombre, correo o número" className="form-input" />
+        </div>
+        <div className="form-group">
+          <label className="form-label" htmlFor="f-from">Desde</label>
+          <input id="f-from" type="date" value={filters.dateFrom} onChange={(e) => handleFilterChange('dateFrom', e.target.value)} className="form-input" />
+        </div>
+        <div className="form-group">
+          <label className="form-label" htmlFor="f-to">Hasta</label>
+          <input id="f-to" type="date" value={filters.dateTo} onChange={(e) => handleFilterChange('dateTo', e.target.value)} className="form-input" />
+        </div>
       </div>
+      <div className="panel-titulo">
+        <label className="casilla"><input type="checkbox" checked={Boolean(filters.refunds)} onChange={(e) => handleFilterChange('refunds', e.target.checked ? 'true' : '')} /> Solo transferencias por devolver</label>
+        {Object.values(filters).some(Boolean) && <button onClick={clearFilters} className="btn btn-ghost btn-sm">Limpiar filtros</button>}
+      </div>
+
+      {orders.length === 0 ? <Vacio icono="comanda" titulo="No hay pedidos" texto="Ninguno coincide con los filtros." /> : (
+        <div className="table-container">
+          <table className="data-table apilable">
+            <thead><tr><th>Pedido</th><th>Cliente</th><th>Entrega</th><th className="numero">Total</th><th>Estado</th><th><span className="visually-hidden">Acciones</span></th></tr></thead>
+            <tbody>
+              {orders.map((order) => {
+                const estado = estadoPedido(order.status);
+                const cambios = cambiosDe(order);
+                const numero = `#${String(order.id).slice(0, 8).toUpperCase()}`;
+                return (
+                  <tr key={order.id}>
+                    <td data-l="Pedido" className="cuando"><strong className="numeros">{numero}</strong><small>{order.restaurant_name || restaurants.find((r) => r.id === order.restaurant_id)?.name || 'Sin restaurante'}</small><small>{fechaYHora(order.created_at)}</small>{order.scheduled_for && <small>Para {diaYHora(order.scheduled_for)}</small>}</td>
+                    <td data-l="Cliente" className="cliente">{order.user_name || 'Desconocido'}<small>{order.user_email}</small></td>
+                    <td data-l="Entrega" className="direccion">{esRetiro(order) ? 'Retiro en el local' : order.street && order.city ? <>{order.street}<small>{order.city}</small></> : 'Sin dirección'}</td>
+                    <td className="numero" data-l="Total"><strong>{dinero(order.total)}</strong><small>{paymentStatusText(order) || paymentMethod(order).text}</small><small>{order.item_count || 0} {Number(order.item_count) === 1 ? 'producto' : 'productos'}</small></td>
+                    <td data-l="Estado"><span className={`badge ${estado.clase}`}>{estado.texto}</span></td>
+                    <td className="acciones">
+                      <Link to={`/orders/${order.id}`} className="btn-icon" title="Ver detalle" aria-label={`Ver el pedido ${numero}`}><Icono nombre="ojo" /></Link>
+                      <button onClick={() => handleStatusChange(order)} className="btn-icon" title={cambios.length ? 'Cambiar estado' : 'Este pedido ya terminó'} aria-label={`Cambiar el estado de ${numero}`} disabled={cambios.length === 0}><Icono nombre="editar" /></button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {paginas > 1 && (
+        <nav className="paginas" aria-label="Páginas">
+          <button className="btn btn-outline btn-sm" disabled={pagina === 1} onClick={() => setPagina(pagina - 1)}><Icono nombre="atras" /> Más recientes</button>
+          <span>Página {pagina} de {paginas}</span>
+          <button className="btn btn-outline btn-sm" disabled={pagina >= paginas} onClick={() => setPagina(pagina + 1)}>Anteriores <Icono nombre="adelante" /></button>
+        </nav>
+      )}
+
+      {showStatusModal && selectedOrder && (
+        <Dialogo titulo={`Pedido #${String(selectedOrder.id).slice(0, 8).toUpperCase()}`} confirmar="Cambiar estado" peligro={newStatus === 'cancelled'} ocupado={updating} error={modalError}
+          desactivado={!newStatus || (newStatus === 'cancelled' && !statusNotes.trim())} onCerrar={() => setShowStatusModal(false)} onEnviar={handleUpdateStatus}>
+          <p className="form-hint">{selectedOrder.user_name}, {dinero(selectedOrder.total)}. Ahora está en «{estadoPedido(selectedOrder.status).texto}».</p>
+          <div className="form-group">
+            <label className="form-label" htmlFor="nuevo-estado">Nuevo estado</label>
+            <select id="nuevo-estado" value={newStatus} onChange={(e) => setNewStatus(e.target.value)} className="form-input" disabled={updating}>
+              <option value="" disabled>Elige un estado</option>
+              {cambiosDe(selectedOrder).map((estado) => <option key={estado} value={estado}>{ESTADOS[estado].texto}</option>)}
+            </select>
+          </div>
+          {newStatus === 'preparing' && (
+            <div className="form-group">
+              <label className="form-label" htmlFor="prep">Minutos de preparación</label>
+              <input id="prep" type="number" min="1" max="180" className="form-input" value={prepMinutes} onChange={(e) => setPrepMinutes(e.target.value)} disabled={updating} />
+            </div>
+          )}
+          <div className="form-group">
+            <label className="form-label" htmlFor="notas">{newStatus === 'cancelled' ? 'Motivo, lo verá el cliente' : <>Notas <small>(opcional)</small></>}</label>
+            <textarea id="notas" value={statusNotes} onChange={(e) => setStatusNotes(e.target.value)} placeholder={newStatus === 'cancelled' ? 'Por qué se cancela. Si ya pagó, se le devuelve todo' : ''} maxLength={300} className="form-input" rows="3" disabled={updating} />
+          </div>
+        </Dialogo>
+      )}
     </div>
   );
 }

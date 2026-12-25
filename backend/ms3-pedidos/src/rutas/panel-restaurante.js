@@ -6,10 +6,12 @@ const { suRestaurante } = require('../intermediarios/alcance');
 const cupones = require('../controladores/cupones-gestion');
 const dinero = require('../controladores/liquidaciones');
 const despues = require('../controladores/despues-de-la-entrega');
+const { exigirUuid } = require('../servicios/interno');
 
 // Todo lo de aquí es del restaurante de la cuenta que entra
 router.use(authMiddleware);
 router.use(suRestaurante);
+exigirUuid(router, 'id');
 
 router.get('/orders', panel.getOrders);
 router.get('/orders/:id', panel.getOrder);

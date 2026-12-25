@@ -6,7 +6,8 @@ import twoFactorService from '../api/dos-pasos';
 import totpService from '../api/totp';
 import { API_BASE_URL } from '../../compartido/api/api';
 import { FcGoogle } from 'react-icons/fc';
-import './acceso.css';
+import { Acceso, Campo } from '../componentes/Acceso';
+import Mensaje from '../../compartido/componentes/Mensaje';
 
 function IniciarSesion() {
   // Login states
@@ -83,7 +84,7 @@ function IniciarSesion() {
         navigate(inicioDe(response.user));
       }
     } catch (err) {
-      console.error('❌ [Login] Error en login:', err.message);
+      console.error('[Login] Error en login:', err.message);
       setError(err.response?.data?.error || 'Error al iniciar sesión');
     } finally {
       setLoading(false);
@@ -104,7 +105,7 @@ function IniciarSesion() {
       completeLogin(session);
       navigate(inicioDe(session.user));
     } catch (err) {
-      console.error('❌ [Login] Error:', err.message);
+      console.error('[Login] Error:', err.message);
       const errorMessage = err.response?.data?.error || 'Código inválido';
 
       setError(errorMessage);
@@ -137,7 +138,7 @@ function IniciarSesion() {
       setTwoFactorCode('');
       setError('');
     } catch (err) {
-      console.error('❌ [Login] Error reenviando código:', err.message);
+      console.error('[Login] Error reenviando código:', err.message);
       setError(err.response?.data?.error || 'Error al reenviar el código. Intenta nuevamente.');
     } finally {
       setLoading(false);
@@ -155,245 +156,37 @@ function IniciarSesion() {
     setError('');
   };
 
-  return (
-    <div className="auth-page">
-      <div className="auth-container animate-fade-in-up">
-        {/* Auth Card */}
-        <div className="auth-card card card-elevated">
-          {!showTwoFactorForm ? (
-            <>
-              {/* Login Form */}
-              {/* Header */}
-              <div className="auth-header">
-                <div className="auth-icon">🔐</div>
-                <h2 className="heading-3">Iniciar Sesión</h2>
-                <p className="text-muted">Accede a tu cuenta para continuar</p>
-              </div>
-
-              {/* Error Alert */}
-              {error && (
-                <div className="alert alert-error animate-shake">
-                  <span>⚠️</span>
-                  <p>{error}</p>
-                </div>
-              )}
-
-              {/* Login Form */}
-              <form onSubmit={handleLoginSubmit} className="auth-form">
-                {/* Email Input */}
-                <div className="form-group">
-                  <label className="label">Email</label>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                    className="input input-lg"
-                    placeholder="tu@email.com"
-                    autoComplete="email"
-                  />
-                </div>
-
-                {/* Password Input */}
-                <div className="form-group">
-                  <label className="label">Contraseña</label>
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    className="input input-lg"
-                    placeholder="••••••••"
-                    autoComplete="current-password"
-                  />
-                </div>
-
-                {/* Submit Button */}
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="btn btn-primary btn-lg btn-block hover-lift"
-                >
-                  {loading ? (
-                    <>
-                      <span className="loading-spinner loading-spinner-primary"></span>
-                      Iniciando sesión...
-                    </>
-                  ) : (
-                    'Iniciar Sesión'
-                  )}
-                </button>
-
-                {/* Forgot Password Link */}
-                <div style={{ textAlign: 'center', marginTop: '16px' }}>
-                  <Link
-                    to="/forgot-password"
-                    className="text-muted hover-underline"
-                    style={{ fontSize: '14px' }}
-                  >
-                    ¿Olvidaste tu contraseña?
-                  </Link>
-                </div>
-              </form>
-
-              {/* Divisor */}
-              <div style={{ 
-                display: 'flex', 
-                alignItems: 'center', 
-                margin: '24px 0',
-                gap: '12px'
-              }}>
-                <div style={{ flex: 1, height: '1px', backgroundColor: '#e5e7eb' }}></div>
-                <span style={{ color: '#6b7280', fontSize: '14px' }}>O continúa con</span>
-                <div style={{ flex: 1, height: '1px', backgroundColor: '#e5e7eb' }}></div>
-              </div>
-
-              {/* Botón de Google */}
-              <button
-                type="button"
-                onClick={handleGoogleLogin}
-                className="btn btn-outline btn-lg btn-block hover-lift"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '12px',
-                  marginBottom: '16px'
-                }}
-              >
-                <FcGoogle size={24} />
-                <span style={{ fontWeight: 500 }}>Continuar con Google</span>
-              </button>
-
-              {/* Footer */}
-              <div className="auth-footer">
-                <p className="text-muted">
-                  ¿No tienes cuenta?{' '}
-                  <Link to="/register" className="auth-link text-primary font-semibold hover-underline">
-                    Regístrate aquí
-                  </Link>
-                </p>
-              </div>
-            </>
-          ) : (
-            <>
-              {/* 2FA Verification Form */}
-              {/* Header */}
-              <div className="auth-header">
-                <div className="auth-icon">{twoFactorMethod === 'totp' ? '🔑' : '📧'}</div>
-                <h2 className="heading-3">Verificación en dos pasos</h2>
-                <p className="text-muted">
-                  {twoFactorMethod === 'totp' ? (
-                    <>
-                      Abre tu app de autenticación e ingresa el código de 6 dígitos
-                    </>
-                  ) : (
-                    <>
-                      Hemos enviado un código de 6 dígitos a <strong>{userEmail}</strong>
-                    </>
-                  )}
-                </p>
-              </div>
-
-              {/* Error Alert */}
-              {error && (
-                <div className="alert alert-error animate-shake">
-                  <span>⚠️</span>
-                  <p>{error}</p>
-                </div>
-              )}
-
-              {/* Success Alert */}
-              {!error && resendCooldown === 60 && (
-                <div className="alert alert-success">
-                  <span>✅</span>
-                  <p>Código enviado exitosamente. Revisa tu bandeja de entrada.</p>
-                </div>
-              )}
-
-              {/* 2FA Form */}
-              <form onSubmit={handleTwoFactorSubmit} className="auth-form">
-                {/* Code Input */}
-                <div className="form-group">
-                  <label className="label">Código de verificación</label>
-                  <input
-                    type="text"
-                    value={twoFactorCode}
-                    onChange={(e) => setTwoFactorCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    required
-                    className="input input-lg two-factor-code-input"
-                    placeholder="000000"
-                    maxLength="6"
-                    autoComplete="off"
-                    style={{
-                      fontSize: '24px',
-                      letterSpacing: '8px',
-                      textAlign: 'center',
-                      fontFamily: 'monospace'
-                    }}
-                  />
-                  <small className="text-muted">
-                    Intentos restantes: <strong>{attemptsLeft}</strong>
-                  </small>
-                </div>
-
-                {/* Submit Button */}
-                <button
-                  type="submit"
-                  disabled={loading || twoFactorCode.length !== 6}
-                  className="btn btn-primary btn-lg btn-block hover-lift"
-                >
-                  {loading ? (
-                    <>
-                      <span className="loading-spinner loading-spinner-primary"></span>
-                      Verificando...
-                    </>
-                  ) : (
-                    'Verificar código'
-                  )}
-                </button>
-
-                {/* Resend Button - Solo para Email */}
-                {twoFactorMethod === 'email' && (
-                  <button
-                    type="button"
-                    onClick={handleResendCode}
-                    disabled={resendCooldown > 0 || loading}
-                    className="btn btn-outline btn-lg btn-block"
-                    style={{ marginTop: '12px' }}
-                  >
-                    {resendCooldown > 0 ? (
-                      `Reenviar código en ${resendCooldown}s`
-                    ) : (
-                      'Reenviar código'
-                    )}
-                  </button>
-                )}
-
-                {/* Back Button */}
-                <button
-                  type="button"
-                  onClick={handleBackToLogin}
-                  className="btn btn-ghost btn-lg btn-block"
-                  style={{ marginTop: '12px' }}
-                >
-                  ← Volver al inicio de sesión
-                </button>
-              </form>
-            </>
-          )}
-        </div>
-
-        {/* Back to Home Link */}
-        {!showTwoFactorForm && (
-          <div className="auth-back">
-            <Link to="/" className="text-muted hover-underline">
-              ← Volver al inicio
-            </Link>
+  if (showTwoFactorForm) {
+    const porApp = twoFactorMethod === 'totp';
+    return (
+      <Acceso titulo="Verificación en dos pasos" error={error}
+        texto={porApp ? 'Abre tu app de autenticación y escribe el código de 6 dígitos.' : <>Enviamos un código de 6 dígitos a <strong>{userEmail}</strong></>}>
+        {!error && resendCooldown === 60 && <Mensaje tipo="success">Código enviado. Revisa tu bandeja de entrada.</Mensaje>}
+        <form onSubmit={handleTwoFactorSubmit}>
+          <div className="form-group">
+            <label className="form-label" htmlFor="codigo">Código de verificación</label>
+            <input id="codigo" type="text" inputMode="numeric" value={twoFactorCode} onChange={(e) => setTwoFactorCode(e.target.value.replace(/\D/g, '').slice(0, 6))} required className="form-input codigo" placeholder="000000" maxLength="6" autoComplete="one-time-code" />
+            <p className="form-hint">Intentos restantes: <strong>{attemptsLeft}</strong></p>
           </div>
-        )}
-      </div>
-    </div>
+          <button type="submit" disabled={loading || twoFactorCode.length !== 6} className="btn btn-primary btn-lg btn-block">{loading ? 'Verificando...' : 'Verificar código'}</button>
+          {!porApp && <button type="button" onClick={handleResendCode} disabled={resendCooldown > 0 || loading} className="btn btn-outline btn-block">{resendCooldown > 0 ? `Reenviar código en ${resendCooldown} s` : 'Reenviar código'}</button>}
+          <button type="button" onClick={handleBackToLogin} className="btn btn-ghost btn-block">Volver al inicio de sesión</button>
+        </form>
+      </Acceso>
+    );
+  }
+
+  return (
+    <Acceso titulo="Iniciar sesión" error={error} pie={<>¿No tienes cuenta? <Link to="/register">Regístrate</Link></>}>
+      <form onSubmit={handleLoginSubmit}>
+        <Campo etiqueta="Correo electrónico" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="tu@correo.com" autoComplete="email" />
+        <Campo etiqueta="Contraseña" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+        <button type="submit" disabled={loading} className="btn btn-primary btn-lg btn-block">{loading ? 'Entrando...' : 'Entrar'}</button>
+        <Link to="/forgot-password" className="acceso-olvido">¿Olvidaste tu contraseña?</Link>
+      </form>
+      <p className="acceso-o">o</p>
+      <button type="button" onClick={handleGoogleLogin} className="btn btn-outline btn-lg btn-block"><FcGoogle size={22} /> Continuar con Google</button>
+    </Acceso>
   );
 }
 

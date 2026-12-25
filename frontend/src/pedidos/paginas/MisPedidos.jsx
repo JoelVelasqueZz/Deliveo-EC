@@ -2,10 +2,15 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { orderService } from '../api/pedidos';
 import PedirDeNuevo from '../componentes/PedirDeNuevo';
+import Comanda, { Nota } from '../../compartido/componentes/Comanda';
+import Icono from '../../compartido/componentes/Icono';
+import Mensaje from '../../compartido/componentes/Mensaje';
+import { Cargando, Vacio } from '../../compartido/componentes/Vacio';
+import { preguntar } from '../../compartido/utilidades/avisos';
 import { paymentMethod, paymentStatusText } from '../utilidades/pago-pedido';
 import { ESTADOS, estadoPedido, esRetiro, numeroDe, sePuedeCancelar } from '../utilidades/estado-pedido';
 import { useEnVivo } from '../../compartido/hooks/useEnVivo';
-import { diaYHora, fechaYHora, mensajeDe } from '../../compartido/utilidades/formato';
+import { dinero, diaYHora, fechaYHora, mensajeDe } from '../../compartido/utilidades/formato';
 import './MisPedidos.css';
 
 function MisPedidos() {
@@ -34,7 +39,7 @@ function MisPedidos() {
   useEnVivo(loadOrders); // se actualiza sin quitar la lista de la pantalla
 
   const handleCancelOrder = async (orderId) => {
-    if (!window.confirm('¿Cancelar este pedido? No tiene costo mientras el restaurante no lo haya aceptado.')) {
+    if (!await preguntar('¿Cancelar este pedido?', { texto: 'No tiene costo mientras el restaurante no lo haya aceptado.', confirmar: 'Sí, cancelar', cancelar: 'No, seguir con él', peligro: true })) {
       return;
     }
 
@@ -47,154 +52,80 @@ function MisPedidos() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="orders-loading">
-        <div className="loading-spinner loading-spinner-primary loading-spinner-xl"></div>
-        <p className="text-lg text-muted mt-4">Cargando tus pedidos...</p>
-      </div>
-    );
-  }
+  if (loading) return <Cargando texto="Cargando tus pedidos..." />;
+
+  const enCurso = orders.filter((o) => !['delivered', 'cancelled'].includes(o.status));
+  const terminados = orders.filter((o) => ['delivered', 'cancelled'].includes(o.status));
+  const donde = (o) => (esRetiro(o) ? 'Retiro en el local' : o.street && o.city ? [o.street, o.city, o.postal_code, o.reference].filter(Boolean).join(', ') : 'Dirección no especificada');
+  const porPagar = (o) => o.status === 'pending' && !o.has_receipt;
+  const pago = (o) => [paymentMethod(o).text, paymentStatusText(o)?.toLowerCase()].filter(Boolean).join(', ');
 
   return (
-    <div className="orders-page">
-      <div className="container container-6xl">
-        {/* Header */}
-        <div className="orders-header animate-fade-in-up">
-          <h1 className="heading-1">📦 Mis Pedidos</h1>
-          <p className="text-lg text-muted">Historial completo de tus órdenes</p>
-        </div>
+    <div className="pagina contenedor pedidos">
+      <header className="pagina-cabeza"><h1>Mis pedidos</h1></header>
 
-        {/* Filters */}
-        <div className="orders-filters animate-fade-in-up animate-delay-1">
-          <button
-            onClick={() => setFilter('all')}
-            className={`filter-chip ${filter === 'all' ? 'active' : ''} hover-grow`}
-          >
-            📋 Todos
-          </button>
-          {Object.entries(ESTADOS).filter(([estado]) => estado !== 'confirmed').map(([estado, { texto, emoji }]) => (
-            <button key={estado} onClick={() => setFilter(estado)} className={`filter-chip ${filter === estado ? 'active' : ''} hover-grow`}>
-              {emoji} {texto}
-            </button>
-          ))}
-        </div>
-
-        {/* Error Alert */}
-        {error && (
-          <div className="alert alert-error animate-shake">
-            <span>⚠️</span>
-            <p>{error}</p>
-          </div>
-        )}
-
-        {/* Orders List */}
-        {orders.length === 0 ? (
-          <div className="orders-empty">
-            <div className="empty-state animate-scale-in">
-              <div className="empty-icon">📦</div>
-              <h2 className="heading-2">No tienes pedidos</h2>
-              <p className="text-lg text-muted mb-6">
-                {filter !== 'all'
-                  ? `No hay pedidos con estado "${estadoPedido(filter).texto}"`
-                  : 'Haz tu primer pedido ahora'}
-              </p>
-              <Link to="/menu">
-                <button className="btn btn-primary btn-lg hover-lift">
-                  🍽️ Ver restaurantes
-                </button>
-              </Link>
-            </div>
-          </div>
-        ) : (
-          <div className="orders-grid">
-            {orders.map((order, index) => {
-              const estado = estadoPedido(order.status);
-              return (
-                <div
-                  key={order.id}
-                  className="order-card card card-elevated animate-fade-in-up"
-                  style={{ animationDelay: `${index * 0.1}s` }}
-                >
-                  {/* Card Header */}
-                  <div className="order-header">
-                    <div className="order-info">
-                      <h3 className="order-number">{order.restaurant_name || `Pedido ${numeroDe(order)}`}</h3>
-                      <p className="order-date text-muted">
-                        {order.restaurant_name && `${numeroDe(order)} · `}{fechaYHora(order.created_at)}
-                      </p>
-                    </div>
-                    <span className={`badge ${estado.clase} badge-dot animate-status-update`}>
-                      {estado.emoji} {estado.texto}
-                    </span>
-                  </div>
-
-                  {/* Card Body */}
-                  <div className="order-body">
-                    {order.scheduled_for && (
-                      <div className="order-detail-row">
-                        <span className="detail-icon">🗓️</span>
-                        <div className="detail-content">
-                          <span className="detail-label">Programado para:</span>
-                          <span className="detail-value">{diaYHora(order.scheduled_for)}</span>
-                        </div>
-                      </div>
-                    )}
-                    <div className="order-detail-row">
-                      <span className="detail-icon">{esRetiro(order) ? '🏪' : '📍'}</span>
-                      <div className="detail-content">
-                        <span className="detail-label">{esRetiro(order) ? 'Entrega:' : 'Dirección:'}</span>
-                        <span className="detail-value">
-                          {esRetiro(order) ? 'Retiro en el local' : order.street && order.city
-                            ? `${order.street}, ${order.city}${order.postal_code ? ` (${order.postal_code})` : ''}${order.reference ? ` - ${order.reference}` : ''}`
-                            : 'No especificada'}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="order-detail-row">
-                      <span className="detail-icon">
-                        {paymentMethod(order).icon}
-                      </span>
-                      <div className="detail-content">
-                        <span className="detail-label">Método de pago:</span>
-                        <span className="detail-value">
-                          {[paymentMethod(order).text, paymentStatusText(order)].filter(Boolean).join(' · ')}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card Footer */}
-                  <div className="order-footer">
-                    <div className="order-total">
-                      <span className="total-label">Total:</span>
-                      <span className="total-value text-gradient">
-                        ${parseFloat(order.total).toFixed(2)}
-                      </span>
-                    </div>
-                    <div className="order-actions">
-                      <Link to={`/orders/${order.id}`}>
-                        <button className="btn btn-primary btn-sm hover-lift">
-                          Ver Detalle
-                        </button>
-                      </Link>
-                      <PedirDeNuevo order={order} />
-                      {sePuedeCancelar(order) && (
-                        <button
-                          onClick={() => handleCancelOrder(order.id)}
-                          className="btn btn-danger btn-sm hover-shrink"
-                        >
-                          Cancelar
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+      <div className="fichas pedidos-filtros" role="group" aria-label="Filtrar por estado">
+        <button type="button" onClick={() => setFilter('all')} className={`ficha ${filter === 'all' ? 'active' : ''}`} aria-pressed={filter === 'all'}>Todos</button>
+        {Object.entries(ESTADOS).filter(([estado]) => estado !== 'confirmed').map(([estado, { texto }]) => (
+          <button type="button" key={estado} onClick={() => setFilter(estado)} className={`ficha ${filter === estado ? 'active' : ''}`} aria-pressed={filter === estado}>{texto}</button>
+        ))}
       </div>
+
+      {error && <Mensaje tipo="error">{error}</Mensaje>}
+
+      {orders.length === 0 && !error && (
+        <Vacio icono="comanda" titulo={filter === 'all' ? 'Todavía no tienes pedidos' : 'No tienes pedidos así'} texto={filter === 'all' ? 'Cuando pidas algo, su comanda aparecerá aquí.' : `Ninguno está en "${estadoPedido(filter).texto}".`}>
+          <Link to="/menu" className="btn btn-primary">Ver restaurantes</Link>
+        </Vacio>
+      )}
+
+      {enCurso.length > 0 && (
+        <section className="pedidos-activos">
+          <h2>En curso</h2>
+          <div>
+            {enCurso.map((o) => (
+              <Comanda key={o.id} order={o} tono={['placed', 'pending'].includes(o.status) ? 'nueva' : 'activa'}
+                sub={<><strong>{o.restaurant_name}</strong><br />{fechaYHora(o.created_at)}</>}
+                lado={<strong className="pedidos-total">{dinero(o.total)}</strong>}
+                pie={(
+                  <>
+                    <Link to={`/orders/${o.id}`} className={`btn ${porPagar(o) ? 'btn-primary' : 'btn-outline'}`}>{porPagar(o) ? 'Completar el pago' : 'Ver pedido'}</Link>
+                    {sePuedeCancelar(o) && <button type="button" onClick={() => handleCancelOrder(o.id)} className="btn btn-danger-suave">Cancelar</button>}
+                  </>
+                )}>
+                <p className="pedidos-dato"><Icono nombre={esRetiro(o) ? 'tienda' : 'ubicacion'} /> {donde(o)}</p>
+                <p className="pedidos-dato"><Icono nombre={paymentMethod(o).icono} /> {pago(o)}</p>
+                {o.scheduled_for && <Nota icono="calendario">Programado para {diaYHora(o.scheduled_for)}</Nota>}
+                {o.status === 'pending' && <Nota icono="reloj">{o.has_receipt ? 'Recibimos tu comprobante y estamos revisando el pago' : 'Falta completar el pago'}</Nota>}
+              </Comanda>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {terminados.length > 0 && (
+        <section className="pedidos-anteriores">
+          <h2>Anteriores</h2>
+          <ul>
+            {terminados.map((o) => (
+              <li key={o.id}>
+                <div>
+                  <h3><Link to={`/orders/${o.id}`}>{o.restaurant_name || `Pedido ${numeroDe(o)}`}</Link></h3>
+                  <p>{o.restaurant_name && `${numeroDe(o)}, `}{fechaYHora(o.created_at)}</p>
+                  <p>{donde(o)}</p>
+                  <p>{pago(o)}</p>
+                  {o.scheduled_for && <p>Programado para {diaYHora(o.scheduled_for)}</p>}
+                </div>
+                <div className="pedidos-monto">
+                  <strong className="pedidos-total">{dinero(o.total)}</strong>
+                  <span className={`badge ${estadoPedido(o.status).clase}`}>{estadoPedido(o.status).texto}</span>
+                </div>
+                <PedirDeNuevo order={o} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

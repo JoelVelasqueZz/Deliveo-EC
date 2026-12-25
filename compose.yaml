@@ -1,0 +1,136 @@
+# La aplicación completa, con datos de ejemplo:
+#   docker compose up --build --wait     y abre http://localhost:5180
+#   docker compose down                  la apaga y conserva los datos
+#   docker compose down --volumes        la apaga y borra los datos
+# Solo se abre un puerto, y solo en este equipo. No usa ni toca un PostgreSQL ya instalado.
+name: deliveo-ec
+
+x-servicio: &servicio
+  restart: unless-stopped
+  init: true
+
+x-salud: &salud
+  interval: 5s
+  timeout: 5s
+  retries: 20
+  start_interval: 1s
+  start_period: 30s
+
+services:
+  # La contraseña del administrador de la base se inventa la primera vez. Solo la ven "bd" y "preparar".
+  clave:
+    image: postgres:17-alpine
+    entrypoint: ["sh", "-c", "[ -s /admin/clave ] || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \\n' > /admin/clave"]
+    volumes: ["admin:/admin"]
+
+  bd:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD_FILE: /admin/clave
+    volumes: ["bd:/var/lib/postgresql/data", "admin:/admin:ro"]
+    depends_on:
+      clave: { condition: service_completed_successfully }
+    healthcheck:
+      <<: *salud
+      # Por red, no por el socket: mientras se crea la primera vez, el socket ya responde pero la red no
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+
+  preparar:
+    build: { context: ., target: preparar }
+    environment:
+      CLAVE_DEMO: ${CLAVE_DEMO:-Deliveo-Demo-2026}
+      # Bases con otro nombre: aquí no hace falta el usuario de las pruebas automáticas
+      DELIVEO_PREFIJO: deliveo_docker_
+    volumes:
+      - admin:/admin:ro
+      - claves-gateway:/claves/ms0-api-gateway
+      - claves-autenticacion:/claves/ms1-autenticacion
+      - claves-menu:/claves/ms2-menu
+      - claves-pedidos:/claves/ms3-pedidos
+      - claves-pagos:/claves/ms4-pagos
+    depends_on:
+      bd: { condition: service_healthy }
+
+  autenticacion:
+    <<: *servicio
+    build: { context: ., target: servicio, args: { SERVICIO: ms1-autenticacion } }
+    environment: &direcciones
+      FRONTEND_URL: http://localhost:5180
+      AUTH_SERVICE_URL: http://autenticacion:3001
+      MENU_SERVICE_URL: http://menu:3002
+      ORDER_SERVICE_URL: http://pedidos:3003
+      PAYMENT_SERVICE_URL: http://pagos:3004
+      MAIL_DIR: /datos/correos
+      RECEIPTS_DIR: /datos/comprobantes
+    volumes: ["claves-autenticacion:/claves:ro", "datos-autenticacion:/datos"]
+    depends_on: &preparado
+      preparar: { condition: service_completed_successfully }
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3001/health"]
+
+  menu:
+    <<: *servicio
+    build: { context: ., target: servicio, args: { SERVICIO: ms2-menu } }
+    environment: *direcciones
+    volumes: ["claves-menu:/claves:ro"]
+    depends_on: *preparado
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3002/health"]
+
+  pedidos:
+    <<: *servicio
+    build: { context: ., target: servicio, args: { SERVICIO: ms3-pedidos } }
+    environment: *direcciones
+    volumes: ["claves-pedidos:/claves:ro", "datos-pedidos:/datos"]
+    depends_on: *preparado
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3003/health"]
+
+  pagos:
+    <<: *servicio
+    build: { context: ., target: servicio, args: { SERVICIO: ms4-pagos } }
+    environment: *direcciones
+    volumes: ["claves-pagos:/claves:ro"]
+    depends_on: *preparado
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3004/health"]
+
+  gateway:
+    <<: *servicio
+    build: { context: ., target: servicio, args: { SERVICIO: ms0-api-gateway } }
+    environment: *direcciones
+    volumes: ["claves-gateway:/claves:ro"]
+    depends_on:
+      autenticacion: { condition: service_healthy }
+      menu: { condition: service_healthy }
+      pedidos: { condition: service_healthy }
+      pagos: { condition: service_healthy }
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/health"]
+
+  web:
+    build: { context: ., target: web }
+    restart: unless-stopped
+    ports: ["127.0.0.1:5180:80"]
+    depends_on:
+      gateway: { condition: service_healthy }
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1/"]
+
+volumes:
+  admin:
+  bd:
+  claves-gateway:
+  claves-autenticacion:
+  claves-menu:
+  claves-pedidos:
+  claves-pagos:
+  datos-autenticacion:
+  datos-pedidos:

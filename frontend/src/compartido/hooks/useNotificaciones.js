@@ -15,7 +15,8 @@ export const useNotificaciones = (limit = 10) => {
   const refresh = useCallback(async () => {
     try {
       const data = await notificationService.getNotifications(limit);
-      setNotifications(data.notifications || []);
+      // Los avisos anteriores a este diseño empiezan con un emoji
+      setNotifications((data.notifications || []).map((n) => ({ ...n, title: n.title.replace(/^[^\p{L}\p{N}¡¿]+/u, '') })));
       setUnreadCount(data.unread_count || 0);
       setError('');
     } catch (err) {

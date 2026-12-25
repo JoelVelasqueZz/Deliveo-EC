@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { miRestaurante } from '../api/restaurante';
 import { CuentaRestaurante, DetalleLiquidacion, semanaDe } from '../../compartido/componentes/DetalleLiquidacion';
 import { dinero, diaLargo, diaEnEcuador, mensajeDe } from '../../compartido/utilidades/formato';
-import '../../compartido/estilos/paneles.css';
+import Icono from '../../compartido/componentes/Icono';
+import Mensaje from '../../compartido/componentes/Mensaje';
 
 const RANGOS = [['Hoy', 0], ['7 días', 6], ['30 días', 29]];
 
@@ -28,92 +29,103 @@ function VentasRestaurante() {
   const t = ventas?.totals;
   return (
     <div className="panel-page">
-      <div className="container container-6xl">
-        <div className="admin-header">
-          <div>
-            <h1 className="heading-1">💵 Ventas</h1>
-            <p className="text-lg text-muted">Lo que vendes, la comisión y lo que recibes cada semana</p>
-          </div>
+      <header className="panel-cabeza">
+        <div>
+          <h1>Ventas</h1>
+          <p>Lo que vendes, la comisión y lo que recibes cada semana</p>
         </div>
-        {error && <div className="alert alert-error" role="alert"><span>⚠️</span><p>{error}</p></div>}
+      </header>
+      {error && <Mensaje tipo="error">{error}</Mensaje>}
 
+      <section>
+        <div className="rango">
+          {RANGOS.map(([texto, dias]) => {
+            const activo = rango.startDate === diaEnEcuador(dias) && rango.endDate === diaEnEcuador();
+            return <button key={texto} className={`ficha ${activo ? 'active' : ''}`} aria-pressed={activo} onClick={() => setRango({ startDate: diaEnEcuador(dias), endDate: diaEnEcuador() })}>{texto}</button>;
+          })}
+          <input type="date" className="form-input" aria-label="Desde" value={rango.startDate} max={rango.endDate} onChange={(e) => setRango({ ...rango, startDate: e.target.value })} />
+          a
+          <input type="date" className="form-input" aria-label="Hasta" value={rango.endDate} min={rango.startDate} onChange={(e) => setRango({ ...rango, endDate: e.target.value })} />
+        </div>
+        {t && (
+          <dl className="cifras">
+            <div><dt>Te corresponde</dt><dd>{dinero(t.payout)}</dd></div>
+            <div><dt>Productos vendidos</dt><dd>{dinero(t.sales)}</dd></div>
+            <div><dt>Comisión</dt><dd>{dinero(t.commission)}</dd></div>
+            <div><dt>Pedidos entregados</dt><dd>{t.orders}</dd></div>
+            <div><dt>Cancelados</dt><dd>{t.cancelled}</dd></div>
+          </dl>
+        )}
+      </section>
+
+      {ventas && (
         <section className="panel-card">
-          <h2>📊 Pedidos entregados</h2>
-          <div className="panel-dates">
-            {RANGOS.map(([texto, dias]) => <button key={texto} className="btn btn-outline btn-sm" onClick={() => setRango({ startDate: diaEnEcuador(dias), endDate: diaEnEcuador() })}>{texto}</button>)}
-            <input type="date" className="form-input" aria-label="Desde" value={rango.startDate} max={rango.endDate} onChange={(e) => setRango({ ...rango, startDate: e.target.value })} />
-            a
-            <input type="date" className="form-input" aria-label="Hasta" value={rango.endDate} min={rango.startDate} onChange={(e) => setRango({ ...rango, endDate: e.target.value })} />
-          </div>
-          {t && (
-            <>
-              <div className="panel-figures">
-                <div className="main"><span>Te corresponde</span><strong>{dinero(t.payout)}</strong></div>
-                <div><span>Productos vendidos</span><strong>{dinero(t.sales)}</strong></div>
-                <div><span>Comisión</span><strong>{dinero(t.commission)}</strong></div>
-                <div><span>Entregados</span><strong>{t.orders}</strong></div>
-                <div><span>Cancelados</span><strong>{t.cancelled}</strong></div>
-              </div>
-              {ventas.days.length > 0 && (
-                <div className="panel-table">
-                  <table>
-                    <thead><tr><th>Día</th><th>Pedidos</th><th>Productos</th><th>Cupones</th><th>IVA</th><th>Comisión</th><th>Te corresponde</th></tr></thead>
-                    <tbody>
-                      {ventas.days.map((d) => (
-                        <tr key={d.date}><td>{diaLargo(`${d.date}T12:00:00-05:00`)}</td><td>{d.orders_count}</td><td>{dinero(d.sales)}</td><td>{dinero(d.discounts)}</td><td>{dinero(d.tax)}</td><td>{dinero(d.commission)}</td><td><strong>{dinero(d.payout)}</strong></td></tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              {ventas.days.length === 0 && <p className="form-hint">No hay pedidos entregados en esas fechas.</p>}
-            </>
+          <h2>Por día</h2>
+          {ventas.days.length === 0 ? <p className="form-hint">No hay pedidos entregados en esas fechas.</p> : (
+            <div className="table-container">
+              <table className="data-table apilable">
+                <thead><tr><th>Día</th><th className="numero">Pedidos</th><th className="numero">Productos</th><th className="numero">Cupones</th><th className="numero">IVA</th><th className="numero">Comisión</th><th className="numero">Te corresponde</th></tr></thead>
+                <tbody>
+                  {ventas.days.map((d) => (
+                    <tr key={d.date}>
+                      <td className="todo"><strong>{diaLargo(`${d.date}T12:00:00-05:00`)}</strong></td><td className="numero" data-l="Pedidos">{d.orders_count}</td><td className="numero" data-l="Productos">{dinero(d.sales)}</td><td className="numero" data-l="Cupones">{dinero(d.discounts)}</td>
+                      <td className="numero" data-l="IVA">{dinero(d.tax)}</td><td className="numero" data-l="Comisión">{dinero(d.commission)}</td><td className="numero" data-l="Te corresponde"><strong>{dinero(d.payout)}</strong></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
+      )}
 
+      <div className="panel-dos">
         {ventas?.products.length > 0 && (
           <section className="panel-card">
-            <h2>🏆 Lo más vendido</h2>
-            <div className="panel-table">
-              <table>
-                <thead><tr><th>Producto</th><th>Unidades</th><th>Ventas</th></tr></thead>
-                <tbody>{ventas.products.map((p) => <tr key={p.name}><td>{p.name}</td><td>{p.quantity}</td><td>{dinero(p.sales)}</td></tr>)}</tbody>
+            <h2>Lo más vendido</h2>
+            <div className="table-container">
+              <table className="data-table">
+                <thead><tr><th>Producto</th><th className="numero">Unidades</th><th className="numero">Ventas</th></tr></thead>
+                <tbody>{ventas.products.map((p) => <tr key={p.name}><td>{p.name}</td><td className="numero">{p.quantity}</td><td className="numero">{dinero(p.sales)}</td></tr>)}</tbody>
               </table>
             </div>
           </section>
         )}
-
         {semanas && (
           <section className="panel-card">
-            <h2>📅 Esta semana, hasta ahora</h2>
+            <h2>Esta semana, hasta ahora</h2>
             <p className="form-hint">Del {semanaDe(semanas.current)}. Se cierra sola al terminar el domingo.</p>
             <CuentaRestaurante cuenta={semanas.current} />
           </section>
         )}
-        {semanas && (
-          <section className="panel-card">
-            <h2>🧾 Liquidaciones</h2>
-            {semanas.settlements.length === 0 && <p className="form-hint">Aquí aparecerá cada semana cerrada, con lo que te debe la plataforma y si ya se pagó.</p>}
+      </div>
+
+      {semanas && (
+        <section className="panel-card">
+          <h2>Liquidaciones</h2>
+          {semanas.settlements.length === 0 && <p className="form-hint">Aquí aparecerá cada semana cerrada, con lo que te debe la plataforma y si ya se pagó.</p>}
+          <div className="panel-lista">
             {semanas.settlements.map((s) => (
-              <div key={s.id} className="settlement">
+              <div key={s.id}>
                 <div className="panel-row">
-                  <div><strong>{semanaDe(s)}</strong><p className="form-hint">{s.orders_count} {s.orders_count === 1 ? 'pedido' : 'pedidos'}</p></div>
-                  <strong>{dinero(s.amount)}</strong>
+                  <div><strong>{semanaDe(s)}</strong><small>{s.orders_count} {s.orders_count === 1 ? 'pedido' : 'pedidos'}</small></div>
+                  <strong className="panel-monto">{dinero(s.amount)}</strong>
                   <span className={`badge ${s.status === 'paid' ? 'badge-success' : 'badge-warning'}`}>{s.status === 'paid' ? 'Saldada' : 'Pendiente'}</span>
                   <button className="btn btn-outline btn-sm" aria-expanded={abierta === s.id} onClick={() => setAbierta(abierta === s.id ? null : s.id)}>{abierta === s.id ? 'Ocultar' : 'Ver detalle'}</button>
                 </div>
                 {abierta === s.id && <DetalleLiquidacion id={s.id} cargar={miRestaurante.getSettlement} />}
               </div>
             ))}
-            {semanas.pages > 1 && (
-              <div className="panel-pages">
-                <button className="btn btn-outline btn-sm" disabled={pagina === 1} onClick={() => setPagina(pagina - 1)}>← Más recientes</button>
-                <button className="btn btn-outline btn-sm" disabled={pagina >= semanas.pages} onClick={() => setPagina(pagina + 1)}>Anteriores →</button>
-              </div>
-            )}
-          </section>
+          </div>
+          {semanas.pages > 1 && (
+          <nav className="paginas" aria-label="Páginas">
+            <button className="btn btn-outline btn-sm" disabled={pagina === 1} onClick={() => setPagina(pagina - 1)}><Icono nombre="atras" /> Más recientes</button>
+            <span>Página {pagina} de {semanas.pages}</span>
+            <button className="btn btn-outline btn-sm" disabled={pagina >= semanas.pages} onClick={() => setPagina(pagina + 1)}>Anteriores <Icono nombre="adelante" /></button>
+          </nav>
         )}
-      </div>
+        </section>
+      )}
     </div>
   );
 }

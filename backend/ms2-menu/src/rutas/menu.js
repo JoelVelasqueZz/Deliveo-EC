@@ -7,6 +7,9 @@ const restaurantes = require('../controladores/restaurantes');
 const authMiddleware = require('../intermediarios/verificar-sesion');
 const verificarAdmin = require('../intermediarios/verificar-rol');
 const { elegido } = require('../intermediarios/alcance');
+const { exigirUuid } = require('../servicios/interno');
+
+exigirUuid(router, 'id', 'categoryId', 'productId');
 
 const adminMiddleware = [verificarAdmin, elegido];
 

@@ -5,20 +5,23 @@ import { STATUS_LABELS, localDate } from './estado-pedido';
 // ============================================
 // UTILIDADES COMUNES
 // ============================================
+const MORA = [110, 21, 56];
+// Los filtros guardan el valor que entiende el servidor
+const VALORES = { daily: 'Día', weekly: 'Semana', monthly: 'Mes', yearly: 'Año', all: 'Todos', frequent: 'Frecuentes', new: 'Nuevos', inactive: 'Inactivos' };
+
 const addReportHeader = (doc, title, filters) => {
   // Título
   doc.setFontSize(20);
-  doc.setTextColor(102, 126, 234); // Color primario
+  doc.setTextColor(...MORA);
   doc.text(title, 14, 22);
 
-  // Logo o nombre de la empresa (opcional)
   doc.setFontSize(10);
-  doc.setTextColor(100, 100, 100);
-  doc.text('Food Delivery System', 14, 30);
+  doc.setTextColor(42, 15, 27);
+  doc.text('Deliveo EC', 14, 30);
 
   // Fecha de generación
   doc.setFontSize(9);
-  doc.setTextColor(150, 150, 150);
+  doc.setTextColor(107, 89, 97);
   const today = new Date().toLocaleDateString('es-ES', {
     year: 'numeric',
     month: 'long',
@@ -32,7 +35,7 @@ const addReportHeader = (doc, title, filters) => {
   if (filters && Object.keys(filters).length > 0) {
     let yPos = 42;
     doc.setFontSize(8);
-    doc.setTextColor(120, 120, 120);
+    doc.setTextColor(107, 89, 97);
     doc.text('Filtros aplicados:', 14, yPos);
     yPos += 5;
 
@@ -46,7 +49,7 @@ const addReportHeader = (doc, title, filters) => {
                      key === 'month' ? 'Mes' :
                      key === 'year' ? 'Año' :
                      key === 'restaurant' ? 'Restaurante' : key;
-        doc.text(`${label}: ${value}`, 14, yPos);
+        doc.text(`${label}: ${VALORES[value] ?? value}`, 14, yPos);
         yPos += 4;
       }
     });
@@ -61,7 +64,7 @@ const addFooter = (doc) => {
   for (let i = 1; i <= pageCount; i++) {
     doc.setPage(i);
     doc.setFontSize(8);
-    doc.setTextColor(150, 150, 150);
+    doc.setTextColor(107, 89, 97);
     doc.text(
       `Página ${i} de ${pageCount}`,
       doc.internal.pageSize.getWidth() / 2,
@@ -98,7 +101,7 @@ export const generateSalesReportPDF = (data, totals, filters) => {
     head: [['Métrica', 'Valor']],
     body: summaryData,
     theme: 'grid',
-    headStyles: { fillColor: [102, 126, 234], fontSize: 10 },
+    headStyles: { fillColor: MORA, fontSize: 10 },
     styles: { fontSize: 9, cellPadding: 3 }
   });
 
@@ -120,7 +123,7 @@ export const generateSalesReportPDF = (data, totals, filters) => {
     head: [['Período', 'Pedidos', 'Ingresos', 'Ticket Prom.', 'Entregados', 'Cancelados']],
     body: tableData,
     theme: 'striped',
-    headStyles: { fillColor: [102, 126, 234], fontSize: 9 },
+    headStyles: { fillColor: MORA, fontSize: 9 },
     styles: { fontSize: 8, cellPadding: 2 },
     columnStyles: {
       2: { halign: 'right' },
@@ -161,7 +164,7 @@ export const generateProductsReportPDF = (data, totals, filters) => {
     head: [['Métrica', 'Valor']],
     body: summaryData,
     theme: 'grid',
-    headStyles: { fillColor: [102, 126, 234], fontSize: 10 },
+    headStyles: { fillColor: MORA, fontSize: 10 },
     styles: { fontSize: 9, cellPadding: 3 }
   });
 
@@ -183,7 +186,7 @@ export const generateProductsReportPDF = (data, totals, filters) => {
     head: [['#', 'Producto', 'Categoría', 'Cantidad', 'Ingresos', '%']],
     body: tableData,
     theme: 'striped',
-    headStyles: { fillColor: [102, 126, 234], fontSize: 9 },
+    headStyles: { fillColor: MORA, fontSize: 9 },
     styles: { fontSize: 8, cellPadding: 2 },
     columnStyles: {
       0: { cellWidth: 10 },
@@ -225,7 +228,7 @@ export const generateCustomersReportPDF = (data, totals, filters) => {
     head: [['Métrica', 'Valor']],
     body: summaryData,
     theme: 'grid',
-    headStyles: { fillColor: [102, 126, 234], fontSize: 10 },
+    headStyles: { fillColor: MORA, fontSize: 10 },
     styles: { fontSize: 9, cellPadding: 3 }
   });
 
@@ -247,7 +250,7 @@ export const generateCustomersReportPDF = (data, totals, filters) => {
     head: [['Cliente', 'Email', 'Pedidos', 'Total Gastado', 'Promedio', 'Último Pedido']],
     body: tableData,
     theme: 'striped',
-    headStyles: { fillColor: [102, 126, 234], fontSize: 8 },
+    headStyles: { fillColor: MORA, fontSize: 8 },
     styles: { fontSize: 7, cellPadding: 2 },
     columnStyles: {
       3: { halign: 'right' },
@@ -290,7 +293,7 @@ export const generateFinancialReportPDF = (data, filters) => {
     head: [['Concepto', 'Monto']],
     body: summaryData,
     theme: 'grid',
-    headStyles: { fillColor: [102, 126, 234], fontSize: 10 },
+    headStyles: { fillColor: MORA, fontSize: 10 },
     styles: { fontSize: 9, cellPadding: 3 },
     columnStyles: {
       1: { halign: 'right', fontStyle: 'bold' }
@@ -316,7 +319,7 @@ export const generateFinancialReportPDF = (data, filters) => {
       head: [['Método de Pago', 'Cantidad', 'Ingresos', '% del Total']],
       body: paymentData,
       theme: 'striped',
-      headStyles: { fillColor: [102, 126, 234], fontSize: 9 },
+      headStyles: { fillColor: MORA, fontSize: 9 },
       styles: { fontSize: 8, cellPadding: 2 },
       columnStyles: {
         2: { halign: 'right' },
@@ -358,7 +361,7 @@ export const generateOrdersByStatusReportPDF = (data, totals, filters) => {
     head: [['Métrica', 'Valor']],
     body: summaryData,
     theme: 'grid',
-    headStyles: { fillColor: [102, 126, 234], fontSize: 10 },
+    headStyles: { fillColor: MORA, fontSize: 10 },
     styles: { fontSize: 9, cellPadding: 3 }
   });
 
@@ -378,7 +381,7 @@ export const generateOrdersByStatusReportPDF = (data, totals, filters) => {
     head: [['Estado', 'Cantidad', 'Ingresos', '% del Total']],
     body: tableData,
     theme: 'striped',
-    headStyles: { fillColor: [102, 126, 234], fontSize: 9 },
+    headStyles: { fillColor: MORA, fontSize: 9 },
     styles: { fontSize: 8, cellPadding: 3 },
     columnStyles: {
       2: { halign: 'right' },
@@ -407,8 +410,8 @@ export const generateRestaurantsReportPDF = (data, totals, filters) => {
     body: data.map((r) => [r.name, ...montos(r)]),
     foot: [['Total', ...montos(totals)]],
     theme: 'striped',
-    headStyles: { fillColor: [102, 126, 234], fontSize: 8 },
-    footStyles: { fillColor: [102, 126, 234], fontSize: 8 },
+    headStyles: { fillColor: MORA, fontSize: 8 },
+    footStyles: { fillColor: MORA, fontSize: 8 },
     styles: { fontSize: 8, cellPadding: 2 }
   });
   addFooter(doc);

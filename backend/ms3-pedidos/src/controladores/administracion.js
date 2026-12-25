@@ -6,7 +6,8 @@ const { anotarCambio } = require('../servicios/eventos-vivo');
 const { notificar } = require('../servicios/avisos');
 const { paraAdmin } = require('../servicios/vistas');
 const { conPersonas } = require('../servicios/usuarios');
-const { pedir, responderFallo, esUuid } = require('../servicios/interno');
+const { pedir, responderFallo, esUuid, enteroEntre } = require('../servicios/interno');
+const { esFecha } = require('../servicios/fechas');
 const comprobantes = require('../servicios/comprobantes');
 
 // ============================================
@@ -90,7 +91,10 @@ const getDashboardStats = async (req, res) => {
 // ============================================
 const getAllOrders = async (req, res) => {
   try {
-    const { status, search, dateFrom, dateTo, restaurant_id: restaurantId, refunds, limit = 50, offset = 0 } = req.query;
+    const { status, search, dateFrom, dateTo, restaurant_id: restaurantId, refunds } = req.query;
+    const limit = enteroEntre(req.query.limit, 1, 200, 50);
+    const offset = enteroEntre(req.query.offset, 0, 10000000, 0);
+    if ([dateFrom, dateTo].some((f) => f && !esFecha(f))) return res.status(400).json({ error: 'La fecha no es válida' });
 
     let filtros = '';
     const values = [];
@@ -107,11 +111,11 @@ const getAllOrders = async (req, res) => {
     if (refunds === 'true') filtros += " AND o.payment_status IN ('refund_pending', 'refund_review')";
 
     // Búsqueda por número de pedido, nombre o correo del cliente
-    if (search && search.trim()) {
+    if (typeof search === 'string' && search.trim()) {
       const buscado = search.trim().replace(/^#/, '').toLowerCase();
       const { ids: clientes } = await pedir('auth', '/usuarios/buscar', { metodo: 'POST', cuerpo: { texto: buscado } });
       values.push(clientes);
-      filtrar(`(o.id::text ILIKE ? OR o.user_id = ANY($${values.length}::uuid[]))`, `%${buscado}%`);
+      filtrar(`(strpos(o.id::text, ?) > 0 OR o.user_id = ANY($${values.length}::uuid[]))`, buscado);
     }
 
     if (dateFrom) filtrar('o.created_at >= ?::date', dateFrom);
@@ -119,7 +123,7 @@ const getAllOrders = async (req, res) => {
 
     const countResult = await pool.query(`SELECT COUNT(*) as total FROM orders o WHERE 1=1${filtros}`, values);
 
-    values.push(parseInt(limit), parseInt(offset));
+    values.push(limit, offset);
     const { rows } = await pool.query(
       `SELECT o.*, (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id)::int AS item_count
        FROM orders o WHERE 1=1${filtros} ORDER BY o.created_at DESC LIMIT $${values.length - 1} OFFSET $${values.length}`, values);
@@ -135,6 +139,7 @@ const getAllOrders = async (req, res) => {
       orders: orders.map((o) => ({
         ...paraAdmin(o),
         item_count: o.item_count,
+        ...(o.payment_method === 'transfer' && o.status === 'pending' && { has_receipt: comprobantes.existe(o.id) }),
         user_name: o.user_name ?? 'Usuario desconocido',
         user_email: o.user_email ?? 'N/A',
         delivery_person_name: o.delivery_person_name,
@@ -142,8 +147,8 @@ const getAllOrders = async (req, res) => {
       })),
       pagination: {
         total: parseInt(countResult.rows[0].total),
-        limit: parseInt(limit),
-        offset: parseInt(offset)
+        limit,
+        offset
       }
     });
 

@@ -4,7 +4,7 @@ const L = require('../servicios/liquidaciones');
 const { SUMAS_RESTAURANTE } = require('../servicios/dinero');
 const { deudas, recibir } = require('../servicios/efectivo');
 const { revisarRango } = require('../servicios/fechas');
-const { ruta, rechazar, esUuid } = require('../servicios/interno');
+const { ruta, rechazar, esUuid, paginaDe } = require('../servicios/interno');
 
 /** Lo vendido por el restaurante, según el día en que se entregó: así coincide con sus liquidaciones. */
 const getSales = ruta(async (req) => {
@@ -26,14 +26,14 @@ const getSales = ruta(async (req) => {
 });
 
 const getMySettlements = ruta(async (req) => {
-  const [cerradas, current] = await Promise.all([L.liquidaciones(req.alcance, { pagina: Math.max(1, parseInt(req.query.page) || 1) }), L.semanaAbierta(req.alcance)]);
+  const [cerradas, current] = await Promise.all([L.liquidaciones(req.alcance, { pagina: paginaDe(req) }), L.semanaAbierta(req.alcance)]);
   return { ...cerradas, current };
 });
 
 const getSettlements = ruta((req) => {
   const { status } = req.query;
   if (status && !['pending', 'paid'].includes(status)) throw rechazar(400, 'Estado inválido');
-  return L.liquidaciones(req.alcance, { estado: status || null, pagina: Math.max(1, parseInt(req.query.page) || 1) });
+  return L.liquidaciones(req.alcance, { estado: status || null, pagina: paginaDe(req) });
 });
 
 const getSettlement = ruta(async (req) => {

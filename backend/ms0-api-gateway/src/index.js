@@ -16,6 +16,9 @@ const PORT = process.env.PORT || 3000;
 // Solo este equipo. Para abrir el gateway a la red hay que pedirlo con HOST en el .env.
 const HOST = process.env.HOST || '127.0.0.1';
 
+// Solo en Docker: ahí delante está nginx y es él quien sabe la IP del cliente. Sin esto no se cree a nadie.
+if (process.env.TRUST_PROXY) app.set('trust proxy', process.env.TRUST_PROXY);
+
 app.use(helmet());
 
 // CORS
@@ -26,7 +29,10 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'Last-Event-ID']
 }));
 
-app.use(express.json());
+// PostgreSQL no admite el carácter nulo en un texto. Ninguna petición de la app lo lleva
+const sinNulos = (clave, valor) => { if (typeof valor === 'string' && valor.includes('\0')) throw new SyntaxError('carácter nulo'); return valor; };
+app.use((req, res, next) => (req.originalUrl.includes('%00') ? res.status(400).json({ error: 'Petición inválida' }) : next()));
+app.use(express.json({ reviver: sinNulos }));
 
 // Registro de peticiones: nunca el cuerpo ni la query, que llevan contraseñas y códigos.
 const ocultarTokens = (ruta) => ruta.replace(/[0-9a-f]{32,}/gi, '[oculto]');

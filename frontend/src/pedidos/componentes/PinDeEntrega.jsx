@@ -1,14 +1,15 @@
 import { esRetiro } from '../utilidades/estado-pedido';
-import './PinDeEntrega.css';
+import './Pin.css';
 
-/** El PIN que el cliente dicta al recibir. El repartidor y el restaurante nunca lo ven en su pantalla. */
+export const tienePin = (order) => Boolean(order.delivery_pin) && ['preparing', 'ready', 'delivering'].includes(order.status);
+
+/** El talón de la comanda: el PIN que el cliente dicta al recibir. El repartidor y el restaurante nunca lo ven en su pantalla. */
 function PinDeEntrega({ order, ocupado, onRenovar }) {
-  if (!order.delivery_pin || !['preparing', 'ready', 'delivering'].includes(order.status)) return null;
   const quien = esRetiro(order) ? 'al restaurante cuando retires tu pedido' : 'al repartidor cuando tengas tu pedido en la mano';
   return (
-    <div className="pin-card animate-fade-in-up">
+    <div className="pin-talon">
       <div>
-        <h2>🔐 Tu PIN de entrega</h2>
+        <h2>Tu PIN de entrega</h2>
         <p>{order.pin_blocked ? 'Se bloqueó por varios intentos fallidos. Genera otro para poder recibir tu pedido.' : `Díctaselo ${quien}. No lo compartas antes.`}</p>
         <button type="button" className="link-button" onClick={onRenovar} disabled={ocupado}>Generar otro PIN</button>
       </div>

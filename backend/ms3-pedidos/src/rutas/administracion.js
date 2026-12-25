@@ -7,6 +7,7 @@ const { elegido } = require('../intermediarios/alcance');
 const cupones = require('../controladores/cupones-gestion');
 const dinero = require('../controladores/liquidaciones');
 const despues = require('../controladores/despues-de-la-entrega');
+const { exigirUuid } = require('../servicios/interno');
 
 // ============================================
 // RUTAS DE ADMIN (Todas requieren autenticación y rol admin)
@@ -16,6 +17,7 @@ const despues = require('../controladores/despues-de-la-entrega');
 router.use(authMiddleware);
 router.use(isAdmin);
 router.use(elegido);
+exigirUuid(router, 'id');
 
 // Obtener estadísticas del dashboard
 router.get('/stats', adminController.getDashboardStats);

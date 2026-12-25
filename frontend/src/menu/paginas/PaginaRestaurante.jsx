@@ -1,24 +1,55 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { menuService } from '../api/menu';
 import favoriteService from '../api/favoritos';
 import { useCart } from '../../compartido/contexto/ContextoCarrito';
 import { useAuth } from '../../compartido/contexto/ContextoAutenticacion';
 import Calificacion from '../../compartido/componentes/Calificacion';
-import PortadaRestaurante from '../componentes/PortadaRestaurante';
+import FotoPlato from '../../compartido/componentes/FotoPlato';
+import Icono from '../../compartido/componentes/Icono';
+import Mensaje from '../../compartido/componentes/Mensaje';
+import { Cargando, Vacio } from '../../compartido/componentes/Vacio';
 import ResenasPublicas from '../componentes/ResenasPublicas';
+import { avisar } from '../../compartido/utilidades/avisos';
+import { volarAlCarrito } from '../../compartido/utilidades/volar';
 import { dinero } from '../../compartido/utilidades/formato';
 import { DIAS, estadoDe } from '../../compartido/utilidades/estado-restaurante';
 import './PaginaRestaurante.css';
-import './Restaurantes.css';
 
 function Horario({ hours }) {
   const turnos = (d) => hours.filter((h) => h.day_of_week === d).map((h) => (h.opens === h.closes ? '24 horas' : `${h.opens} a ${h.closes}`)).join(' y ');
   return (
-    <details className="restaurant-schedule">
+    <details className="local-horario">
       <summary>Ver horario</summary>
       <dl>{[1, 2, 3, 4, 5, 6, 0].map((d) => [<dt key={`d${d}`}>{DIAS[d]}</dt>, <dd key={`h${d}`}>{turnos(d) || 'Cerrado'}</dd>])}</dl>
     </details>
+  );
+}
+
+/** Un plato de la carta: lo que se lee a la izquierda, la foto a la derecha. */
+function Plato({ producto: p, categoria, agregado, favorito, ocupado, onAgregar, onFavorito }) {
+  const foto = useRef(null);
+  return (
+    <li className={`plato ${p.sold_out ? 'plato-agotado' : ''}`}>
+      <div className="plato-texto">
+        <h3><Link to={`/product/${p.id}`}>{p.name}</Link></h3>
+        <p>{p.description}</p>
+        <div className="plato-precio"><strong>{dinero(p.price)}</strong> <Calificacion promedio={p.rating} total={p.rating_count} vacio="" /></div>
+      </div>
+      <div className="plato-foto" ref={foto}><FotoPlato src={p.image_url} nombre={p.name} tipo={categoria} alt="" /></div>
+      <div className="plato-acciones">
+        {p.sold_out ? <span className="badge">Agotado hoy</span> : onAgregar && (
+          <button type="button" onClick={() => onAgregar(p, foto.current.firstChild)} className={`btn btn-sm ${agregado ? 'btn-success' : 'btn-outline'}`}>
+            <Icono nombre={agregado ? 'listo' : 'mas'} /> {agregado ? 'Agregado' : 'Agregar'}
+          </button>
+        )}
+        {onFavorito && (
+          <button type="button" className={`btn-icon btn-sm plato-favorito ${favorito ? 'active' : ''}`} onClick={onFavorito} disabled={ocupado} aria-pressed={Boolean(favorito)} aria-label={`${favorito ? 'Quitar de favoritos' : 'Guardar en favoritos'}: ${p.name}`}>
+            <Icono nombre={favorito ? 'corazon-lleno' : 'corazon'} />
+          </button>
+        )}
+      </div>
+    </li>
   );
 }
 
@@ -59,9 +90,10 @@ function PaginaRestaurante() {
       .catch((err) => console.error('Error cargando favoritos:', err?.message));
   }, [user]);
 
-  const handleAddToCart = async (product) => {
+  const handleAddToCart = async (product, foto) => {
     const agregado = await addToCart({ ...product, restaurant_id: datos.restaurant.id, restaurant_name: datos.restaurant.name });
     if (!agregado) return;
+    volarAlCarrito(foto);
     setAddedProduct(product.id);
     setTimeout(() => setAddedProduct(null), 2000);
   };
@@ -73,134 +105,70 @@ function PaginaRestaurante() {
       setFavorites((prev) => ({ ...prev, [productId]: !prev[productId] }));
     } catch (err) {
       console.error('Error al cambiar favorito:', err?.message);
-      alert('Error al actualizar favorito');
+      avisar('No se pudo cambiar el favorito. Inténtalo de nuevo.');
     } finally {
       setLoadingFavorite(null);
     }
   };
 
-  if (error || !datos) {
+  if (error) {
     return (
-      <div className="menu-page">
-        <div className="container container-7xl">
-          {error ? (
-            <div className="menu-empty">
-              <div className="empty-icon">😕</div>
-              <h3 className="heading-3">{error}</h3>
-              <Link to="/menu" className="btn btn-primary mt-6">Ver restaurantes</Link>
-            </div>
-          ) : (
-            <div className="menu-loading">
-              <div className="loading-spinner loading-spinner-primary loading-spinner-xl"></div>
-              <p className="text-lg text-muted mt-4">Cargando el menú...</p>
-            </div>
-          )}
-        </div>
-      </div>
+      <Vacio icono="tienda" titulo={error}>
+        <Link to="/menu" className="btn btn-primary">Ver restaurantes</Link>
+      </Vacio>
     );
   }
+  if (!datos) return <Cargando texto="Cargando el menú..." />;
 
   const { restaurant: r, categories } = datos;
   const estado = estadoDe(r);
 
   return (
-    <div className="menu-page">
-      <div className="container container-7xl">
-        <Link to="/menu" className="back-button btn btn-outline-secondary btn-sm">← Restaurantes</Link>
+    <div className="local-pagina contenedor">
+      <Link to="/menu" className="volver"><Icono nombre="atras" /> Restaurantes</Link>
 
-        <div className="restaurant-hero animate-fade-in-up">
-          <PortadaRestaurante restaurante={r} />
-          <div className="restaurant-hero-body">
-            <div className="restaurant-title-row">
-              <h1 className="heading-2">{r.name}</h1>
-              <Calificacion promedio={r.rating} total={r.rating_count} />
-            </div>
-            <p className="restaurant-cuisine">{r.cuisine}</p>
-            <p className="restaurant-description">{r.description}</p>
-            <div className="restaurant-facts">
-              <span><span className={`badge ${estado.clase}`}>{estado.texto}</span> {estado.detalle}</span>
-              <span>⏱️ {r.prep_minutes} min{r.is_busy && ' (cocina ocupada)'}</span>
-              <span>🛵 Envío {dinero(r.delivery_fee)}</span>
-              {r.min_order > 0 && <span>🧾 Pedido mínimo {dinero(r.min_order)}</span>}
-              {r.address && <span>📍 {[r.address, r.city].filter(Boolean).join(', ')}</span>}
-            </div>
-            <Horario hours={r.hours} />
-          </div>
+      <header className="portada-local">
+        <div className="portada-texto">
+          <h1>{r.name}</h1>
+          <p className="portada-descripcion">{r.description}</p>
+          <p className="portada-estado"><span className={`badge badge-lg ${estado.clase}`}>{estado.texto}</span> {estado.detalle}</p>
+          <ul className="portada-datos">
+            {r.cuisine && <li>{r.cuisine}</li>}
+            <li><Calificacion promedio={r.rating} total={r.rating_count} /></li>
+            <li><Icono nombre="reloj" /> {r.prep_minutes} min{r.is_busy && ' (cocina ocupada)'}</li>
+            <li><Icono nombre="moto" /> Envío {dinero(r.delivery_fee)}</li>
+            {r.min_order > 0 && <li><Icono nombre="bolsa" /> Mínimo {dinero(r.min_order)}</li>}
+          </ul>
+          {r.address && <p className="portada-direccion"><Icono nombre="ubicacion" /> {[r.address, r.city].filter(Boolean).join(', ')}</p>}
+          <Horario hours={r.hours} />
         </div>
+        <div className="portada-foto"><FotoPlato src={r.image_url} nombre={r.name} tipo={r.cuisine} /></div>
+      </header>
 
-        {!r.accepts_orders && (
-          <div className="alert alert-warning animate-fade-in">
-            <span>⏰</span>
-            <p>{r.reason}. {r.hours.length > 0 && 'Puedes armar tu carrito y programar el pedido para más tarde.'}</p>
-          </div>
-        )}
+      {!r.accepts_orders && <Mensaje tipo="warning">{`${r.reason}. ${r.hours.length > 0 ? 'Puedes armar tu carrito y programar el pedido para más tarde.' : ''}`}</Mensaje>}
 
-        <div className="menu-categories animate-fade-in-up animate-delay-1">
-          <button onClick={() => setSelectedCategory(null)} className={`category-chip ${selectedCategory === null ? 'active' : ''} hover-grow`}>Todos</button>
+      {categories.length === 0 ? <Vacio titulo="Este restaurante todavía no tiene platos" /> : (
+        <nav className="pestanas carta-secciones" aria-label="Secciones del menú">
+          <button type="button" onClick={() => setSelectedCategory(null)} className={selectedCategory === null ? 'active' : ''} aria-pressed={selectedCategory === null}>Todo el menú</button>
           {categories.map((category) => (
-            <button key={category.id} onClick={() => setSelectedCategory(category.id)} className={`category-chip ${selectedCategory === category.id ? 'active' : ''} hover-grow`}>
-              {category.name}
-            </button>
+            <button type="button" key={category.id} onClick={() => setSelectedCategory(category.id)} className={selectedCategory === category.id ? 'active' : ''} aria-pressed={selectedCategory === category.id}>{category.name}</button>
           ))}
-        </div>
+        </nav>
+      )}
 
-        {categories.length === 0 && (
-          <div className="menu-empty">
-            <div className="empty-icon">🍽️</div>
-            <h3 className="heading-3">Este restaurante todavía no tiene platos</h3>
-          </div>
-        )}
+      {categories.filter((c) => !selectedCategory || c.id === selectedCategory).map((category) => (
+        <section key={category.id} className="carta">
+          <h2>{category.name}</h2>
+          <ul className="carta-platos">
+            {category.products.map((product) => (
+              <Plato key={product.id} producto={product} categoria={category.name} agregado={addedProduct === product.id} favorito={favorites[product.id]}
+                onAgregar={canOrder ? handleAddToCart : null} onFavorito={user ? () => handleToggleFavorite(product.id) : null} ocupado={loadingFavorite === product.id} />
+            ))}
+          </ul>
+        </section>
+      ))}
 
-        {categories.filter((c) => !selectedCategory || c.id === selectedCategory).map((category) => (
-          <section key={category.id} className="restaurant-category">
-            <h2 className="heading-3">{category.name}</h2>
-            <div className="products-grid grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
-              {category.products.map((product, index) => (
-                <div key={product.id} className={`product-card card-product animate-food-appear ${product.sold_out ? 'sold-out' : ''}`} style={{ animationDelay: `${index * 0.05}s` }}>
-                  {user && (
-                    <button
-                      className={`favorite-btn ${favorites[product.id] ? 'active' : ''}`}
-                      onClick={() => handleToggleFavorite(product.id)}
-                      disabled={loadingFavorite === product.id}
-                      title={favorites[product.id] ? 'Quitar de favoritos' : 'Agregar a favoritos'}
-                    >
-                      {favorites[product.id] ? '❤️' : '🤍'}
-                    </button>
-                  )}
-
-                  <Link to={`/product/${product.id}`} className="product-link">
-                    <div className="product-image-container">
-                      <img src={product.image_url || '/imagenes/productos/sin-imagen.svg'} alt={product.name} className="product-image" />
-                      <div className="product-overlay">
-                        <span className="view-detail-btn">Ver Detalles</span>
-                      </div>
-                    </div>
-                  </Link>
-
-                  <div className="product-content">
-                    <h3 className="product-title">{product.name}</h3>
-                    <p className="product-description">{product.description}</p>
-                    <Calificacion promedio={product.rating} total={product.rating_count} vacio="" />
-
-                    <div className="product-footer">
-                      <span className="product-price">{dinero(product.price)}</span>
-                      {product.sold_out ? (
-                        <span className="badge badge-neutral">Agotado hoy</span>
-                      ) : canOrder && (
-                        <button onClick={() => handleAddToCart(product)} className={`btn btn-sm hover-lift ${addedProduct === product.id ? 'btn-success' : 'btn-primary'}`}>
-                          {addedProduct === product.id ? '✓ Agregado' : '+ Agregar'}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        ))}
-
-        <ResenasPublicas key={r.id} restaurante={r} />
-      </div>
+      <ResenasPublicas key={r.id} restaurante={r} />
     </div>
   );
 }

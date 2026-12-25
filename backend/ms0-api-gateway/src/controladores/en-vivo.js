@@ -13,6 +13,7 @@ const reenviarEnVivo = (req, res) => {
     respuesta.on('close', () => res.end());
   });
   interna.on('error', (error) => {
+    if (res.destroyed) return; // quien miraba cerró la pantalla: no falló nada
     if (res.headersSent) return res.end();
     console.error('Servicio no disponible:', SERVICES.orders, error.code || error.message);
     res.status(503).json({ error: 'Servicio no disponible' });

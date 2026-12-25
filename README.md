@@ -1,8 +1,63 @@
 # Deliveo EC
 
+[![Comprobar](https://github.com/JoelVelasqueZz/Sistema-Comida-Online/actions/workflows/comprobar.yml/badge.svg)](https://github.com/JoelVelasqueZz/Sistema-Comida-Online/actions/workflows/comprobar.yml)
+
+**In short.** Deliveo EC is a food delivery platform with several restaurants, built as an academic portfolio project. One order goes through four accounts: the customer orders, the restaurant cooks, the courier delivers and the admin runs the platform. It is a React 19 web app, an API gateway and four Express services, each with its own PostgreSQL database, with live order updates over SSE. Run `docker compose up --build --wait` and open <http://localhost:5180> to try it with sample restaurants and demo accounts. The interface and the docs below are in Spanish.
+
 Plataforma de pedidos de comida con varios restaurantes. Un pedido pasa por cuatro cuentas: el cliente pide, el restaurante lo acepta y lo prepara, el repartidor lo entrega y el administrador controla la plataforma y su comisión.
 
-> **Proyecto académico. Datos de ejemplo, sin relación con negocios reales.** Los pagos, reembolsos, comisiones y liquidaciones son simulados: no se mueve dinero.
+> **Proyecto académico. Datos de ejemplo, sin relación con negocios reales.** Los pagos, reembolsos, comisiones y liquidaciones son simulados: no se mueve dinero. Las fotos de comida están hechas con inteligencia artificial.
+
+![Portada de Deliveo EC, con un ceviche y la comanda de un pedido](documentos/capturas/inicio.webp)
+
+## Qué hace
+
+- **Cliente:** busca restaurantes, elige extras, paga con tarjeta, efectivo o transferencia, programa el pedido para otra hora y lo sigue en vivo. Después califica, deja propina o reporta un problema.
+- **Restaurante:** recibe los pedidos al momento, con sonido y una cuenta atrás para responder. Lleva su menú, horario, cupones y ventas, y puede pausar o avisar de que la cocina está ocupada.
+- **Repartidor:** toma entregas, las cierra con el PIN del cliente y ve lo que ganó y el efectivo que debe entregar.
+- **Administrador:** gestiona restaurantes, usuarios y cupones, resuelve reclamos, paga liquidaciones y saca reportes en PDF, Excel y CSV.
+
+El pedido se dibuja como una comanda de cocina, la misma en las cuatro cuentas:
+
+| El cliente la sigue | El restaurante la acepta |
+| --- | --- |
+| ![Seguimiento de un pedido en camino, con el PIN de entrega](documentos/capturas/seguimiento.webp) | ![Pedidos nuevos, en preparación y listos de un restaurante](documentos/capturas/cocina.webp) |
+
+![La página de un restaurante, el seguimiento, la cocina y las entregas en un celular](documentos/capturas/celular.webp)
+
+![Reporte de ventas del administrador](documentos/capturas/reportes.webp)
+
+## Probarla con Docker
+
+Es lo más rápido. Necesitas Git y [Docker Desktop](https://www.docker.com/products/docker-desktop/) encendido (en Linux sirve Docker Engine 25 o posterior). Los comandos son los mismos en Windows, Mac y Linux.
+
+```powershell
+git clone https://github.com/JoelVelasqueZz/Sistema-Comida-Online.git
+cd Sistema-Comida-Online
+docker compose up --build --wait
+```
+
+La primera vez tarda unos minutos. El comando termina cuando la aplicación está lista: abre <http://localhost:5180> y entra con cualquiera de estas cuentas. La contraseña de todas es `Deliveo-Demo-2026`:
+
+| Rol | Correo |
+| --- | --- |
+| Cliente | `cliente@deliveo.example` |
+| Repartidor | `repartidor@deliveo.example` |
+| Administrador | `admin@deliveo.example` |
+| Restaurantes | `la-esquina-naranja@deliveo.example`, `palillo-cometa@deliveo.example`, `brote-contento@deliveo.example`, `limon-marinero@deliveo.example`, `dulce-trasnoche@deliveo.example` |
+
+Sigue los pasos de [Probar un pedido completo](#probar-un-pedido-completo).
+
+- `docker compose down` la apaga. `docker compose up --wait` la vuelve a encender con los mismos datos.
+- `docker compose down --volumes` la borra por completo.
+- No envía correos: los guarda. Para leerlos, `docker compose cp pedidos:/datos/correos correos-pedidos`, y lo mismo con `autenticacion` para los de la cuenta.
+- Solo se abre el puerto 5180 y solo en tu computadora. No usa ningún PostgreSQL que ya tengas.
+
+La contraseña es pública porque las cuentas son de demostración. Para poner otra, de 8 caracteres o más, define `CLAVE_DEMO` antes del primer arranque.
+
+## Cómo está hecha
+
+![Diagrama: la web habla con el gateway, que reparte entre cuatro servicios, cada uno con su base](documentos/arquitectura.svg)
 
 | Parte | Carpeta | Puerto |
 | --- | --- | --- |
@@ -13,9 +68,16 @@ Plataforma de pedidos de comida con varios restaurantes. Un pedido pasa por cuat
 | Pedidos, reparto del dinero, cupones, reseñas, reclamos, avisos y reportes | `backend/ms3-pedidos` | 3003 |
 | Pagos y tarjetas guardadas | `backend/ms4-pagos` | 3004 |
 
-Cada servicio con datos tiene su propia base. Más detalles en [base-de-datos/README.md](base-de-datos/README.md).
+Algunas decisiones:
 
-## Instalación desde cero
+- **Una base por servicio.** Cada una tiene su usuario, y PostgreSQL rechaza a los demás. Más detalles en [base-de-datos/README.md](base-de-datos/README.md).
+- **El dinero cuadra siempre.** El reparto entre restaurante, repartidor y plataforma se calcula en un solo archivo, y la base no acepta un pedido cuyas partes no sumen el total.
+- **Si un servicio falla, el pedido no se pierde.** Lo que quedó pendiente de avisar a otro servicio se guarda en la misma transacción y se reintenta.
+- **Los cambios llegan solos.** El estado del pedido viaja por SSE, sin recargar la página.
+- **Cuentas protegidas.** Verificación en dos pasos por correo o aplicación, límite de intentos, sesiones que se revocan y permisos comprobados en cada ruta.
+- **Pensada para todos.** Contraste AA en todas las pantallas, uso en celular desde 375 px y respeto por quien pide menos movimiento.
+
+## Instalación sin Docker
 
 Necesitas:
 
@@ -23,14 +85,14 @@ Necesitas:
 - [PostgreSQL](https://www.postgresql.org/download/) 16 o posterior, encendido, y la contraseña de su usuario `postgres`
 - Git
 
-Los comandos son para PowerShell y se ejecutan desde la carpeta del proyecto. Si PowerShell no deja ejecutar `npm`, escribe `npm.cmd`.
+Los comandos son para PowerShell, en Windows, y se ejecutan desde la carpeta del proyecto. En Mac o Linux es más fácil usar Docker. Si PowerShell no deja ejecutar `npm`, escribe `npm.cmd`.
 
 ### 1. Descargar e instalar las dependencias
 
 ```powershell
 git clone https://github.com/JoelVelasqueZz/Sistema-Comida-Online.git
 cd Sistema-Comida-Online
-foreach ($c in 'backend/ms0-api-gateway','backend/ms1-autenticacion','backend/ms2-menu','backend/ms3-pedidos','backend/ms4-pagos','frontend') { Push-Location $c; npm install; Pop-Location }
+foreach ($c in 'backend/ms0-api-gateway','backend/ms1-autenticacion','backend/ms2-menu','backend/ms3-pedidos','backend/ms4-pagos','frontend') { Push-Location $c; npm ci; Pop-Location }
 ```
 
 ### 2. Crear las bases y los `.env`
@@ -149,4 +211,6 @@ Crea bases temporales `deliveo_pruebas_*`, las borra al terminar y no toca los d
 
 Las pruebas `7a` y `7b` intentan entrar con una clave antigua que ya no está en el repositorio. Si no pones `SECRETO_ANTIGUO` en `pruebas/.env`, salen como `SIN PROBAR`.
 
-Para probar la aplicación a mano con cuentas de prueba: `node pruebas/navegador.js`.
+Para probar la aplicación a mano con cuentas de prueba: `node pruebas/navegador.js`. Con ella encendida, `node pruebas/pantallas.js` abre las 49 pantallas en 1280 y 375 px y avisa de textos con poco contraste, campos sin etiqueta, errores de consola y lo que se salga a lo ancho.
+
+En GitHub, cada cambio pasa por las pruebas, ESLint, la compilación y un arranque completo con Docker. `npm audit` también se ejecuta, pero solo avisa. Está en [.github/workflows/comprobar.yml](.github/workflows/comprobar.yml).

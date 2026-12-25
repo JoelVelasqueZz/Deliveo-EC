@@ -1,14 +1,21 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import Dialogo from './Dialogo';
+import FotoPlato from './FotoPlato';
+import Icono from './Icono';
+import Mensaje from './Mensaje';
+import Ventana from './Ventana';
+import { avisar, preguntar } from '../utilidades/avisos';
+import { dinero } from '../utilidades/formato';
 import './EditorMenu.css';
 
 /** Agotado por hoy vuelve solo en la siguiente apertura; sin fecha, cuando el restaurante lo active. */
 function SelectorAgotado({ item, onCambiar }) {
   const estado = !item.is_available ? 'indefinite' : item.sold_out ? 'today' : 'available';
   return (
-    <select className={`stock-select stock-${estado}`} value={estado} onChange={(e) => onCambiar(e.target.value)} aria-label={`Disponibilidad de ${item.name}`}>
-      <option value="available">✅ Disponible</option>
-      <option value="today">⏳ Agotado hoy</option>
-      <option value="indefinite">❌ Agotado sin fecha</option>
+    <select className={`form-input agotado-${estado}`} value={estado} onChange={(e) => onCambiar(e.target.value)} aria-label={`Disponibilidad de ${item.name}`}>
+      <option value="available">Disponible</option>
+      <option value="today">Agotado hoy</option>
+      <option value="indefinite">Agotado sin fecha</option>
     </select>
   );
 }
@@ -19,20 +26,8 @@ function EditorMenu({ menu }) {
   const [activeTab, setActiveTab] = useState('products'); // 'categories' | 'products'
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
-  const avisoExito = useRef(null);
-
-  // Un aviso nuevo sustituye al anterior, sea de éxito o de error
-  const mostrarExito = (texto) => {
-    setError('');
-    setSuccess(texto);
-    clearTimeout(avisoExito.current);
-    avisoExito.current = setTimeout(() => setSuccess(''), 3000);
-  };
-  const mostrarError = (texto) => {
-    setSuccess('');
-    setError(texto);
-  };
+  const mostrarExito = (texto) => { setError(''); avisar(texto, 'bien'); };
+  const mostrarError = (texto) => setError(texto);
 
   // Estados de categorías
   const [categories, setCategories] = useState([]);
@@ -119,18 +114,17 @@ function EditorMenu({ menu }) {
     setShowCategoryModal(true);
   };
 
-  const handleSaveCategory = async (e) => {
-    e.preventDefault();
+  const handleSaveCategory = async () => {
     try {
       setLoading(true);
       setError('');
 
       if (editingCategory) {
         await menu.updateCategory(editingCategory.id, categoryForm);
-        mostrarExito('Categoría actualizada exitosamente');
+        mostrarExito('Categoría actualizada');
       } else {
         await menu.createCategory(categoryForm);
-        mostrarExito('Categoría creada exitosamente');
+        mostrarExito('Categoría creada');
       }
 
       setShowCategoryModal(false);
@@ -143,14 +137,14 @@ function EditorMenu({ menu }) {
   };
 
   const handleDeleteCategory = async (id) => {
-    if (!window.confirm('¿Estás seguro de eliminar esta categoría?')) {
+    if (!await preguntar('¿Eliminar esta categoría?', { confirmar: 'Eliminar', peligro: true })) {
       return;
     }
 
     try {
       setLoading(true);
       await menu.deleteCategory(id);
-      mostrarExito('Categoría eliminada exitosamente');
+      mostrarExito('Categoría eliminada');
       loadCategories();
     } catch (err) {
       mostrarError(err.response?.data?.error || 'Error al eliminar categoría');
@@ -216,18 +210,17 @@ function EditorMenu({ menu }) {
     setShowProductModal(true);
   };
 
-  const handleSaveProduct = async (e) => {
-    e.preventDefault();
+  const handleSaveProduct = async () => {
     try {
       setLoading(true);
       setError('');
 
       if (editingProduct) {
         await menu.updateProduct(editingProduct.id, productForm);
-        mostrarExito('Producto actualizado exitosamente');
+        mostrarExito('Producto actualizado');
       } else {
         await menu.createProduct(productForm);
-        mostrarExito('Producto creado exitosamente');
+        mostrarExito('Producto creado');
       }
 
       setShowProductModal(false);
@@ -240,14 +233,14 @@ function EditorMenu({ menu }) {
   };
 
   const handleDeleteProduct = async (id) => {
-    if (!window.confirm('¿Estás seguro de eliminar este producto? Esto también eliminará sus extras.')) {
+    if (!await preguntar('¿Eliminar este producto?', { texto: 'También se eliminan sus extras.', confirmar: 'Eliminar', peligro: true })) {
       return;
     }
 
     try {
       setLoading(true);
       await menu.deleteProduct(id);
-      mostrarExito('Producto eliminado exitosamente');
+      mostrarExito('Producto eliminado');
       loadProducts();
     } catch (err) {
       mostrarError(err.response?.data?.error || 'Error al eliminar producto');
@@ -319,10 +312,10 @@ function EditorMenu({ menu }) {
 
       if (editingExtra) {
         await menu.updateExtra(editingExtra.id, extraForm);
-        mostrarExito('Extra actualizado exitosamente');
+        mostrarExito('Extra actualizado');
       } else {
         await menu.createExtra(selectedProductForExtras.id, extraForm);
-        mostrarExito('Extra creado exitosamente');
+        mostrarExito('Extra creado');
       }
 
       setShowExtraForm(false);
@@ -334,13 +327,13 @@ function EditorMenu({ menu }) {
   };
 
   const handleDeleteExtra = async (id) => {
-    if (!window.confirm('¿Estás seguro de eliminar este extra?')) {
+    if (!await preguntar('¿Eliminar este extra?', { confirmar: 'Eliminar', peligro: true })) {
       return;
     }
 
     try {
       await menu.deleteExtra(id);
-      mostrarExito('Extra eliminado exitosamente');
+      mostrarExito('Extra eliminado');
       const data = await menu.getProductExtras(selectedProductForExtras.id);
       setExtras(data.extras || []);
     } catch (err) {
@@ -348,554 +341,175 @@ function EditorMenu({ menu }) {
     }
   };
 
+  const enVentana = showCategoryModal || showProductModal || showExtrasModal;
+  const campo = (form, setForm, prefijo) => function Campo(nombre, etiqueta, opciones = {}, leer = (v) => v) {
+    return (
+      <div className="form-group">
+        <label className="form-label" htmlFor={`${prefijo}-${nombre}`}>{etiqueta}</label>
+        <input id={`${prefijo}-${nombre}`} className="form-input" value={form[nombre]} onChange={(e) => setForm({ ...form, [nombre]: leer(e.target.value) })} {...opciones} />
+      </div>
+    );
+  };
+  const casilla = (form, setForm, nombre, texto) => <label className="casilla"><input type="checkbox" checked={form[nombre]} onChange={(e) => setForm({ ...form, [nombre]: e.target.checked })} /> {texto}</label>;
+  const foto = (form, setForm, prefijo, ejemplo) => (
+    <div className="editor-foto">
+      <FotoPlato src={form.image_url} nombre={form.name} alt="Vista previa" />
+      {campo(form, setForm, prefijo)('image_url', 'Dirección de la foto', { placeholder: `${ejemplo} o https://...` })}
+    </div>
+  );
+  const deCategoria = campo(categoryForm, setCategoryForm, 'c');
+  const deProducto = campo(productForm, setProductForm, 'p');
+  const deExtra = campo(extraForm, setExtraForm, 'x');
+  const entero = (porDefecto) => (v) => parseInt(v) || porDefecto;
+
   return (
-    <div className="menu-editor">
-      {/* Success/Error Alerts */}
-      {success && (
-        <div className="alert alert-success animate-fade-in">
-          <span>✅</span>
-          <p>{success}</p>
-        </div>
-      )}
+    <>
+      {error && !enVentana && <Mensaje tipo="error">{error}</Mensaje>}
 
-      {error && (
-        <div className="alert alert-error animate-shake">
-          <span>⚠️</span>
-          <p>{error}</p>
-        </div>
-      )}
-
-      {/* Tabs */}
-      <div className="tabs animate-fade-in-up animate-delay-1">
-        <button
-          onClick={() => setActiveTab('categories')}
-          className={`tab ${activeTab === 'categories' ? 'active' : ''}`}
-        >
-          📁 Categorías
-        </button>
-        <button
-          onClick={() => setActiveTab('products')}
-          className={`tab ${activeTab === 'products' ? 'active' : ''}`}
-        >
-          🍕 Productos
-        </button>
+      <div className="pestanas">
+        <button type="button" onClick={() => setActiveTab('products')} aria-pressed={activeTab === 'products'} className={activeTab === 'products' ? 'active' : ''}>Productos</button>
+        <button type="button" onClick={() => setActiveTab('categories')} aria-pressed={activeTab === 'categories'} className={activeTab === 'categories' ? 'active' : ''}>Categorías</button>
       </div>
 
-      {/* Categories Section */}
       {activeTab === 'categories' && (
-        <div className="section animate-fade-in-up animate-delay-2">
-          <div className="section-header">
-            <h2 className="section-title">Categorías</h2>
-            <button onClick={handleCreateCategory} className="btn btn-primary">
-              ➕ Nueva Categoría
-            </button>
-          </div>
-
-          <div className="table-container card card-elevated">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Nombre</th>
-                  <th>Descripción</th>
-                  <th>Orden</th>
-                  <th>Estado</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
+        <>
+          <div className="editor-barra"><button onClick={handleCreateCategory} className="btn btn-primary"><Icono nombre="mas" /> Nueva categoría</button></div>
+          <div className="table-container">
+            <table className="data-table apilable">
+              <thead><tr><th>Nombre</th><th>Descripción</th><th className="numero">Orden</th><th>Estado</th><th><span className="visually-hidden">Acciones</span></th></tr></thead>
               <tbody>
-                {categories.map(category => (
+                {categories.map((category) => (
                   <tr key={category.id}>
-                    <td><strong>{category.name}</strong></td>
-                    <td>{category.description || 'N/A'}</td>
-                    <td>{category.display_order}</td>
-                    <td>
-                      <span className={`badge ${category.is_active ? 'badge-success' : 'badge-error'}`}>
-                        {category.is_active ? 'Activa' : 'Inactiva'}
-                      </span>
-                    </td>
-                    <td>
-                      <div className="action-buttons">
-                        <button
-                          onClick={() => handleEditCategory(category)}
-                          className="btn-icon btn-icon-sm"
-                          title="Editar"
-                        >
-                          ✏️
-                        </button>
-                        <button
-                          onClick={() => handleDeleteCategory(category.id)}
-                          className="btn-icon btn-icon-sm"
-                          title="Eliminar"
-                        >
-                          🗑️
-                        </button>
-                      </div>
+                    <td className="todo"><strong>{category.name}</strong></td>
+                    <td className="todo">{category.description || 'Sin descripción'}</td>
+                    <td className="numero" data-l="Orden">{category.display_order}</td>
+                    <td><span className={`badge ${category.is_active ? 'badge-success' : 'badge-error'}`}>{category.is_active ? 'Activa' : 'Inactiva'}</span></td>
+                    <td className="acciones">
+                      <button onClick={() => handleEditCategory(category)} className="btn-icon" title="Editar" aria-label={`Editar ${category.name}`}><Icono nombre="editar" /></button>
+                      <button onClick={() => handleDeleteCategory(category.id)} className="btn-icon" title="Eliminar" aria-label={`Eliminar ${category.name}`}><Icono nombre="borrar" /></button>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </>
       )}
 
-      {/* Products Section */}
       {activeTab === 'products' && (
-        <div className="section animate-fade-in-up animate-delay-2">
-          <div className="section-header">
-            <h2 className="section-title">Productos</h2>
-            <button onClick={handleCreateProduct} className="btn btn-primary">
-              ➕ Nuevo Producto
-            </button>
-          </div>
-
-          {/* Filters */}
-          <div className="filters-card card">
-            <div className="filters-grid">
-              <div className="filter-group">
-                <label className="filter-label">Categoría</label>
-                <select
-                  value={productFilters.category_id}
-                  onChange={(e) => setProductFilters({ ...productFilters, category_id: e.target.value })}
-                  className="filter-select"
-                >
-                  <option value="">Todas las categorías</option>
-                  {categories.filter(c => c.is_active).map(cat => (
-                    <option key={cat.id} value={cat.id}>{cat.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="filter-group">
-                <label className="filter-label">Buscar</label>
-                <input
-                  type="text"
-                  value={productFilters.search}
-                  onChange={(e) => setProductFilters({ ...productFilters, search: e.target.value })}
-                  placeholder="Nombre del producto..."
-                  className="filter-input"
-                />
-              </div>
+        <>
+          <div className="editor-barra">
+            <div className="campo-buscar">
+              <Icono nombre="buscar" />
+              <input type="search" className="form-input" aria-label="Buscar un producto" placeholder="Buscar un producto" value={productFilters.search} onChange={(e) => setProductFilters({ ...productFilters, search: e.target.value })} />
             </div>
+            <select className="form-input" aria-label="Categoría" value={productFilters.category_id} onChange={(e) => setProductFilters({ ...productFilters, category_id: e.target.value })}>
+              <option value="">Todas las categorías</option>
+              {categories.filter((c) => c.is_active).map((cat) => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
+            </select>
+            <button onClick={handleCreateProduct} className="btn btn-primary"><Icono nombre="mas" /> Nuevo producto</button>
           </div>
 
-          <div className="table-container card card-elevated">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Imagen</th>
-                  <th>Nombre</th>
-                  <th>Categoría</th>
-                  <th>Precio</th>
-                  <th>Tiempo Prep.</th>
-                  <th>Disponible</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {products.map(product => (
-                  <tr key={product.id}>
-                    <td>
-                      {product.image_url ? (
-                        <img src={product.image_url} alt={product.name} className="product-thumbnail" />
-                      ) : (
-                        <div className="product-thumbnail-placeholder">📷</div>
-                      )}
-                    </td>
-                    <td><strong>{product.name}</strong></td>
-                    <td>{product.category_name || 'Sin categoría'}</td>
-                    <td>${parseFloat(product.price).toFixed(2)}</td>
-                    <td>{product.preparation_time} min</td>
-                    <td>
-                      {menu.setProductStock ? (
-                        <SelectorAgotado item={product} onCambiar={(estado) => handleStock(() => menu.setProductStock(product.id, estado))} />
-                      ) : (
-                        <button
-                          onClick={() => handleToggleAvailability(product.id)}
-                          className={`badge ${product.is_available ? 'badge-success' : 'badge-error'} badge-clickable`}
-                        >
-                          {product.is_available ? '✅ Sí' : '❌ No'}
-                        </button>
-                      )}
-                    </td>
-                    <td>
-                      <div className="action-buttons">
-                        <button
-                          onClick={() => handleEditProduct(product)}
-                          className="btn-icon btn-icon-sm"
-                          title="Editar"
-                        >
-                          ✏️
-                        </button>
-                        <button
-                          onClick={() => handleManageExtras(product)}
-                          className="btn-icon btn-icon-sm"
-                          title="Gestionar Extras"
-                        >
-                          ➕
-                        </button>
-                        <button
-                          onClick={() => handleDeleteProduct(product.id)}
-                          className="btn-icon btn-icon-sm"
-                          title="Eliminar"
-                        >
-                          🗑️
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+          <ul className="editor-lista">
+            {products.map((product) => (
+              <li key={product.id} className={!product.is_available || product.sold_out ? 'agotado' : ''}>
+                <FotoPlato src={product.image_url} nombre={product.name} tipo={product.category_name} alt="" />
+                <div className="editor-nombre">
+                  <strong>{product.name}</strong>
+                  <small>{product.category_name || 'Sin categoría'}, {product.preparation_time} min</small>
+                </div>
+                <span className="panel-monto">{dinero(product.price)}</span>
+                <div className="editor-estado">
+                  {menu.setProductStock
+                    ? <SelectorAgotado item={product} onCambiar={(estado) => handleStock(() => menu.setProductStock(product.id, estado))} />
+                    : <button onClick={() => handleToggleAvailability(product.id)} className="btn btn-outline btn-sm" aria-pressed={product.is_available} aria-label={`${product.name}: ${product.is_available ? 'disponible' : 'no disponible'}. Cambiar`}>{product.is_available ? 'Disponible' : 'No disponible'}</button>}
+                </div>
+                <div className="editor-acciones">
+                  <button onClick={() => handleManageExtras(product)} className="btn btn-ghost btn-sm" aria-label={`Extras de ${product.name}`}>Extras</button>
+                  <button onClick={() => handleEditProduct(product)} className="btn-icon" title="Editar" aria-label={`Editar ${product.name}`}><Icono nombre="editar" /></button>
+                  <button onClick={() => handleDeleteProduct(product.id)} className="btn-icon" title="Eliminar" aria-label={`Eliminar ${product.name}`}><Icono nombre="borrar" /></button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {products.length === 0 && <p className="panel-vacio">{loading ? 'Cargando productos...' : 'No hay productos que coincidan.'}</p>}
+        </>
       )}
 
-      {/* Category Modal */}
       {showCategoryModal && (
-        <div className="modal-overlay" onClick={() => setShowCategoryModal(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2 className="modal-title">
-                {editingCategory ? 'Editar Categoría' : 'Nueva Categoría'}
-              </h2>
-              <button className="modal-close" onClick={() => setShowCategoryModal(false)}>✕</button>
-            </div>
-
-            <form onSubmit={handleSaveCategory}>
-              <div className="modal-body">
-                {error && <div className="alert alert-error" role="alert">⚠️ {error}</div>}
-                <div className="form-group">
-                  <label className="form-label">Nombre *</label>
-                  <input
-                    type="text"
-                    value={categoryForm.name}
-                    onChange={(e) => setCategoryForm({ ...categoryForm, name: e.target.value })}
-                    className="form-input"
-                    required
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Descripción</label>
-                  <textarea
-                    value={categoryForm.description}
-                    onChange={(e) => setCategoryForm({ ...categoryForm, description: e.target.value })}
-                    className="form-textarea"
-                    rows="3"
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">URL de Imagen</label>
-                  <input
-                    type="text"
-                    value={categoryForm.image_url}
-                    onChange={(e) => setCategoryForm({ ...categoryForm, image_url: e.target.value })}
-                    className="form-input"
-                    placeholder="/imagenes/categorias/pizzas.png o https://..."
-                  />
-                  {categoryForm.image_url && (
-                    <div className="image-preview">
-                      <img
-                        src={categoryForm.image_url}
-                        alt="Vista previa"
-                        onError={(e) => { e.target.style.display = 'none'; }}
-                        onLoad={(e) => { e.target.style.display = 'block'; }}
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <div className="form-row">
-                  <div className="form-group">
-                    <label className="form-label">Orden de Visualización</label>
-                    <input
-                      type="number"
-                      value={categoryForm.display_order}
-                      onChange={(e) => setCategoryForm({ ...categoryForm, display_order: parseInt(e.target.value) || 0 })}
-                      className="form-input"
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label">Estado</label>
-                    <label className="toggle">
-                      <input
-                        type="checkbox"
-                        checked={categoryForm.is_active}
-                        onChange={(e) => setCategoryForm({ ...categoryForm, is_active: e.target.checked })}
-                      />
-                      <span className="toggle-slider"></span>
-                      <span className="toggle-label">{categoryForm.is_active ? 'Activa' : 'Inactiva'}</span>
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              <div className="modal-footer">
-                <button type="button" onClick={() => setShowCategoryModal(false)} className="btn btn-secondary">
-                  Cancelar
-                </button>
-                <button type="submit" className="btn btn-primary" disabled={loading}>
-                  {loading ? 'Guardando...' : 'Guardar'}
-                </button>
-              </div>
-            </form>
+        <Dialogo titulo={editingCategory ? 'Editar categoría' : 'Nueva categoría'} confirmar="Guardar" ocupado={loading} error={error} onCerrar={() => setShowCategoryModal(false)} onEnviar={handleSaveCategory}>
+          {deCategoria('name', 'Nombre', { required: true })}
+          <div className="form-group">
+            <label className="form-label" htmlFor="c-description">Descripción</label>
+            <textarea id="c-description" value={categoryForm.description} onChange={(e) => setCategoryForm({ ...categoryForm, description: e.target.value })} className="form-input" rows="3" />
           </div>
-        </div>
+          {foto(categoryForm, setCategoryForm, 'c', '/imagenes/categorias/pizzas.webp')}
+          {deCategoria('display_order', 'Lugar en el menú', { type: 'number' }, entero(0))}
+          {casilla(categoryForm, setCategoryForm, 'is_active', 'Visible en el menú')}
+        </Dialogo>
       )}
 
-      {/* Product Modal */}
       {showProductModal && (
-        <div className="modal-overlay" onClick={() => setShowProductModal(false)}>
-          <div className="modal-content modal-large" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2 className="modal-title">
-                {editingProduct ? 'Editar Producto' : 'Nuevo Producto'}
-              </h2>
-              <button className="modal-close" onClick={() => setShowProductModal(false)}>✕</button>
+        <Dialogo titulo={editingProduct ? 'Editar producto' : 'Nuevo producto'} confirmar="Guardar" ocupado={loading} error={error} onCerrar={() => setShowProductModal(false)} onEnviar={handleSaveProduct}>
+          {deProducto('name', 'Nombre', { required: true })}
+          <div className="form-group">
+            <label className="form-label" htmlFor="p-description">Descripción</label>
+            <textarea id="p-description" value={productForm.description} onChange={(e) => setProductForm({ ...productForm, description: e.target.value })} className="form-input" rows="3" />
+          </div>
+          <div className="form-row">
+            <div className="form-group">
+              <label className="form-label" htmlFor="p-category">Categoría</label>
+              <select id="p-category" value={productForm.category_id} onChange={(e) => setProductForm({ ...productForm, category_id: e.target.value })} className="form-input" required>
+                <option value="">Elige una</option>
+                {categories.filter((c) => c.is_active).map((cat) => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
+              </select>
             </div>
+            {deProducto('price', 'Precio ($)', { type: 'number', step: '0.01', required: true })}
+          </div>
+          {foto(productForm, setProductForm, 'p', '/imagenes/productos/hamburguesa-clasica.webp')}
+          <div className="form-row">
+            {deProducto('preparation_time', 'Minutos de preparación', { type: 'number' }, entero(15))}
+            {deProducto('calories', <>Calorías <small>(opcional)</small></>, { type: 'number' })}
+          </div>
+          {casilla(productForm, setProductForm, 'is_available', 'Disponible para pedir')}
+        </Dialogo>
+      )}
 
-            <form onSubmit={handleSaveProduct}>
-              <div className="modal-body">
-                {error && <div className="alert alert-error" role="alert">⚠️ {error}</div>}
-                <div className="form-group">
-                  <label className="form-label">Nombre *</label>
-                  <input
-                    type="text"
-                    value={productForm.name}
-                    onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
-                    className="form-input"
-                    required
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Descripción</label>
-                  <textarea
-                    value={productForm.description}
-                    onChange={(e) => setProductForm({ ...productForm, description: e.target.value })}
-                    className="form-textarea"
-                    rows="3"
-                  />
-                </div>
-
-                <div className="form-row">
-                  <div className="form-group">
-                    <label className="form-label">Categoría *</label>
-                    <select
-                      value={productForm.category_id}
-                      onChange={(e) => setProductForm({ ...productForm, category_id: e.target.value })}
-                      className="form-select"
-                      required
-                    >
-                      <option value="">Seleccionar categoría</option>
-                      {categories.filter(c => c.is_active).map(cat => (
-                        <option key={cat.id} value={cat.id}>{cat.name}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label">Precio ($) *</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={productForm.price}
-                      onChange={(e) => setProductForm({ ...productForm, price: e.target.value })}
-                      className="form-input"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">URL de Imagen</label>
-                  <input
-                    type="text"
-                    value={productForm.image_url}
-                    onChange={(e) => setProductForm({ ...productForm, image_url: e.target.value })}
-                    className="form-input"
-                    placeholder="/imagenes/productos/hamburguesa-clasica.png o https://..."
-                  />
-                  {productForm.image_url && (
-                    <div className="image-preview">
-                      <img
-                        src={productForm.image_url}
-                        alt="Vista previa"
-                        onError={(e) => { e.target.style.display = 'none'; }}
-                        onLoad={(e) => { e.target.style.display = 'block'; }}
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <div className="form-row">
-                  <div className="form-group">
-                    <label className="form-label">Tiempo de Preparación (min)</label>
-                    <input
-                      type="number"
-                      value={productForm.preparation_time}
-                      onChange={(e) => setProductForm({ ...productForm, preparation_time: parseInt(e.target.value) || 15 })}
-                      className="form-input"
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label">Calorías (opcional)</label>
-                    <input
-                      type="number"
-                      value={productForm.calories}
-                      onChange={(e) => setProductForm({ ...productForm, calories: e.target.value })}
-                      className="form-input"
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label">Disponible</label>
-                    <label className="toggle">
-                      <input
-                        type="checkbox"
-                        checked={productForm.is_available}
-                        onChange={(e) => setProductForm({ ...productForm, is_available: e.target.checked })}
-                      />
-                      <span className="toggle-slider"></span>
-                      <span className="toggle-label">{productForm.is_available ? 'Sí' : 'No'}</span>
-                    </label>
-                  </div>
+      {showExtrasModal && selectedProductForExtras && (
+        <Ventana titulo={`Extras de ${selectedProductForExtras.name}`} onCerrar={() => setShowExtrasModal(false)}>
+          {error && <Mensaje tipo="error">{error}</Mensaje>}
+          <div className="panel-lista">
+            {extras.map((extra) => (
+              <div key={extra.id} className="panel-row">
+                <div><strong>{extra.name}</strong><small>+{dinero(extra.price)}</small></div>
+                {menu.setExtraStock
+                  ? <div className="editor-estado"><SelectorAgotado item={extra} onCambiar={(estado) => handleStock(() => menu.setExtraStock(extra.id, estado))} /></div>
+                  : <span className={`badge ${extra.is_available ? 'badge-success' : 'badge-error'}`}>{extra.is_available ? 'Disponible' : 'No disponible'}</span>}
+                <div className="editor-acciones">
+                  <button onClick={() => handleEditExtra(extra)} className="btn-icon" title="Editar" aria-label={`Editar ${extra.name}`}><Icono nombre="editar" /></button>
+                  <button onClick={() => handleDeleteExtra(extra.id)} className="btn-icon" title="Eliminar" aria-label={`Eliminar ${extra.name}`}><Icono nombre="borrar" /></button>
                 </div>
               </div>
-
-              <div className="modal-footer">
-                <button type="button" onClick={() => setShowProductModal(false)} className="btn btn-secondary">
-                  Cancelar
-                </button>
-                <button type="submit" className="btn btn-primary" disabled={loading}>
-                  {loading ? 'Guardando...' : 'Guardar'}
-                </button>
+            ))}
+          </div>
+          {extras.length === 0 && !showExtraForm && <p className="panel-vacio">Todavía no tiene extras.</p>}
+          {showExtraForm ? (
+            <form onSubmit={handleSaveExtra} className="editor-extra">
+              <h3>{editingExtra ? 'Editar extra' : 'Nuevo extra'}</h3>
+              <div className="form-row">
+                {deExtra('name', 'Nombre', { required: true })}
+                {deExtra('price', 'Precio ($)', { type: 'number', step: '0.01', required: true })}
+              </div>
+              {casilla(extraForm, setExtraForm, 'is_available', 'Disponible')}
+              <div className="panel-acciones">
+                <button type="submit" className="btn btn-primary btn-sm">Guardar extra</button>
+                <button type="button" onClick={() => setShowExtraForm(false)} className="btn btn-outline btn-sm">Cancelar</button>
               </div>
             </form>
-          </div>
-        </div>
+          ) : <button onClick={handleCreateExtra} className="btn btn-outline btn-block"><Icono nombre="mas" /> Agregar un extra</button>}
+        </Ventana>
       )}
-
-      {/* Extras Modal */}
-      {showExtrasModal && selectedProductForExtras && (
-        <div className="modal-overlay" onClick={() => setShowExtrasModal(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2 className="modal-title">Extras de {selectedProductForExtras.name}</h2>
-              <button className="modal-close" onClick={() => setShowExtrasModal(false)}>✕</button>
-            </div>
-
-            <div className="modal-body">
-              {error && <div className="alert alert-error" role="alert">⚠️ {error}</div>}
-              <button onClick={handleCreateExtra} className="btn btn-primary btn-sm mb-3">
-                ➕ Agregar Extra
-              </button>
-
-              {showExtraForm && (
-                <form onSubmit={handleSaveExtra} className="extra-form">
-                  <div className="form-row">
-                    <div className="form-group">
-                      <label className="form-label">Nombre *</label>
-                      <input
-                        type="text"
-                        value={extraForm.name}
-                        onChange={(e) => setExtraForm({ ...extraForm, name: e.target.value })}
-                        className="form-input"
-                        required
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label">Precio ($) *</label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={extraForm.price}
-                        onChange={(e) => setExtraForm({ ...extraForm, price: e.target.value })}
-                        className="form-input"
-                        required
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label">Disponible</label>
-                      <label className="toggle">
-                        <input
-                          type="checkbox"
-                          checked={extraForm.is_available}
-                          onChange={(e) => setExtraForm({ ...extraForm, is_available: e.target.checked })}
-                        />
-                        <span className="toggle-slider"></span>
-                      </label>
-                    </div>
-                  </div>
-                  <div className="form-actions">
-                    <button type="button" onClick={() => setShowExtraForm(false)} className="btn btn-secondary btn-sm">
-                      Cancelar
-                    </button>
-                    <button type="submit" className="btn btn-primary btn-sm">
-                      Guardar
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Nombre</th>
-                    <th>Precio</th>
-                    <th>Disponible</th>
-                    <th>Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {extras.map(extra => (
-                    <tr key={extra.id}>
-                      <td><strong>{extra.name}</strong></td>
-                      <td>${parseFloat(extra.price).toFixed(2)}</td>
-                      <td>
-                        {menu.setExtraStock ? (
-                          <SelectorAgotado item={extra} onCambiar={(estado) => handleStock(() => menu.setExtraStock(extra.id, estado))} />
-                        ) : (
-                          <span className={`badge ${extra.is_available ? 'badge-success' : 'badge-error'}`}>
-                            {extra.is_available ? 'Sí' : 'No'}
-                          </span>
-                        )}
-                      </td>
-                      <td>
-                        <div className="action-buttons">
-                          <button
-                            onClick={() => handleEditExtra(extra)}
-                            className="btn-icon btn-icon-sm"
-                            title="Editar"
-                          >
-                            ✏️
-                          </button>
-                          <button
-                            onClick={() => handleDeleteExtra(extra.id)}
-                            className="btn-icon btn-icon-sm"
-                            title="Eliminar"
-                          >
-                            🗑️
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              {extras.length === 0 && !showExtraForm && (
-                <p className="text-muted text-center py-4">No hay extras configurados</p>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+    </>
   );
 }
 

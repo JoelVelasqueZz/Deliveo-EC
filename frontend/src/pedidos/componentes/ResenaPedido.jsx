@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Estrellas from '../../compartido/componentes/Estrellas';
 import Resena from '../../compartido/componentes/Resena';
+import Mensaje from '../../compartido/componentes/Mensaje';
 import { orderService } from '../api/pedidos';
 import { mensajeDe } from '../../compartido/utilidades/formato';
 
@@ -14,10 +15,10 @@ function ResenaPedido({ order, puedeCalificar, onGuardada }) {
   if (order.status !== 'delivered' || (!order.review && !puedeCalificar)) return null;
   if (order.review) {
     return (
-      <div className="section-card card card-elevated">
-        <h2 className="section-title">⭐ {puedeCalificar ? 'Tu reseña' : 'Reseña del cliente'}</h2>
+      <section className="caja">
+        <h2>{puedeCalificar ? 'Tu reseña' : 'Reseña del cliente'}</h2>
         <Resena resena={order.review} restaurante={order.restaurant_name || undefined} />
-      </div>
+      </section>
     );
   }
 
@@ -41,18 +42,20 @@ function ResenaPedido({ order, puedeCalificar, onGuardada }) {
   };
 
   return (
-    <form className="section-card card card-elevated" onSubmit={enviar}>
-      <h2 className="section-title">⭐ ¿Cómo estuvo tu pedido?</h2>
+    <form className="caja" onSubmit={enviar}>
+      <h2>¿Cómo estuvo tu pedido?</h2>
       <Estrellas nombre={order.restaurant_name || 'El restaurante'} valor={notas.local} onCambiar={(local) => setNotas({ ...notas, local })} />
       {order.delivery_person_name && <Estrellas nombre={`Repartidor: ${order.delivery_person_name}`} valor={notas.reparto} onCambiar={(reparto) => setNotas({ ...notas, reparto })} />}
       {productos.map(([id, nombre]) => (
         <Estrellas key={id} nombre={nombre} valor={notas.productos[id] ?? 0} onCambiar={(n) => setNotas({ ...notas, productos: { ...notas.productos, [id]: n } })} />
       ))}
+      <div className="form-group resena-comentario">
       <label className="form-label" htmlFor="review-comment">Comentario (opcional)</label>
       <textarea id="review-comment" className="form-input" rows="3" maxLength="500" value={comentario} onChange={(e) => setComentario(e.target.value)} />
       <p className="form-hint">Se publica con tu nombre y la inicial de tu apellido. La nota del repartidor solo la ve él o ella.</p>
-      {error && <div className="alert alert-error" role="alert"><span>⚠️</span><p>{error}</p></div>}
-      <button type="submit" className="btn btn-primary" disabled={ocupado}>{ocupado ? 'Guardando...' : 'Publicar reseña'}</button>
+      </div>
+      {error && <Mensaje tipo="error">{error}</Mensaje>}
+      <button type="submit" className="btn btn-primary btn-block" disabled={ocupado}>{ocupado ? 'Guardando...' : 'Publicar reseña'}</button>
     </form>
   );
 }

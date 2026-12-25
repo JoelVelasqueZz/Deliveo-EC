@@ -1,148 +1,73 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useCart, MAX_POR_PRODUCTO } from '../../compartido/contexto/ContextoCarrito';
 import { useCotizacion } from '../hooks/useCotizacion';
 import ResumenCobro from '../componentes/ResumenCobro';
 import AvisoCotizacion from '../componentes/AvisoCotizacion';
+import FotoPlato from '../../compartido/componentes/FotoPlato';
+import Icono from '../../compartido/componentes/Icono';
+import { Vacio } from '../../compartido/componentes/Vacio';
+import { dinero } from '../../compartido/utilidades/formato';
 import './Carrito.css';
+
+const totalDe = (item) => (parseFloat(item.price) + (item.extras?.reduce((sum, e) => sum + parseFloat(e.price), 0) || 0)) * item.quantity;
 
 function Carrito() {
   const { cartItems, restaurant, updateQuantity, removeFromCart, clearCart } = useCart();
-  const navigate = useNavigate();
   const cotizacion = useCotizacion();
   const { quote, loading } = cotizacion;
 
   if (cartItems.length === 0) {
     return (
-      <div className="cart-empty">
-        <div className="empty-state animate-fade-in-up">
-          <div className="empty-icon">🛒</div>
-          <h2 className="heading-2">Tu carrito está vacío</h2>
-          <p className="text-lg text-muted mb-6">
-            Elige un restaurante y agrega lo que se te antoje
-          </p>
-          <Link to="/menu">
-            <button className="btn btn-primary btn-lg hover-lift">
-              🍽️ Ver restaurantes
-            </button>
-          </Link>
-        </div>
-      </div>
+      <Vacio icono="bolsa" titulo="Tu carrito está vacío" texto="Elige un restaurante y agrega lo que se te antoje.">
+        <Link to="/menu" className="btn btn-primary">Ver restaurantes</Link>
+      </Vacio>
     );
   }
 
   return (
-    <div className="cart-page">
-      <div className="container container-6xl">
-        {/* Header */}
-        <div className="cart-header animate-fade-in-up">
-          <h1 className="heading-1">🛒 Carrito de Compras</h1>
-          <p className="text-muted">
-            {cartItems.length} producto{cartItems.length !== 1 ? 's' : ''} de <Link to={`/restaurants/${restaurant.id}`}><strong>{restaurant.name}</strong></Link>
-          </p>
+    <div className="pagina contenedor carrito">
+      <header className="pagina-cabeza">
+        <div>
+          <h1>Tu carrito</h1>
+          <p>{cartItems.length} {cartItems.length === 1 ? 'producto' : 'productos'} de <Link to={`/restaurants/${restaurant.id}`}>{restaurant.name}</Link></p>
         </div>
+        <button type="button" onClick={clearCart} className="btn btn-ghost btn-sm"><Icono nombre="borrar" /> Vaciar carrito</button>
+      </header>
 
-        <AvisoCotizacion cotizacion={cotizacion} cartItems={cartItems} onQuitar={removeFromCart} />
+      <AvisoCotizacion cotizacion={cotizacion} cartItems={cartItems} onQuitar={removeFromCart} />
 
-        <div className="cart-layout">
-          {/* Cart Items */}
-          <div className="cart-items">
-            {cartItems.map((item, index) => (
-              <div
-                key={item.cartItemId}
-                className="cart-item card animate-fade-in-up"
-                style={{ animationDelay: `${index * 0.1}s` }}
-              >
-                <div className="cart-item-image">
-                  <img
-                    src={item.image_url || '/imagenes/productos/sin-imagen.svg'}
-                    alt={item.name}
-                  />
-                </div>
-
-                <div className="cart-item-details">
-                  <h3 className="cart-item-title">{item.name}</h3>
-                  <p className="cart-item-price text-muted">
-                    ${parseFloat(item.price).toFixed(2)} c/u
-                  </p>
-
-                  {/* Extras */}
-                  {item.extras && item.extras.length > 0 && (
-                    <div className="cart-item-extras">
-                      <span className="extras-label">Extras:</span>
-                      {item.extras.map((extra, i) => (
-                        <span key={extra.id} className="extra-item">
-                          {extra.name} (+${parseFloat(extra.price).toFixed(2)})
-                          {i < item.extras.length - 1 && ', '}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Quantity Controls */}
-                <div className="cart-item-quantity">
-                  <button
-                    onClick={() => updateQuantity(item.cartItemId, item.quantity - 1)}
-                    className="quantity-btn hover-shrink"
-                    aria-label="Decrementar cantidad"
-                  >
-                    -
-                  </button>
-                  <span className="quantity-value">{item.quantity}</span>
-                  <button
-                    onClick={() => updateQuantity(item.cartItemId, item.quantity + 1)}
-                    disabled={item.quantity >= MAX_POR_PRODUCTO}
-                    className="quantity-btn hover-shrink"
-                    aria-label="Incrementar cantidad"
-                  >
-                    +
-                  </button>
-                </div>
-
-                {/* Subtotal & Remove */}
-                <div className="cart-item-total">
-                  <div className="item-subtotal">
-                    $
-                    {(
-                      (parseFloat(item.price) +
-                        (item.extras?.reduce((sum, e) => sum + parseFloat(e.price), 0) || 0)) *
-                      item.quantity
-                    ).toFixed(2)}
-                  </div>
-                  <button
-                    onClick={() => removeFromCart(item.cartItemId)}
-                    className="remove-btn hover-grow"
-                    aria-label="Eliminar producto"
-                  >
-                    🗑️ Eliminar
-                  </button>
-                </div>
+      <div className="carrito-columnas">
+        <ul className="carrito-platos">
+          {cartItems.map((item) => (
+            <li key={item.cartItemId}>
+              <div className="carrito-foto"><FotoPlato src={item.image_url} nombre={item.name} alt="" /></div>
+              <div className="carrito-texto">
+                <h2>{item.name}</h2>
+                {item.extras?.length > 0 && <p>con {item.extras.map((e) => `${e.name} (+${dinero(e.price)})`).join(', ')}</p>}
+                <p>{dinero(item.price)} cada uno</p>
               </div>
-            ))}
-          </div>
+              <div className="cantidad">
+                <button type="button" className="btn-icon" onClick={() => updateQuantity(item.cartItemId, item.quantity - 1)} aria-label={`Quitar uno: ${item.name}`}><Icono nombre="menos" /></button>
+                <output aria-label="Cantidad">{item.quantity}</output>
+                <button type="button" className="btn-icon" onClick={() => updateQuantity(item.cartItemId, item.quantity + 1)} disabled={item.quantity >= MAX_POR_PRODUCTO} aria-label={`Agregar uno: ${item.name}`}><Icono nombre="mas" /></button>
+              </div>
+              <strong className="carrito-total">{dinero(totalDe(item))}</strong>
+              <button type="button" className="btn-icon carrito-borrar" onClick={() => removeFromCart(item.cartItemId)} aria-label={`Eliminar ${item.name}`}><Icono nombre="borrar" /></button>
+            </li>
+          ))}
+          <li><Link to={`/restaurants/${restaurant.id}`} className="volver"><Icono nombre="mas" /> Agregar algo más</Link></li>
+        </ul>
 
-          {/* Cart Summary */}
-          <div className="cart-summary">
-            <div className="summary-card card card-elevated sticky-summary animate-fade-in-up animate-delay-2">
-              <h3 className="summary-title heading-4">Resumen del Pedido</h3>
-
+        <aside className="cobro" aria-label="Resumen del pedido">
+          <div className="comanda">
+            <div className="comanda-papel">
+              <h2>Resumen</h2>
               <ResumenCobro quote={quote} loading={loading} />
               <p className="form-hint">Con envío a domicilio. Al pagar puedes elegir retiro, programarlo, dejar propina o usar un cupón.</p>
-
-              <button onClick={() => navigate('/checkout')} disabled={!quote} className="btn btn-primary btn-lg btn-block hover-lift mt-6">
-                Proceder al Pago 💳
-              </button>
-
-              <button onClick={clearCart} className="btn btn-outline-secondary btn-block hover-shrink mt-3">
-                Vaciar Carrito
-              </button>
-
-              <Link to={`/restaurants/${restaurant.id}`} className="continue-shopping">
-                ← Continuar comprando
-              </Link>
+              {quote ? <Link to="/checkout" className="btn btn-primary btn-lg btn-block">Ir a pagar</Link> : <button type="button" disabled className="btn btn-primary btn-lg btn-block">Ir a pagar</button>}
             </div>
           </div>
-        </div>
+        </aside>
       </div>
     </div>
   );

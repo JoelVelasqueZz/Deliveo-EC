@@ -4,7 +4,7 @@
       "name": "La Esquina Naranja",
       "description": "Hamburguesas, pollo frito y pizzas a cualquier hora",
       "cuisine": "Comida rápida",
-      "image_url": "/imagenes/categorias/hamburguesas.png",
+      "image_url": "/imagenes/portadas/la-esquina-naranja.webp",
       "address": "Av. de Ejemplo 100 y Calle Primera",
       "city": "Guayaquil",
       "min_order": 0,
@@ -16,13 +16,13 @@
         {
           "name": "Hamburguesas",
           "description": "Deliciosas hamburguesas artesanales con ingredientes frescos y de la mejor calidad",
-          "image_url": "/imagenes/categorias/hamburguesas.png",
+          "image_url": "/imagenes/categorias/hamburguesas.webp",
           "productos": [
             {
               "name": "Burger BBQ",
               "description": "Carne de res 200g, queso ahumado, aros de cebolla, tocino, salsa BBQ",
               "price": 8.75,
-              "image_url": "/imagenes/productos/hamburguesa-bbq.png",
+              "image_url": "/imagenes/productos/hamburguesa-bbq.webp",
               "preparation_time": 16,
               "calories": 820,
               "extras": []
@@ -31,7 +31,7 @@
               "name": "Burger Clásica",
               "description": "Carne de res 200g, lechuga, tomate, cebolla, queso cheddar, salsa especial",
               "price": 3.5,
-              "image_url": "/imagenes/productos/hamburguesa-clasica.png",
+              "image_url": "/imagenes/productos/hamburguesa-clasica.webp",
               "preparation_time": 10,
               "calories": 650,
               "extras": [
@@ -44,7 +44,7 @@
               "name": "Burger Doble",
               "description": "Doble carne de res 200g cada una, doble queso, tocino, cebolla caramelizada",
               "price": 7,
-              "image_url": "/imagenes/productos/hamburguesa-doble.png",
+              "image_url": "/imagenes/productos/hamburguesa-doble.webp",
               "preparation_time": 15,
               "calories": 980,
               "extras": []
@@ -53,7 +53,7 @@
               "name": "Burger Vegetariana",
               "description": "Hamburguesa de lentejas y quinoa, aguacate, lechuga, tomate, mayonesa vegana",
               "price": 9.25,
-              "image_url": "/imagenes/productos/hamburguesa-vegetariana.png",
+              "image_url": "/imagenes/productos/hamburguesa-vegetariana.webp",
               "preparation_time": 14,
               "calories": 450,
               "extras": []
@@ -63,13 +63,13 @@
         {
           "name": "Pollo Frito",
           "description": "Pollo crujiente por fuera, jugoso por dentro. Receta secreta de especias",
-          "image_url": "/imagenes/categorias/pollo-frito.png",
+          "image_url": "/imagenes/categorias/pollo-frito.webp",
           "productos": [
             {
               "name": "Alitas Picantes (12 unidades)",
               "description": "Alitas de pollo crujientes con salsa picante, apio y aderezo ranch",
               "price": 10.99,
-              "image_url": "/imagenes/productos/alitas-picantes.png",
+              "image_url": "/imagenes/productos/alitas-picantes.webp",
               "preparation_time": 18,
               "calories": 850,
               "extras": [
@@ -83,7 +83,7 @@
               "name": "Bucket Individual",
               "description": "4 piezas de pollo, papas medianas, pan, bebida",
               "price": 9.99,
-              "image_url": "/imagenes/productos/bucket-individual.png",
+              "image_url": "/imagenes/productos/bucket-individual.webp",
               "preparation_time": 15,
               "calories": 950,
               "extras": [
@@ -97,7 +97,7 @@
               "name": "Combo Familiar",
               "description": "8 piezas de pollo, papas grandes, ensalada de col, 4 bebidas",
               "price": 24.99,
-              "image_url": "/imagenes/productos/combo-familiar.png",
+              "image_url": "/imagenes/productos/combo-familiar.webp",
               "preparation_time": 25,
               "calories": 2400,
               "extras": [
@@ -109,7 +109,7 @@
               "name": "Nuggets",
               "description": "Nuggets de pechuga de pollo empanizados, con salsa a elección",
               "price": 6.99,
-              "image_url": "/imagenes/productos/nuggets.png",
+              "image_url": "/imagenes/productos/nuggets.webp",
               "preparation_time": 11,
               "calories": 480,
               "extras": [
@@ -123,13 +123,13 @@
         {
           "name": "Pizzas",
           "description": "Pizzas artesanales con masa fresca y los mejores ingredientes italianos",
-          "image_url": "/imagenes/categorias/pizzas.png",
+          "image_url": "/imagenes/categorias/pizzas.webp",
           "productos": [
             {
               "name": "Pizza Cuatro Quesos",
               "description": "Mozzarella, parmesano, gorgonzola, provolone, sin salsa de tomate",
               "price": 15.99,
-              "image_url": "/imagenes/productos/pizza-cuatro-quesos.png",
+              "image_url": "/imagenes/productos/pizza-cuatro-quesos.webp",
               "preparation_time": 22,
               "calories": 1050,
               "extras": [
@@ -143,7 +143,7 @@
               "name": "Pizza Hawaiana",
               "description": "Salsa de tomate, mozzarella, jamón, piña, orégano",
               "price": 14.99,
-              "image_url": "/imagenes/productos/pizza-hawaiana.png",
+              "image_url": "/imagenes/productos/pizza-hawaiana.webp",
               "preparation_time": 20,
               "calories": 850,
               "extras": [
@@ -157,7 +157,7 @@
               "name": "Pizza Margarita",
               "description": "Salsa de tomate, mozzarella fresca, albahaca, aceite de oliva",
               "price": 11.99,
-              "image_url": "/imagenes/productos/pizza-margarita.png",
+              "image_url": "/imagenes/productos/pizza-margarita.webp",
               "preparation_time": 20,
               "calories": 780,
               "extras": [
@@ -172,7 +172,7 @@
               "name": "Pizza Pepperoni",
               "description": "Salsa de tomate, mozzarella, pepperoni premium, orégano",
               "price": 13.99,
-              "image_url": "/imagenes/productos/pizza-pepperoni.png",
+              "image_url": "/imagenes/productos/pizza-pepperoni.webp",
               "preparation_time": 20,
               "calories": 920,
               "extras": [
@@ -193,7 +193,7 @@
               "name": "Agua 600ml",
               "description": "Agua mineral natural sin gas",
               "price": 0.5,
-              "image_url": "/imagenes/productos/agua-mineral.png",
+              "image_url": "/imagenes/productos/agua-mineral.webp",
               "preparation_time": 2,
               "extras": [
                 { "name": "Mineral", "price": 0 }
@@ -203,7 +203,7 @@
               "name": "Coca Cola 500ml",
               "description": "Bebida gaseosa refrescante",
               "price": 1,
-              "image_url": "/imagenes/productos/coca-cola.png",
+              "image_url": "/imagenes/productos/coca-cola.webp",
               "preparation_time": 15,
               "calories": 210,
               "extras": [
@@ -215,7 +215,7 @@
               "name": "Jugo Natural de Naranja",
               "description": "Jugo de naranja recién exprimido, sin azúcar añadida",
               "price": 2.5,
-              "image_url": "/imagenes/productos/jugo-naranja.png",
+              "image_url": "/imagenes/productos/jugo-naranja.webp",
               "preparation_time": 3,
               "calories": 120,
               "extras": [
@@ -228,7 +228,7 @@
               "name": "Limonada Frozen",
               "description": "Limonada helada con hielo frappe, menta y limón",
               "price": 2.5,
-              "image_url": "/imagenes/productos/limonada.png",
+              "image_url": "/imagenes/productos/limonada.webp",
               "preparation_time": 5,
               "calories": 180,
               "extras": [
@@ -248,7 +248,7 @@
               "name": "Helado de Vainilla",
               "description": "Copa de helado artesanal de vainilla con topping de chocolate",
               "price": 2.5,
-              "image_url": "/imagenes/productos/helado-vainilla.png",
+              "image_url": "/imagenes/productos/helado-vainilla.webp",
               "preparation_time": 5,
               "calories": 280,
               "extras": []
@@ -260,7 +260,7 @@
         {
           "code": "FINDE20",
           "name": "Fin de Semana",
-          "description": "20% OFF sábados y domingos",
+          "description": "20% de descuento sábados y domingos",
           "type": "percentage",
           "value": 20,
           "min_amount": 30,
@@ -271,7 +271,7 @@
         {
           "code": "JUEVES15",
           "name": "Jueves al Máximo",
-          "description": "15% OFF todos los jueves",
+          "description": "15% de descuento todos los jueves",
           "type": "percentage",
           "value": 15,
           "min_amount": 25,
@@ -282,7 +282,7 @@
         {
           "code": "LUNES15",
           "name": "Lunes Feliz",
-          "description": "15% OFF todos los lunes",
+          "description": "15% de descuento todos los lunes",
           "type": "percentage",
           "value": 15,
           "min_amount": 25,
@@ -293,7 +293,7 @@
         {
           "code": "MARTES15",
           "name": "Martes Especial",
-          "description": "15% OFF todos los martes",
+          "description": "15% de descuento todos los martes",
           "type": "percentage",
           "value": 15,
           "min_amount": 25,
@@ -304,7 +304,7 @@
         {
           "code": "MIERCOLES15",
           "name": "Miércoles de Ofertas",
-          "description": "15% OFF todos los miércoles",
+          "description": "15% de descuento todos los miércoles",
           "type": "percentage",
           "value": 15,
           "min_amount": 25,
@@ -318,7 +318,7 @@
       "name": "Palillo Cometa",
       "description": "Arroces, tallarines y rollitos salteados al momento",
       "cuisine": "Asiática",
-      "image_url": null,
+      "image_url": "/imagenes/portadas/palillo-cometa.webp",
       "address": "Av. de Ejemplo 215",
       "city": "Guayaquil",
       "min_order": 5,
@@ -336,7 +336,7 @@
               "name": "Chaulafán de pollo",
               "description": "Arroz salteado con pollo, huevo, cebollita y salsa de soya",
               "price": 5.5,
-              "image_url": null,
+              "image_url": "/imagenes/productos/chaulafan-pollo.webp",
               "preparation_time": 14,
               "calories": 720,
               "extras": [
@@ -348,7 +348,7 @@
               "name": "Tallarín salteado mixto",
               "description": "Tallarines con pollo, res, camarón y verduras crujientes",
               "price": 6.9,
-              "image_url": null,
+              "image_url": "/imagenes/productos/tallarin-salteado.webp",
               "preparation_time": 16,
               "calories": 780,
               "extras": [
@@ -378,7 +378,7 @@
               "name": "Rollitos primavera (4 unidades)",
               "description": "Masa crujiente rellena de verduras, con salsa agridulce",
               "price": 3.25,
-              "image_url": null,
+              "image_url": "/imagenes/productos/rollitos-primavera.webp",
               "preparation_time": 10,
               "calories": 340,
               "extras": [
@@ -389,7 +389,7 @@
               "name": "Wantán frito (8 unidades)",
               "description": "Relleno de cerdo y cebollita, con salsa de tamarindo",
               "price": 3.75,
-              "image_url": null,
+              "image_url": "/imagenes/productos/wantan-frito.webp",
               "preparation_time": 10,
               "calories": 420,
               "extras": []
@@ -414,7 +414,7 @@
               "name": "Agua mineral",
               "description": "Botella de 500 ml",
               "price": 1,
-              "image_url": "/imagenes/productos/agua-mineral.png",
+              "image_url": "/imagenes/productos/agua-mineral.webp",
               "preparation_time": 1,
               "calories": 0,
               "extras": []
@@ -426,7 +426,7 @@
         {
           "code": "COMETA10",
           "name": "Bienvenida Cometa",
-          "description": "10% OFF en pedidos desde $10",
+          "description": "10% de descuento en pedidos desde $10",
           "type": "percentage",
           "value": 10,
           "min_amount": 10,
@@ -439,7 +439,7 @@
       "name": "Brote Contento",
       "description": "Ensaladas, bowls y jugos con ingredientes frescos",
       "cuisine": "Saludable",
-      "image_url": "/imagenes/productos/hamburguesa-vegetariana.png",
+      "image_url": "/imagenes/portadas/brote-contento.webp",
       "address": "Calle Inventada 45",
       "city": "Guayaquil",
       "min_order": 6,
@@ -457,7 +457,7 @@
               "name": "Bowl de quinoa y aguacate",
               "description": "Quinoa, aguacate, garbanzo crocante, tomate y limón",
               "price": 6.5,
-              "image_url": null,
+              "image_url": "/imagenes/productos/bowl-quinoa.webp",
               "preparation_time": 10,
               "calories": 480,
               "extras": [
@@ -469,7 +469,7 @@
               "name": "Bowl de pollo a la plancha",
               "description": "Arroz integral, pollo, brócoli y salsa de yogur",
               "price": 7.25,
-              "image_url": null,
+              "image_url": "/imagenes/productos/bowl-pollo.webp",
               "preparation_time": 12,
               "calories": 560,
               "extras": [
@@ -480,7 +480,7 @@
               "name": "Hamburguesa de lenteja",
               "description": "Pan integral, lenteja, lechuga y mayonesa vegetal",
               "price": 6.75,
-              "image_url": "/imagenes/productos/hamburguesa-vegetariana.png",
+              "image_url": "/imagenes/productos/hamburguesa-vegetariana.webp",
               "preparation_time": 14,
               "calories": 450,
               "extras": [
@@ -525,7 +525,7 @@
               "name": "Jugo de naranja",
               "description": "Exprimido al momento, sin azúcar",
               "price": 2.25,
-              "image_url": "/imagenes/productos/jugo-naranja.png",
+              "image_url": "/imagenes/productos/jugo-naranja.webp",
               "preparation_time": 4,
               "calories": 110,
               "extras": []
@@ -534,7 +534,7 @@
               "name": "Limonada con hierbabuena",
               "description": "Limón, hierbabuena y poca azúcar",
               "price": 1.95,
-              "image_url": "/imagenes/productos/limonada.png",
+              "image_url": "/imagenes/productos/limonada.webp",
               "preparation_time": 4,
               "calories": 90,
               "extras": []
@@ -558,7 +558,7 @@
       "name": "Limón Marinero",
       "description": "Ceviches y arroces marineros del día",
       "cuisine": "Mariscos",
-      "image_url": null,
+      "image_url": "/imagenes/portadas/limon-marinero.webp",
       "address": "Malecón Imaginario 12",
       "city": "Guayaquil",
       "min_order": 8,
@@ -576,7 +576,7 @@
               "name": "Ceviche de camarón",
               "description": "Camarón, cebolla, tomate, limón y cilantro",
               "price": 8.5,
-              "image_url": null,
+              "image_url": "/imagenes/productos/ceviche-camaron.webp",
               "preparation_time": 10,
               "calories": 320,
               "extras": [
@@ -588,7 +588,7 @@
               "name": "Ceviche mixto",
               "description": "Camarón, pescado y calamar",
               "price": 9.75,
-              "image_url": null,
+              "image_url": "/imagenes/productos/ceviche-mixto.webp",
               "preparation_time": 12,
               "calories": 380,
               "extras": [
@@ -600,7 +600,7 @@
               "name": "Ceviche de pescado",
               "description": "Pescado blanco curtido en limón",
               "price": 7.5,
-              "image_url": null,
+              "image_url": "/imagenes/productos/ceviche-pescado.webp",
               "preparation_time": 10,
               "calories": 290,
               "extras": [
@@ -618,7 +618,7 @@
               "name": "Arroz marinero",
               "description": "Arroz con camarón, calamar y mejillón",
               "price": 9.9,
-              "image_url": null,
+              "image_url": "/imagenes/productos/arroz-marinero.webp",
               "preparation_time": 20,
               "calories": 760,
               "extras": [
@@ -629,7 +629,7 @@
               "name": "Encebollado",
               "description": "Caldo de albacora con yuca y cebolla curtida",
               "price": 4.5,
-              "image_url": null,
+              "image_url": "/imagenes/productos/encebollado.webp",
               "preparation_time": 8,
               "calories": 430,
               "extras": [
@@ -648,7 +648,7 @@
               "name": "Limonada",
               "description": "Limón exprimido y hielo",
               "price": 1.75,
-              "image_url": "/imagenes/productos/limonada.png",
+              "image_url": "/imagenes/productos/limonada.webp",
               "preparation_time": 3,
               "calories": 100,
               "extras": []
@@ -660,7 +660,7 @@
         {
           "code": "MARINO15",
           "name": "Marea baja",
-          "description": "15% OFF desde $20",
+          "description": "15% de descuento desde $20",
           "type": "percentage",
           "value": 15,
           "min_amount": 20,
@@ -673,7 +673,7 @@
       "name": "Dulce Trasnoche",
       "description": "Postres y café para el antojo de la noche",
       "cuisine": "Postres y café",
-      "image_url": "/imagenes/categorias/postres.webp",
+      "image_url": "/imagenes/portadas/dulce-trasnoche.webp",
       "address": "Pasaje Ficticio 7",
       "city": "Guayaquil",
       "min_order": 4,
@@ -691,7 +691,7 @@
               "name": "Torta húmeda de chocolate",
               "description": "Porción con cobertura de cacao",
               "price": 3.75,
-              "image_url": null,
+              "image_url": "/imagenes/productos/torta-chocolate.webp",
               "preparation_time": 5,
               "calories": 460,
               "extras": [
@@ -702,7 +702,7 @@
               "name": "Tres leches",
               "description": "Bizcocho empapado con canela",
               "price": 3.5,
-              "image_url": null,
+              "image_url": "/imagenes/productos/tres-leches.webp",
               "preparation_time": 5,
               "calories": 410,
               "extras": []
@@ -711,7 +711,7 @@
               "name": "Helado de vainilla",
               "description": "Copa de dos bolas",
               "price": 2.75,
-              "image_url": "/imagenes/productos/helado-vainilla.png",
+              "image_url": "/imagenes/productos/helado-vainilla.webp",
               "preparation_time": 4,
               "calories": 280,
               "extras": [
@@ -723,7 +723,7 @@
               "name": "Waffle con frutas",
               "description": "Frutilla, banano y miel",
               "price": 4.95,
-              "image_url": null,
+              "image_url": "/imagenes/productos/waffle-frutas.webp",
               "preparation_time": 12,
               "calories": 520,
               "extras": [
@@ -779,7 +779,7 @@
     {
       "code": "PRIMERA20",
       "name": "Primera Compra",
-      "description": "20% OFF en tu primer pedido",
+      "description": "20% de descuento en tu primer pedido",
       "type": "percentage",
       "value": 20,
       "trigger_type": "first_purchase",

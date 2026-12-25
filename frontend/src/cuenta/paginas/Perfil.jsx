@@ -5,6 +5,12 @@ import { authService } from '../../compartido/api/autenticacion';
 import GestorDirecciones from '../componentes/GestorDirecciones';
 import GestorTarjetas from '../componentes/GestorTarjetas';
 import AjustesDosPasos from '../componentes/AjustesDosPasos';
+import Icono from '../../compartido/componentes/Icono';
+import Mensaje from '../../compartido/componentes/Mensaje';
+import { Inicial } from '../../compartido/componentes/MenuCuenta';
+import { preguntar } from '../../compartido/utilidades/avisos';
+import { NOMBRE_ROL } from '../../compartido/utilidades/inicio';
+import { Campo } from '../componentes/Acceso';
 import './Perfil.css';
 
 function Perfil() {
@@ -35,7 +41,7 @@ function Perfil() {
     try {
       const response = await authService.updateProfile(formData);
       updateUser(response.user);
-      setSuccess('Perfil actualizado exitosamente');
+      setSuccess('Tus datos se guardaron');
       setIsEditing(false);
     } catch (err) {
       console.error('Error al actualizar perfil:', err);
@@ -56,225 +62,57 @@ function Perfil() {
   };
 
   const handleLogout = async () => {
-    if (window.confirm('¿Estás seguro de cerrar sesión?')) {
+    if (await preguntar('¿Cerrar sesión?', { confirmar: 'Cerrar sesión', cancelar: 'Quedarme' })) {
       await logout();
       navigate('/');
     }
   };
 
-  const roles = { admin: '👑 Administrador', delivery: '🚚 Repartidor' };
-  const roleLabel = roles[user?.role] || '👤 Cliente';
-
-  const formatDate = (dateString) => {
-    if (!dateString) return 'No disponible';
-    return new Date(dateString).toLocaleDateString('es-ES', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    });
-  };
+  const desde = user?.created_at && new Date(user.created_at).toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' });
 
   return (
-    <div className="profile-page">
-      <div className="container container-4xl">
-        {/* Header */}
-        <div className="profile-header animate-fade-in-up">
-          <h1 className="heading-1">👤 Mi Perfil</h1>
-          <p className="text-lg text-muted">Gestiona tu información personal</p>
+    <div className="pagina contenedor perfil">
+      <header className="perfil-cabeza">
+        <Inicial nombre={user?.name} />
+        <div>
+          <h1>{user?.name}</h1>
+          <p>{NOMBRE_ROL[user?.role]}{desde && `, desde el ${desde}`}</p>
         </div>
+        <button type="button" onClick={handleLogout} className="btn btn-outline"><Icono nombre="salir" /> Cerrar sesión</button>
+      </header>
 
-        {/* Alerts */}
-        {error && (
-          <div className="alert alert-error animate-shake">
-            <span>⚠️</span>
-            <p>{error}</p>
-          </div>
+      {error && <Mensaje tipo="error">{error}</Mensaje>}
+      {success && <Mensaje tipo="success">{success}</Mensaje>}
+
+      <section className="caja">
+        <div className="perfil-titulo">
+          <h2>Tus datos</h2>
+          {!isEditing && <button type="button" onClick={() => setIsEditing(true)} className="btn btn-outline btn-sm"><Icono nombre="editar" /> Editar</button>}
+        </div>
+        {!isEditing ? (
+          <dl className="perfil-datos">
+            <div><dt>Nombre</dt><dd>{user?.name}</dd></div>
+            <div><dt>Correo</dt><dd>{user?.email}</dd></div>
+            <div><dt>Teléfono</dt><dd>{user?.phone || 'Sin teléfono'}</dd></div>
+          </dl>
+        ) : (
+          <form onSubmit={handleSubmit}>
+            <div className="form-row">
+              <Campo etiqueta="Nombre completo" name="name" value={formData.name} onChange={handleChange} required autoComplete="name" />
+              <Campo etiqueta="Teléfono" type="tel" name="phone" value={formData.phone} onChange={handleChange} placeholder="0999999999" autoComplete="tel" />
+            </div>
+            <p className="form-hint">El correo ({user?.email}) no se puede cambiar.</p>
+            <div className="perfil-acciones">
+              <button type="submit" disabled={loading} className="btn btn-primary">{loading ? 'Guardando...' : 'Guardar cambios'}</button>
+              <button type="button" onClick={handleCancel} className="btn btn-outline">Cancelar</button>
+            </div>
+          </form>
         )}
+      </section>
 
-        {success && (
-          <div className="alert alert-success animate-fade-in-down">
-            <span>✓</span>
-            <p>{success}</p>
-          </div>
-        )}
-
-        {/* Profile Card */}
-        <div className="profile-card card card-elevated animate-fade-in-up animate-delay-1">
-          {/* Avatar Section */}
-          <div className="profile-avatar-section">
-            <div className="avatar-wrapper">
-              <div className="avatar-gradient-border">
-                <div className="avatar">
-                  {user?.name?.charAt(0).toUpperCase()}
-                </div>
-              </div>
-              <div className="avatar-status-indicator"></div>
-            </div>
-            <h2 className="profile-name">{user?.name}</h2>
-            <p className="profile-email text-muted">{user?.email}</p>
-            <span className={`profile-role-badge badge ${
-              user?.role === 'admin' ? 'badge-primary' : 'badge-info'
-            }`}>
-              {roleLabel}
-            </span>
-          </div>
-
-          {/* Profile Content */}
-          {!isEditing ? (
-            <div className="profile-view">
-              <div className="info-section">
-                <h3 className="info-section-title heading-5">Información Personal</h3>
-
-                <div className="info-grid">
-                  <div className="info-item">
-                    <div className="info-icon">👤</div>
-                    <div className="info-content">
-                      <span className="info-label">Nombre completo</span>
-                      <span className="info-value">{user?.name}</span>
-                    </div>
-                  </div>
-
-                  <div className="info-item">
-                    <div className="info-icon">📧</div>
-                    <div className="info-content">
-                      <span className="info-label">Email</span>
-                      <span className="info-value">{user?.email}</span>
-                    </div>
-                  </div>
-
-                  <div className="info-item">
-                    <div className="info-icon">📱</div>
-                    <div className="info-content">
-                      <span className="info-label">Teléfono</span>
-                      <span className="info-value">{user?.phone || 'No especificado'}</span>
-                    </div>
-                  </div>
-
-                  <div className="info-item">
-                    <div className="info-icon">🎭</div>
-                    <div className="info-content">
-                      <span className="info-label">Rol</span>
-                      <span className="info-value">
-                        {roleLabel.split(' ')[1]}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="info-item">
-                    <div className="info-icon">📅</div>
-                    <div className="info-content">
-                      <span className="info-label">Miembro desde</span>
-                      <span className="info-value">{formatDate(user?.created_at)}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <button
-                onClick={() => setIsEditing(true)}
-                className="btn btn-primary btn-lg btn-block hover-lift mt-6"
-              >
-                ✏️ Editar Perfil
-              </button>
-            </div>
-          ) : (
-            <div className="profile-edit">
-              <h3 className="info-section-title heading-5 mb-6">Editar Información</h3>
-
-              <form onSubmit={handleSubmit} className="edit-form">
-                <div className="form-group">
-                  <label className="label">Nombre completo</label>
-                  <input
-                    type="text"
-                    name="name"
-                    value={formData.name}
-                    onChange={handleChange}
-                    required
-                    className="input input-lg"
-                    placeholder="Juan Pérez"
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="label">Teléfono</label>
-                  <input
-                    type="tel"
-                    name="phone"
-                    value={formData.phone}
-                    onChange={handleChange}
-                    className="input input-lg"
-                    placeholder="0999999999"
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="label">Email</label>
-                  <input
-                    type="email"
-                    value={user?.email}
-                    disabled
-                    className="input input-lg"
-                    style={{ backgroundColor: 'var(--gray-100)', cursor: 'not-allowed' }}
-                  />
-                  <p className="helper-text">
-                    El email no se puede cambiar
-                  </p>
-                </div>
-
-                <div className="edit-actions">
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="btn btn-success btn-lg hover-lift"
-                  >
-                    {loading ? (
-                      <>
-                        <span className="loading-spinner"></span>
-                        Guardando...
-                      </>
-                    ) : (
-                      '💾 Guardar Cambios'
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleCancel}
-                    className="btn btn-outline-secondary btn-lg hover-shrink"
-                  >
-                    Cancelar
-                  </button>
-                </div>
-              </form>
-            </div>
-          )}
-
-          {/* Logout Section */}
-          <div className="logout-section">
-            <hr className="section-divider" />
-            <button
-              onClick={handleLogout}
-              className="btn btn-danger btn-block hover-shrink"
-            >
-              🚪 Cerrar Sesión
-            </button>
-          </div>
-        </div>
-
-        {/* Address Manager Section */}
-        <div className="profile-section animate-fade-in-up animate-delay-2">
-          <GestorDirecciones />
-        </div>
-
-        {/* Card Manager Section */}
-        <div className="profile-section animate-fade-in-up animate-delay-3">
-          <GestorTarjetas />
-        </div>
-
-        {/* Two Factor Authentication Section */}
-        <div className="profile-section animate-fade-in-up animate-delay-4">
-          <AjustesDosPasos />
-        </div>
-      </div>
+      <GestorDirecciones />
+      <GestorTarjetas />
+      <AjustesDosPasos />
     </div>
   );
 }
