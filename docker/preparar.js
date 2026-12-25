@@ -6,7 +6,6 @@ const { execFileSync } = require('child_process');
 const C = require('../base-de-datos/comun');
 
 const CLAVES = '/claves';
-const CLAVE_DEMO = process.env.CLAVE_DEMO;
 const guion = (nombre, args = [], opciones = {}) => execFileSync(process.execPath, [path.join(C.RAIZ, 'base-de-datos', nombre), ...args], { stdio: 'inherit', ...opciones });
 const guardado = (servicio) => path.join(CLAVES, servicio, '.env');
 
@@ -16,7 +15,6 @@ const hayAlgo = async (parte, tabla) => {
 };
 
 (async () => {
-  if (!CLAVE_DEMO || CLAVE_DEMO.length < 8) throw new Error('CLAVE_DEMO debe tener al menos 8 caracteres');
   for (const s of C.SERVICIOS) if (fs.existsSync(guardado(s))) fs.copyFileSync(guardado(s), C.rutaEnv(s));
 
   const admin = new URL('postgresql://postgres@bd:5432/postgres');
@@ -31,8 +29,7 @@ const hayAlgo = async (parte, tabla) => {
   }
 
   if (!await hayAlgo('menu', 'restaurants')) guion('ejemplo.js');
-  if (!await hayAlgo('autenticacion', 'users')) {
-    guion('crear-cuenta-restaurante.js', ['--demo'], { input: `${CLAVE_DEMO}\n${CLAVE_DEMO}\n`, stdio: ['pipe', 'inherit', 'inherit'] });
-  }
   console.log('Listo. Abre http://localhost:5180');
+  // No se crea ninguna cuenta por su cuenta: las de prueba tienen una contraseña pública
+  if (!await hayAlgo('autenticacion', 'users')) console.log('Para tener cuentas de prueba y actividad: docker compose run --rm demo');
 })().catch((error) => { console.error('Error:', error.message); process.exit(1); });
