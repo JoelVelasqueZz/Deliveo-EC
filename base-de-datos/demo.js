@@ -18,6 +18,8 @@ const { comprobarReglas } = require('./reglas-demo');
 const bcrypt = require(path.join(C.RAIZ, 'backend/ms1-autenticacion/node_modules/bcrypt'));
 
 const ARCHIVO = process.env.CUENTAS_DEMO || path.join(C.RAIZ, 'cuentas-demo.txt');
+const YO = process.env.COMANDO_DEMO || 'node base-de-datos/demo.js'; // con Docker el comando es otro
+const CLAVE_DE_DOCKER = 'Deliveo-Demo-2026'; // pública: está en compose.yaml y en el README
 const ROLES = { customer: 'Cliente', delivery: 'Repartidor', admin: 'Administrador', restaurant: 'Restaurante' };
 
 // ---------- La contraseña y su archivo, al que solo se le añade ----------
@@ -35,7 +37,7 @@ const clavePara = async (cuentas, motivo) => {
   const dada = process.env.CLAVE_DEMO;
   const clave = dada ?? inventarClave();
   if (!dada) { anotar(`--- ${motivo} el ${ahoraMismo()} ---\nContraseña: ${clave}\nSirve para:\n${listaDe(cuentas)}`); anotada = true; }
-  return { hash: await bcrypt.hash(clave, 10), donde: dada ? 'La contraseña es la de CLAVE_DEMO.' : `La contraseña está al final de ${path.basename(ARCHIVO)}.` };
+  return { hash: await bcrypt.hash(clave, 10), donde: dada ? `La contraseña ${dada === CLAVE_DE_DOCKER ? `es ${dada}` : 'es la que pusiste en CLAVE_DEMO'}.` : `La contraseña está al final de ${path.basename(ARCHIVO)}.` };
 };
 
 // ---------- Las cuatro bases, en una transacción cada una ----------
@@ -211,7 +213,7 @@ async function principal() {
       return cuentas;
     });
     console.log('Actividad de ejemplo borrada. Tus cuentas y tus pedidos siguen igual.');
-    if (!quitar) { console.log('Las cuentas para entrar se conservan. Para borrarlas también: node base-de-datos/demo.js --quitar'); return; }
+    if (!quitar) { console.log('Las cuentas para entrar se conservan. Para borrarlas también: ' + YO + ' --quitar'); return; }
     if (r.borradas.length > 0) console.log(`Cuentas borradas:\n${listaDe(r.borradas)}`);
     if (r.conPedidos.length > 0) console.log(`Desactivadas en vez de borradas, porque tienen pedidos hechos a mano:\n${listaDe(r.conPedidos)}`);
     if (fs.existsSync(ARCHIVO) && r.borradas.length + r.conPedidos.length > 0) anotar(`--- Quitadas el ${ahoraMismo()}: estas cuentas ya no sirven ---\n${listaDe([...r.borradas, ...r.conPedidos])}`);
@@ -228,7 +230,7 @@ async function principal() {
   if (r.conClave.length > 0) console.log(`\nCuentas nuevas para entrar:\n${listaDe(r.conClave)}\n${r.clave.donde}`);
   else console.log('\nLas cuentas para entrar ya existían y conservan su contraseña.');
   if (r.ajenas.length > 0) console.log(`\nYa existían y no son de este guion: conservan su contraseña y no reciben actividad.\n${listaDe(r.ajenas)}`);
-  console.log('\nLos pedidos en curso envejecen: repite este comando cuando quieras renovarlos.');
+  console.log(`\nLos pedidos en curso envejecen: para renovarlos, repite ${YO}`);
 }
 
 module.exports = { crear, enTransaccion };

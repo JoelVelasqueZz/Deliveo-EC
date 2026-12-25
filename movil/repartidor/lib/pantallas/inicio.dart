@@ -84,7 +84,9 @@ class _InicioState extends State<Inicio> {
   }
 
   Future<void> _celebrar(Entrega entrega) async {
-    await irA<void>(context, PantallaEntregado(entrega, quedan: _reparto.entregas.datos?.length ?? 0));
+    // La lista puede no haberse puesto al día todavía: la que acaba de entregar no cuenta
+    final quedan = _reparto.entregas.datos?.where((e) => e.id != entrega.id).length ?? 0;
+    await irA<void>(context, PantallaEntregado(entrega, quedan: quedan));
     // Terminada la última, lo siguiente es buscar otra
     if (mounted && (_reparto.entregas.datos?.isEmpty ?? false)) setState(() => _pestana = 0);
   }

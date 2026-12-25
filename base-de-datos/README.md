@@ -19,12 +19,26 @@ El usuario `deliveo_pruebas` solo sirve para las pruebas: crea y borra bases `de
 | `crear-bases.js` | Crea las bases, los usuarios y los `.env` que falten. Se puede repetir |
 | `ejemplo.js`, `ejemplo.json` | Restaurantes, menús y cupones de ejemplo, sin datos personales |
 | `crear-admin.js` | Crea una cuenta de administrador |
-| `crear-cuenta-restaurante.js` | Crea la cuenta de un restaurante. Con `--demo`, una por rol y por restaurante |
+| `crear-cuenta-restaurante.js` | Crea la cuenta de un restaurante |
+| `nombrar.js` | Cambia el rol de una cuenta ya registrada: administrador, repartidor o cliente |
+| `demo.js`, `demostracion/` | Crea las cuentas para probar y tres meses de actividad. Se puede repetir y deshacer |
+| `reglas-demo.js` | Comprueba que esa actividad sea coherente. Solo lee |
 | `actualizar-sesion-5.js`, `cambios/` | Pasan una instalación de un solo restaurante a la plataforma con varios. Se puede repetir |
 | `actualizar-nombres.js` | Cambia las rutas antiguas de las imágenes guardadas en la base por las actuales. Se puede repetir y deshacer |
 | `poner-fotos.js` | Pone su foto a los platos de ejemplo que se instalaron sin ella. Respeta las que hayas puesto tú. Se puede repetir y deshacer |
 | `migrar.js` | Copia los datos de la base antigua a las cuatro nuevas y compara el resultado |
 | `esquema-antiguo.sql` | Esquema de la base antigua, `SistemaComida`. Lo usan las pruebas de `migrar.js` |
+
+## Los datos de demostración
+
+`demo.js` escribe en las cuatro bases a la vez y no envía ningún correo. Los comandos están en el [README principal](../README.md#renovar-o-borrar-los-datos-de-ejemplo). Así se asegura de no tocar lo demás:
+
+- **Sabe qué es suyo.** Todos sus identificadores terminan en `dec0de301e00`, y los de las cuentas para entrar en `dec0de301eac`. Solo borra filas con esas marcas.
+- **Compara antes de guardar.** Toma una huella de todas las filas ajenas al empezar y otra al terminar. Si alguna cambió, no guarda nada. La única excepción es el contador de usos de los cupones, que suma al crear y resta al deshacer.
+- **Respeta las cuentas que ya existían,** aunque usen los mismos correos: no cambia su contraseña ni les añade actividad.
+- **Comprueba 39 reglas** con `reglas-demo.js`: horas en orden, un repartidor con una sola entrega a la vez, reseñas que concuerdan con sus estrellas y sus platos, montos que cuadran. Si una falla, tampoco guarda nada.
+
+Las personas ficticias no pueden iniciar sesión. Con `--quitar`, una cuenta de prueba que tenga pedidos hechos a mano se desactiva en vez de borrarse. `demo.js --cambiar-clave` pone otra contraseña a las cuentas de prueba, después de pedir confirmación.
 
 ## Si un servicio no responde
 

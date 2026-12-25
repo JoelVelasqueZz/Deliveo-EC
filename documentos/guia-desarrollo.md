@@ -43,7 +43,8 @@ Reglas para que siga así:
 - **Una base por servicio.** Cada una tiene su usuario, y PostgreSQL rechaza a los demás. Más detalles en [base-de-datos/README.md](../base-de-datos/README.md).
 - **El dinero cuadra siempre.** El reparto entre restaurante, repartidor y plataforma se calcula en un solo archivo, y la base no acepta un pedido cuyas partes no sumen el total.
 - **Si un servicio falla, el pedido no se pierde.** Lo que quedó pendiente de avisar a otro servicio se guarda en la misma transacción y se reintenta.
-- **Los cambios llegan solos.** El estado del pedido viaja por SSE, sin recargar la página.
+- **Los cambios llegan solos.** El estado del pedido y las notificaciones viajan por SSE, sin recargar la página.
+- **Un correo por pedido.** El comprobante sale al entregarse, con los montos guardados del pedido, sin recalcular nada. Lo demás se avisa con notificaciones.
 - **Cuentas protegidas.** Verificación en dos pasos por correo o aplicación, límite de intentos, sesiones que se revocan y permisos comprobados en cada ruta.
 - **Pensada para todos.** Contraste AA en todas las pantallas, uso en celular desde 375 px y respeto por quien pide menos movimiento.
 
@@ -78,7 +79,9 @@ Para probar la aplicación a mano, con cuentas y datos de prueba:
 node pruebas/navegador.js
 ```
 
-Con ella encendida, en otra terminal, este comando abre las 49 pantallas en 1280 y 375 px y avisa de textos con poco contraste, campos sin etiqueta, errores de consola y lo que se salga a lo ancho:
+Con `node pruebas/navegador.js --demo` se abre con los datos de demostración en lugar de los de prueba.
+
+Con ella encendida sin `--demo`, en otra terminal, este comando abre las 49 pantallas en 1280 y 375 px y avisa de textos con poco contraste, campos sin etiqueta, errores de consola y lo que se salga a lo ancho:
 
 ```powershell
 node pruebas/pantallas.js

@@ -15,6 +15,7 @@ for (const parte of C.PARTES) {
   if (!url) { console.error('Error: la app todavía no está preparada. Ejecuta antes: docker compose up --build --wait'); process.exit(1); }
   process.env[`${parte.toUpperCase()}_DATABASE_URL`] = url;
 }
+if (nombre === 'demo') process.env.COMANDO_DEMO = 'docker compose run --rm demo';
 const guion = path.join(C.RAIZ, 'base-de-datos', `${nombre}.js`);
 const { status } = require('child_process').spawnSync(process.execPath, [guion, ...resto], { stdio: 'inherit' });
 process.exit(status ?? 1);
