@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link, useSearchParams } from 'react-router-dom';
+import { inicioDe } from '../../compartido/utilidades/inicio';
 import { useAuth } from '../../compartido/contexto/ContextoAutenticacion';
 import twoFactorService from '../api/dos-pasos';
 import totpService from '../api/totp';
@@ -79,7 +80,7 @@ function IniciarSesion() {
         }
       } else {
         // Normal login without 2FA
-        navigate('/menu');
+        navigate(inicioDe(response.user));
       }
     } catch (err) {
       console.error('❌ [Login] Error en login:', err.message);
@@ -101,7 +102,7 @@ function IniciarSesion() {
         : await twoFactorService.verifyCode(challengeId, twoFactorCode);
 
       completeLogin(session);
-      navigate('/menu');
+      navigate(inicioDe(session.user));
     } catch (err) {
       console.error('❌ [Login] Error:', err.message);
       const errorMessage = err.response?.data?.error || 'Código inválido';

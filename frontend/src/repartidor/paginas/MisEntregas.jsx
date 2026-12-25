@@ -1,77 +1,58 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import deliveryService from '../api/entregas';
+import Dato from '../componentes/Dato';
+import EntradaPin from '../../pedidos/componentes/EntradaPin';
+import { useEnVivo } from '../../compartido/hooks/useEnVivo';
+import { dinero, diaYHora, mensajeDe } from '../../compartido/utilidades/formato';
 import { paymentToCollect } from '../../pedidos/utilidades/pago-pedido';
+import { numeroDe, ENTREGA } from '../../pedidos/utilidades/estado-pedido';
 import './MisEntregas.css';
+
+const mapa = (order) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${order.street}, ${order.city}`)}`;
 
 const MisEntregas = () => {
   const [deliveries, setDeliveries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(null);
   const [error, setError] = useState('');
+  const [aviso, setAviso] = useState('');
 
-  const fetchDeliveries = async () => {
+  const fetchDeliveries = useCallback(async () => {
     try {
       const data = await deliveryService.getMyDeliveries();
       setDeliveries(data.deliveries || []);
-      setError('');
     } catch (error) {
       console.error('Error al cargar entregas:', error?.message);
       setError('No se pudieron actualizar tus entregas');
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchDeliveries();
-
-    // Auto-refresh cada 15 segundos
-    const interval = setInterval(fetchDeliveries, 15000);
-    return () => clearInterval(interval);
   }, []);
+  useEnVivo(fetchDeliveries);
 
-  const handleMarkDelivering = async (orderId) => {
-    if (!window.confirm('¿Confirmar que recogiste el pedido?')) return;
-
+  /** Hace un cambio en un pedido y vuelve a cargar la lista. Devuelve si funcionó. */
+  const hacer = async (orderId, accion, mensaje) => {
     setProcessing(orderId);
+    setError('');
+    setAviso('');
     try {
-      await deliveryService.markAsDelivering(orderId);
-      alert('✅ Pedido marcado como en camino');
-      fetchDeliveries();
+      await accion();
+      setAviso(mensaje);
+      return true;
     } catch (error) {
-      console.error('Error:', error);
-      alert('Error al actualizar estado: ' + (error.response?.data?.error || error.message));
+      console.error('Error al actualizar la entrega:', error?.message);
+      setError(mensajeDe(error, 'No se pudo actualizar la entrega'));
+      return false;
     } finally {
+      await fetchDeliveries();
       setProcessing(null);
     }
   };
-
-  const handleConfirmDelivery = async (orderId) => {
-    if (!window.confirm('¿Confirmar que entregaste el pedido al cliente?')) return;
-
-    setProcessing(orderId);
-    try {
-      await deliveryService.confirmDelivery(orderId);
-      alert('🎉 Entrega confirmada exitosamente');
-      fetchDeliveries();
-    } catch (error) {
-      console.error('Error:', error);
-      alert('Error al confirmar entrega: ' + (error.response?.data?.error || error.message));
-    } finally {
-      setProcessing(null);
-    }
-  };
-
-  const openMaps = (street, city) => {
-    const address = `${street}, ${city}`;
-    const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
-    window.open(url, '_blank');
-  };
-
-  const callCustomer = (phone) => {
-    window.location.href = `tel:${phone}`;
-  };
+  const recoger = (order) => window.confirm('¿Confirmar que recogiste el pedido?')
+    && hacer(order.id, () => deliveryService.markAsDelivering(order.id), '🚚 Pedido en camino');
+  const entregar = (order, pin) => hacer(order.id, () => deliveryService.confirmDelivery(order.id, pin),
+    `🎉 Entregado.${order.earnings ? ` Ganaste ${dinero(order.earnings)}.` : ''}${order.collect_amount ? ` Cobraste ${dinero(order.collect_amount)} en efectivo.` : ''}`);
 
   if (loading) {
     return (
@@ -85,145 +66,65 @@ const MisEntregas = () => {
   const activeDeliveries = deliveries.filter(d => d.status === 'delivering');
   const acceptedOrders = deliveries.filter(d => d.status === 'ready');
 
+  const tarjeta = (order, enCamino) => (
+    <div key={order.id} className={`delivery-card ${enCamino ? 'active' : ''}`}>
+      <div className="card-header">
+        <div>
+          <h3>{order.restaurant_name ? `${order.restaurant_name} · ` : 'Pedido '}{numeroDe(order)}</h3>
+          <span className={`status-badge ${enCamino ? 'delivering' : 'ready'}`}>{enCamino ? '🚚 En Camino' : '📦 Listo para recoger'}</span>
+        </div>
+        {order.earnings && <span className="amount" title="Tu ganancia">+{dinero(order.earnings)}</span>}
+      </div>
+
+      <div className="delivery-info">
+        {!enCamino && <Dato icono="🏪" nombre="Recoger en">{order.restaurant_address || order.restaurant_name || 'El local'}</Dato>}
+        <Dato icono="👤" nombre="Cliente">{order.customer_name}</Dato>
+        <Dato icono="📞" nombre="Teléfono" accion={order.customer_phone && <a href={`tel:${order.customer_phone}`} className="call-btn">📞 Llamar</a>}>{order.customer_phone || 'No registrado'}</Dato>
+        <Dato icono="📍" nombre="Dirección">{order.street}, {order.city}</Dato>
+        {order.reference && <Dato icono="📝" nombre="Referencia" clase="reference">{order.reference}</Dato>}
+        {order.delivery_option && <Dato icono={ENTREGA[order.delivery_option].emoji} nombre="Entrega">{ENTREGA[order.delivery_option].nombre}</Dato>}
+        {order.delivery_instructions && <Dato icono="💬" nombre="Instrucciones" clase="reference">{order.delivery_instructions}</Dato>}
+        {order.scheduled_for && <Dato icono="🗓️" nombre="Programado para">{diaYHora(order.scheduled_for)}</Dato>}
+        <Dato icono="💵" nombre="Cobro">{paymentToCollect(order)}</Dato>
+      </div>
+
+      {enCamino ? (
+        <div className="delivery-actions">
+          <a href={mapa(order)} target="_blank" rel="noreferrer" className="map-btn">🗺️ Ver en Mapa</a>
+          {order.needs_pin
+            ? <EntradaPin bloqueado={order.pin_blocked} ocupado={processing === order.id} onConfirmar={(pin) => entregar(order, pin)} />
+            : (
+              <button onClick={() => window.confirm('¿Confirmar que dejaste el pedido?') && entregar(order)} className="confirm-btn" disabled={processing === order.id}>
+                {processing === order.id ? '⏳ Confirmando...' : '✅ Confirmar Entrega'}
+              </button>
+            )}
+        </div>
+      ) : (
+        <button onClick={() => recoger(order)} className="pickup-btn" disabled={processing === order.id}>
+          {processing === order.id ? '⏳ Procesando...' : '🚚 Marcar como Recogido'}
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <div className="my-deliveries-page">
       <h1>🚚 Mis Entregas</h1>
 
-      {error && <div className="alert alert-error" role="alert">⚠️ {error}</div>}
+      {error && <div className="alert alert-error" role="alert"><span>⚠️</span><p>{error}</p></div>}
+      {aviso && <div className="alert alert-success" role="status"><p>{aviso}</p></div>}
 
       {activeDeliveries.length > 0 && (
         <div className="active-delivery-section">
           <h2>⭐ {activeDeliveries.length === 1 ? 'Entrega Activa' : `Entregas Activas (${activeDeliveries.length})`}</h2>
-          {activeDeliveries.map(activeDelivery => (
-          <div key={activeDelivery.id} className="delivery-card active">
-            <div className="card-header">
-              <div>
-                <h3>Pedido #{activeDelivery.id.slice(0, 8).toUpperCase()}</h3>
-                <span className="status-badge delivering">🚚 En Camino</span>
-              </div>
-              <span className="amount">${parseFloat(activeDelivery.total || 0).toFixed(2)}</span>
-            </div>
-
-            <div className="delivery-info">
-              <div className="info-row">
-                <span className="icon">👤</span>
-                <div>
-                  <span className="label">Cliente</span>
-                  <span className="value">{activeDelivery.customer_name}</span>
-                </div>
-              </div>
-
-              <div className="info-row">
-                <span className="icon">📞</span>
-                <div>
-                  <span className="label">Teléfono</span>
-                  <span className="value">{activeDelivery.customer_phone || 'No registrado'}</span>
-                </div>
-                {activeDelivery.customer_phone && (
-                  <button
-                    onClick={() => callCustomer(activeDelivery.customer_phone)}
-                    className="call-btn"
-                  >
-                    📞 Llamar
-                  </button>
-                )}
-              </div>
-
-              <div className="info-row">
-                <span className="icon">📍</span>
-                <div>
-                  <span className="label">Dirección</span>
-                  <span className="value">{activeDelivery.street}, {activeDelivery.city}</span>
-                </div>
-              </div>
-
-              <div className="info-row">
-                <span className="icon">💵</span>
-                <div>
-                  <span className="label">Cobro</span>
-                  <span className="value">{paymentToCollect(activeDelivery)}</span>
-                </div>
-              </div>
-
-              {activeDelivery.reference && (
-                <div className="info-row reference">
-                  <span className="icon">📝</span>
-                  <div>
-                    <span className="label">Referencia</span>
-                    <span className="value">{activeDelivery.reference}</span>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="delivery-actions">
-              <button
-                onClick={() => openMaps(activeDelivery.street, activeDelivery.city)}
-                className="map-btn"
-              >
-                🗺️ Ver en Mapa
-              </button>
-              <button
-                onClick={() => handleConfirmDelivery(activeDelivery.id)}
-                className="confirm-btn"
-                disabled={processing === activeDelivery.id}
-              >
-                {processing === activeDelivery.id ? '⏳ Confirmando...' : '✅ Confirmar Entrega'}
-              </button>
-            </div>
-          </div>
-          ))}
+          {activeDeliveries.map((order) => tarjeta(order, true))}
         </div>
       )}
 
       {acceptedOrders.length > 0 && (
         <div className="accepted-orders-section">
           <h2>📦 Pedidos Aceptados (Para Recoger)</h2>
-          {acceptedOrders.map(order => (
-            <div key={order.id} className="delivery-card">
-              <div className="card-header">
-                <div>
-                  <h3>Pedido #{order.id.slice(0, 8).toUpperCase()}</h3>
-                  <span className="status-badge ready">📦 Listo</span>
-                </div>
-                <span className="amount">${parseFloat(order.total || 0).toFixed(2)}</span>
-              </div>
-
-              <div className="delivery-info">
-                <div className="info-row">
-                  <span className="icon">👤</span>
-                  <div>
-                    <span className="label">Cliente</span>
-                    <span className="value">{order.customer_name}</span>
-                  </div>
-                </div>
-
-                <div className="info-row">
-                  <span className="icon">📍</span>
-                  <div>
-                    <span className="label">Dirección</span>
-                    <span className="value">{order.street}, {order.city}</span>
-                  </div>
-                </div>
-
-                <div className="info-row">
-                  <span className="icon">💵</span>
-                  <div>
-                    <span className="label">Cobro</span>
-                    <span className="value">{paymentToCollect(order)}</span>
-                  </div>
-                </div>
-              </div>
-
-              <button
-                onClick={() => handleMarkDelivering(order.id)}
-                className="pickup-btn"
-                disabled={processing === order.id}
-              >
-                {processing === order.id ? '⏳ Procesando...' : '🚚 Marcar como Recogido'}
-              </button>
-            </div>
-          ))}
+          {acceptedOrders.map((order) => tarjeta(order, false))}
         </div>
       )}
 

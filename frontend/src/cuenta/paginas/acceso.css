@@ -192,3 +192,9 @@
     padding: var(--space-4);
   }
 }
+
+.alert-info {
+  background: var(--info-bg);
+  color: var(--info-dark);
+  border: var(--border-1) solid var(--info);
+}

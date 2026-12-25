@@ -6,13 +6,19 @@ import { paymentService } from '../api/pagos';
 import addressService from '../../cuenta/api/direcciones';
 import couponService from '../../menu/api/cupones';
 import PagoTarjeta from '../componentes/PagoTarjeta';
-import { usePrecios } from '../hooks/usePrecios';
+import Opciones from '../componentes/Opciones';
+import CuandoLlega from '../componentes/CuandoLlega';
+import SelectorPropina from '../componentes/SelectorPropina';
+import ResumenCobro from '../componentes/ResumenCobro';
+import AvisoCotizacion from '../componentes/AvisoCotizacion';
+import { useCotizacion, lineasDe } from '../hooks/useCotizacion';
+import { ENTREGA } from '../../pedidos/utilidades/estado-pedido';
+import { dinero, diaYHora, mensajeDe } from '../../compartido/utilidades/formato';
 import './FinalizarCompra.css';
 
 function FinalizarCompra() {
-  const { cartItems, getCartTotal, clearCart } = useCart();
+  const { cartItems, restaurant, removeFromCart, clearCart } = useCart();
   const navigate = useNavigate();
-  const { calculateTotals, error: pricingError } = usePrecios();
   const enviando = useRef(false); // evita dos pedidos con un doble clic
 
   // Cargar direcciones guardadas
@@ -56,8 +62,14 @@ function FinalizarCompra() {
     postal_code: '',
     reference: '',
     payment_method: 'cash',
-    special_instructions: ''
+    special_instructions: '',
+    fulfillment: 'delivery',
+    delivery_option: 'hand',
+    delivery_instructions: ''
   });
+  const [scheduledFor, setScheduledFor] = useState(null); // null: lo antes posible
+  const [tip, setTip] = useState(0);
+  const retiro = formData.fulfillment === 'pickup';
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showPaymentForm, setShowPaymentForm] = useState(false);
@@ -73,8 +85,13 @@ function FinalizarCompra() {
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [couponError, setCouponError] = useState('');
   const [validatingCoupon, setValidatingCoupon] = useState(false);
-  const [discountAmount, setDiscountAmount] = useState(0);
-  const [freeShipping, setFreeShipping] = useState(false);
+
+  const cotizacion = useCotizacion({
+    fulfillment: formData.fulfillment, tip: retiro ? 0 : tip,
+    ...(scheduledFor && { scheduled_for: scheduledFor }), ...(appliedCoupon && { couponId: appliedCoupon.id })
+  });
+  const { quote, loading: calculando } = cotizacion;
+  const listo = quote?.can_order && !calculando;
 
   const handleChange = (e) => {
     setFormData({
@@ -83,6 +100,13 @@ function FinalizarCompra() {
     });
     if (e.target.name === 'payment_method') setShowPaymentForm(false);
   };
+
+  const elegir = (campo) => (valor) => setFormData((prev) => ({
+    ...prev, [campo]: valor,
+    // En la puerta no hay a quién cobrar en efectivo
+    ...(campo === 'delivery_option' && valor === 'door' && prev.payment_method === 'cash' && { payment_method: 'card' }),
+    ...(campo === 'fulfillment' && valor === 'pickup' && { delivery_option: 'hand' })
+  }));
 
   // Manejar selección de dirección guardada
   const handleSelectAddress = (addressId) => {
@@ -111,24 +135,14 @@ function FinalizarCompra() {
       setValidatingCoupon(true);
       setCouponError('');
 
-      // Calcular subtotal
-      const subtotal = getCartTotal();
-
-      // Validar cupón
-      const response = await couponService.validateCoupon(couponCode, subtotal, cartItems);
-
-      if (response.valid) {
-        setAppliedCoupon(response.coupon);
-        setDiscountAmount(response.discountAmount);
-        setFreeShipping(!!response.freeShipping);
-      }
-
+      const { coupon } = await couponService.validateCoupon(couponCode, {
+        subtotal: quote.subtotal, restaurantId: restaurant.id, fulfillment: formData.fulfillment
+      });
+      setAppliedCoupon(coupon);
     } catch (error) {
       console.error('❌ Error validando cupón:', error?.message);
       setCouponError(error.response?.data?.error || 'Cupón no válido');
       setAppliedCoupon(null);
-      setDiscountAmount(0);
-      setFreeShipping(false);
     } finally {
       setValidatingCoupon(false);
     }
@@ -138,8 +152,6 @@ function FinalizarCompra() {
   const handleRemoveCoupon = () => {
     setCouponCode('');
     setAppliedCoupon(null);
-    setDiscountAmount(0);
-    setFreeShipping(false);
     setCouponError('');
   };
 
@@ -148,25 +160,34 @@ function FinalizarCompra() {
   const lastRequest = useRef({});
   const createOrder = async () => {
     const content = {
-      items: cartItems.map((item) => ({
-        product_id: item.id,
-        quantity: item.quantity,
-        extras: item.extras?.map((e) => e.id) || []
-      })),
-      delivery_address: {
-        street: formData.street.trim(),
-        city: formData.city.trim(),
-        postal_code: formData.postal_code,
-        reference: formData.reference
-      },
+      items: lineasDe(cartItems),
+      fulfillment: formData.fulfillment,
+      ...(!retiro && {
+        delivery_address: {
+          street: formData.street.trim(),
+          city: formData.city.trim(),
+          postal_code: formData.postal_code,
+          reference: formData.reference
+        },
+        delivery_option: formData.delivery_option,
+        delivery_instructions: formData.delivery_instructions,
+        tip
+      }),
+      ...(scheduledFor && { scheduled_for: scheduledFor }),
       payment_method: formData.payment_method,
       special_instructions: formData.special_instructions,
-      couponId: appliedCoupon?.id
+      couponId: quote.coupon?.id
     };
     const key = JSON.stringify(content);
     if (lastRequest.current.key !== key) lastRequest.current = { key, id: crypto.randomUUID?.() };
-    const { order } = await orderService.createOrder({ ...content, request_id: lastRequest.current.id });
-    return order;
+    try {
+      // El total que está en pantalla: si ya no es ese, el servidor no crea el pedido y lo avisa
+      const { order } = await orderService.createOrder({ ...content, request_id: lastRequest.current.id, expected_total: quote.total });
+      return order;
+    } catch (err) {
+      if ([400, 409].includes(err.response?.status)) cotizacion.refrescar();
+      throw err;
+    }
   };
 
   // Una vez creado, el pedido sigue en su propia página: así nunca se crea dos veces
@@ -178,7 +199,7 @@ function FinalizarCompra() {
   const handleSubmit = async () => {
     setError('');
 
-    if (!formData.street.trim() || !formData.city.trim()) {
+    if (!retiro && (!formData.street.trim() || !formData.city.trim())) {
       setError('Por favor completa la dirección de entrega (Calle y Ciudad son requeridos)');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -202,7 +223,7 @@ function FinalizarCompra() {
       goToOrder(order);
     } catch (err) {
       console.error('Error al procesar pedido:', err?.message);
-      setError(err.response?.data?.error || 'Error al procesar el pedido');
+      setError(mensajeDe(err, 'Error al procesar el pedido'));
       window.scrollTo({ top: 0, behavior: 'smooth' });
       enviando.current = false;
       setLoading(false);
@@ -218,12 +239,10 @@ function FinalizarCompra() {
     } catch (err) {
       console.error('Pago con tarjeta no aprobado:', err?.message);
       const reason = err.response?.data?.error || 'No se pudo procesar el pago';
-      goToOrder(order, `${reason}. Tu pedido está guardado: puedes intentar el pago de nuevo aquí.`);
+      goToOrder(order, `${reason.replace(/\.$/, '')}. Tu pedido está guardado: puedes intentar el pago de nuevo aquí.`);
       throw err;
     }
   };
-
-  const totals = calculateTotals(getCartTotal(), discountAmount, freeShipping);
 
   if (cartItems.length === 0) {
     return (
@@ -245,21 +264,13 @@ function FinalizarCompra() {
     );
   }
 
-  if (!totals) {
-    return (
-      <div className="checkout-empty">
-        <p className="text-lg text-muted">{pricingError || 'Cargando...'}</p>
-      </div>
-    );
-  }
-
   return (
     <div className="checkout-page">
       <div className="container container-7xl">
         {/* Header */}
         <div className="checkout-header animate-fade-in-up">
           <h1 className="heading-1">🛍️ Finalizar Pedido</h1>
-          <p className="text-lg text-muted">Completa tu información para recibir tu pedido</p>
+          <p className="text-lg text-muted">Tu pedido de <strong>{restaurant.name}</strong></p>
         </div>
 
         {/* Error Alert */}
@@ -270,12 +281,38 @@ function FinalizarCompra() {
           </div>
         )}
 
+        <AvisoCotizacion cotizacion={cotizacion} cartItems={cartItems} onQuitar={removeFromCart} />
+
         {/* Main Layout */}
         <div className="checkout-layout">
           {/* Form Section */}
           <div className="checkout-form-section">
             <div className="checkout-form animate-fade-in-up animate-delay-1">
+              <div className="form-section card">
+                <h2 className="form-section-title heading-4">
+                  <span className="section-icon">🛵</span>
+                  ¿Cómo lo quieres?
+                </h2>
+                <Opciones nombre="fulfillment" etiqueta="Entrega o retiro" valor={formData.fulfillment} onCambiar={elegir('fulfillment')} opciones={[
+                  { valor: 'delivery', emoji: '🛵', nombre: 'A domicilio', detalle: quote ? `Envío ${dinero(quote.restaurant.delivery_fee)}` : 'Te lo llevamos' },
+                  { valor: 'pickup', emoji: '🏪', nombre: 'Retiro en el local', detalle: 'Sin costo de envío' }
+                ]} />
+                {retiro && quote && (
+                  <p className="form-hint">📍 Retiras en <strong>{[quote.restaurant.address, quote.restaurant.city].filter(Boolean).join(', ') || quote.restaurant.name}</strong>. Al recogerlo te pedirán el PIN de tu pedido.</p>
+                )}
+              </div>
+
+              <div className="form-section card">
+                <h2 className="form-section-title heading-4">
+                  <span className="section-icon">🕒</span>
+                  ¿Para cuándo?
+                </h2>
+                <CuandoLlega restaurantId={restaurant.id} valor={scheduledFor} onCambiar={setScheduledFor} retiro={retiro}
+                  minutos={quote?.estimated_minutes} motivo={quote && !quote.can_order && quote.subtotal >= quote.restaurant.min_order ? quote.reason : null} />
+              </div>
+
               {/* Address Section */}
+              {!retiro && (
               <div className="form-section card">
                 <h2 className="form-section-title heading-4">
                   <span className="section-icon">📍</span>
@@ -412,7 +449,29 @@ function FinalizarCompra() {
                     </div>
                   </>
                 )}
+
+                <p className="label delivery-option-label">¿Cómo te lo entregamos?</p>
+                <Opciones nombre="delivery_option" etiqueta="Opción de entrega" valor={formData.delivery_option} onCambiar={elegir('delivery_option')}
+                  opciones={Object.entries(ENTREGA).map(([valor, opcion]) => ({ valor, ...opcion }))} />
+                <div className="form-group">
+                  <label className="label" htmlFor="delivery_instructions">Instrucciones para el repartidor</label>
+                  <input id="delivery_instructions" name="delivery_instructions" className="input input-lg" maxLength={300} placeholder="Ej: Timbre del segundo piso"
+                    value={formData.delivery_instructions} onChange={handleChange} />
+                  <p className="helper-text">Opcional. Solo las ve el repartidor que acepta tu pedido</p>
+                </div>
               </div>
+              )}
+
+              {!retiro && (
+                <div className="form-section card">
+                  <h2 className="form-section-title heading-4">
+                    <span className="section-icon">💛</span>
+                    Propina para el repartidor
+                  </h2>
+                  <SelectorPropina valor={tip} onCambiar={setTip} />
+                  <p className="helper-text">Opcional. Es toda para quien te lo lleva</p>
+                </div>
+              )}
 
               {/* Payment Section */}
               <div className="form-section card">
@@ -422,12 +481,13 @@ function FinalizarCompra() {
                 </h2>
 
                 <div className="payment-methods">
-                  <label className={`payment-option ${formData.payment_method === 'cash' ? 'active' : ''}`}>
+                  <label className={`payment-option ${formData.payment_method === 'cash' ? 'active' : ''} ${formData.delivery_option === 'door' ? 'disabled' : ''}`}>
                     <input
                       type="radio"
                       name="payment_method"
                       value="cash"
                       checked={formData.payment_method === 'cash'}
+                      disabled={formData.delivery_option === 'door'}
                       onChange={handleChange}
                       className="radio"
                     />
@@ -435,7 +495,7 @@ function FinalizarCompra() {
                       <span className="payment-icon">💵</span>
                       <div className="payment-details">
                         <span className="payment-name">Efectivo</span>
-                        <span className="payment-desc">Pago contra entrega</span>
+                        <span className="payment-desc">{formData.delivery_option === 'door' ? 'No disponible si lo dejan en la puerta' : retiro ? 'Pagas al retirar' : 'Pago contra entrega'}</span>
                       </div>
                     </div>
                   </label>
@@ -471,16 +531,16 @@ function FinalizarCompra() {
                       <span className="payment-icon">📱</span>
                       <div className="payment-details">
                         <span className="payment-name">Transferencia</span>
-                        <span className="payment-desc">Bancaria / QR</span>
+                        <span className="payment-desc">Bancaria, con comprobante</span>
                       </div>
                     </div>
                   </label>
                 </div>
 
                 {/* Mostrar formularios de pago según el método seleccionado */}
-                {showPaymentForm && (
+                {showPaymentForm && quote && (
                   <PagoTarjeta
-                    amount={totals.total}
+                    amount={quote.total}
                     onPay={handleCardPayment}
                     onDone={() => goToOrder(paidOrder.current)}
                   />
@@ -491,7 +551,7 @@ function FinalizarCompra() {
               <div className="form-section card">
                 <h2 className="form-section-title heading-4">
                   <span className="section-icon">📝</span>
-                  Instrucciones Especiales
+                  Notas para el restaurante
                 </h2>
 
                 <div className="form-group">
@@ -513,7 +573,7 @@ function FinalizarCompra() {
                 <button
                   type="button"
                   onClick={handleSubmit}
-                  disabled={loading}
+                  disabled={loading || !listo}
                   className="btn btn-success btn-xl btn-block hover-lift"
                 >
                   {loading ? (
@@ -589,7 +649,7 @@ function FinalizarCompra() {
                       />
                       <button
                         onClick={handleApplyCoupon}
-                        disabled={validatingCoupon || !couponCode.trim()}
+                        disabled={validatingCoupon || !couponCode.trim() || !quote}
                         className="apply-coupon-btn"
                       >
                         {validatingCoupon ? 'Validando...' : 'Aplicar'}
@@ -599,7 +659,7 @@ function FinalizarCompra() {
                     <div className="applied-coupon">
                       <div className="coupon-info">
                         <span className="coupon-badge">✅ {appliedCoupon.code}</span>
-                        <span className="coupon-savings">{freeShipping ? 'Envío gratis' : `-$${discountAmount.toFixed(2)}`}</span>
+                        <span className="coupon-savings">{!quote?.coupon ? '' : quote.coupon.free_shipping ? 'Envío gratis' : `-${dinero(quote.discount)}`}</span>
                       </div>
                       <button onClick={handleRemoveCoupon} className="remove-coupon-btn">
                         ✕ Quitar
@@ -607,48 +667,17 @@ function FinalizarCompra() {
                     </div>
                   )}
 
-                  {couponError && (
+                  {(couponError || quote?.coupon_error) && (
                     <div className="coupon-error">
-                      ⚠️ {couponError}
+                      ⚠️ {couponError || `${quote.coupon_error}. No se aplicará.`}
                     </div>
                   )}
                 </div>
 
                 <div className="summary-divider"></div>
 
-                {/* Totals */}
-                <div className="summary-totals">
-                  <div className="summary-row">
-                    <span>Subtotal:</span>
-                    <span className="font-semibold">${totals.subtotal.toFixed(2)}</span>
-                  </div>
-
-                  {appliedCoupon && !freeShipping && (
-                    <div className="summary-row discount-row">
-                      <span>Descuento ({appliedCoupon.code}):</span>
-                      <span className="discount-amount">-${discountAmount.toFixed(2)}</span>
-                    </div>
-                  )}
-
-                  <div className="summary-row">
-                    <span>Envío:</span>
-                    <span className="font-semibold">${totals.delivery_fee.toFixed(2)}</span>
-                  </div>
-
-                  <div className="summary-row">
-                    <span>{totals.taxLabel}:</span>
-                    <span className="font-semibold">${totals.tax.toFixed(2)}</span>
-                  </div>
-                </div>
-
-                <div className="summary-divider"></div>
-
-                <div className="summary-total">
-                  <span className="total-label">Total a Pagar:</span>
-                  <span className="total-value text-gradient">
-                    ${totals.total.toFixed(2)}
-                  </span>
-                </div>
+                <ResumenCobro quote={quote} loading={calculando} retiro={retiro} />
+                {scheduledFor && <p className="form-hint">🗓️ Programado para {diaYHora(scheduledFor)}</p>}
               </div>
             </div>
           </div>

@@ -1,21 +1,9 @@
 import api from '../../compartido/api/api';
 
+const datos = (promesa) => promesa.then((respuesta) => respuesta.data);
+
 export const paymentService = {
-  // Procesar pago
-  processPayment: async (paymentData) => {
-    const response = await api.post('/payments', paymentData);
-    return response.data;
-  },
-
-  // Obtener pago por orden
-  getPaymentByOrderId: async (orderId) => {
-    const response = await api.get(`/payments/order/${orderId}`);
-    return response.data;
-  },
-
-  // Obtener historial de pagos
-  getUserPayments: async () => {
-    const response = await api.get('/payments/user');
-    return response.data;
-  }
+  processPayment: (pago) => datos(api.post('/payments', pago)),
+  // Propina con tarjeta después de la entrega
+  tip: (propina) => datos(api.post('/payments/tip', propina))
 };

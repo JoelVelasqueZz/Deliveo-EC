@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { inicioDe } from '../../compartido/utilidades/inicio';
 import { useAuth } from '../../compartido/contexto/ContextoAutenticacion';
 import { authService } from '../../compartido/api/autenticacion';
 
@@ -25,7 +26,7 @@ const EntradaGoogle = () => {
           return;
         }
         completeLogin(data);
-        navigate('/menu', { replace: true });
+        navigate(inicioDe(data.user), { replace: true });
       } catch (error) {
         console.error('❌ [GoogleAuth] Error:', error.response?.data?.error || error.message);
         navigate('/login?error=google_auth_failed', { replace: true });

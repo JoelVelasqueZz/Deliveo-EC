@@ -106,6 +106,21 @@ export const CartProvider = ({ children }) => {
   // Limpiar carrito
   const clearCart = () => setCartItems(() => []);
 
+  /** Corrige los precios guardados con los que acaba de dar el servidor. Devuelve los que cambiaron. */
+  const syncPrices = (actuales) => {
+    const unidad = (item) => parseFloat(item.price) + (item.extras || []).reduce((suma, e) => suma + parseFloat(e.price), 0);
+    if (actuales.length !== cartItems.length || actuales.some((a, i) => a.product_id !== cartItems[i].id)) return [];
+    const cambiados = cartItems.map((item, i) => ({ cartItemId: item.cartItemId, name: item.name, antes: unidad(item), ahora: unidad(actuales[i]), nuevo: actuales[i] }))
+      .filter((c) => c.antes.toFixed(2) !== c.ahora.toFixed(2));
+    if (cambiados.length > 0) {
+      setCartItems((prev) => prev.map((item) => {
+        const c = cambiados.find((x) => x.cartItemId === item.cartItemId);
+        return c ? { ...item, price: c.nuevo.price, extras: c.nuevo.extras } : item;
+      }));
+    }
+    return cambiados;
+  };
+
   /** Pone estos productos en lugar de lo que haya. Lo usa "Pedir de nuevo". */
   const replaceCart = (items) => setCartItems(() => items.map((item) => ({ ...item, cartItemId: crypto.randomUUID() })));
 
@@ -131,6 +146,7 @@ export const CartProvider = ({ children }) => {
     canOrder: !user || ['customer', 'admin'].includes(user.role),
     addToCart,
     replaceCart,
+    syncPrices,
     updateQuantity,
     removeFromCart,
     clearCart,

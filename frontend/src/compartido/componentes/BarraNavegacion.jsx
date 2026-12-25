@@ -5,6 +5,12 @@ import { useState, useEffect, useRef } from 'react';
 import CampanaNotificaciones from './CampanaNotificaciones';
 import './BarraNavegacion.css';
 
+// Quien trabaja en la app ve lo suyo; el cliente y el administrador, lo de pedir
+const ENLACES = {
+  delivery: [['/delivery/available-orders', '📦 Disponibles'], ['/delivery/my-deliveries', '🚚 Mis Entregas'], ['/delivery/earnings', '💰 Ganancias']],
+  restaurant: [['/restaurant/orders', '📋 Pedidos'], ['/restaurant/menu', '📖 Mi menú'], ['/restaurant/settings', '⚙️ Horario y datos']]
+};
+
 function BarraNavegacion() {
   const { user, logout } = useAuth();
   const { getItemCount } = useCart();
@@ -98,23 +104,12 @@ function BarraNavegacion() {
             {user ? (
               <>
                 {/* Links para usuarios autenticados */}
-                {user.role === 'delivery' ? (
-                  <>
-                    <Link
-                      to="/delivery/available-orders"
-                      className={`navbar-link hover-underline ${isActive('/delivery/available-orders')}`}
-                      onClick={closeMobileMenu}
-                    >
-                      📦 Disponibles
+                {ENLACES[user.role] ? (
+                  ENLACES[user.role].map(([ruta, texto]) => (
+                    <Link key={ruta} to={ruta} className={`navbar-link hover-underline ${isActive(ruta)}`} onClick={closeMobileMenu}>
+                      {texto}
                     </Link>
-                    <Link
-                      to="/delivery/my-deliveries"
-                      className={`navbar-link hover-underline ${isActive('/delivery/my-deliveries')}`}
-                      onClick={closeMobileMenu}
-                    >
-                      🚚 Mis Entregas
-                    </Link>
-                  </>
+                  ))
                 ) : (
                   <>
                     <Link
@@ -200,7 +195,7 @@ function BarraNavegacion() {
                         Ver Perfil
                       </Link>
 
-                      {user.role !== 'delivery' && (
+                      {!ENLACES[user.role] && (
                         <>
                           <Link
                             to="/favorites"

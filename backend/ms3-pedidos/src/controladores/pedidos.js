@@ -270,6 +270,10 @@ const getOrderById = async (req, res) => {
       items: await itemsDe(id)
     };
     if (order.payment_method === 'transfer') order.has_receipt = comprobantes.existe(order.id);
+    if (order.fulfillment === 'pickup') { // a dónde ir a retirarlo
+      const local = await restauranteDe(fila).catch(() => null);
+      order.restaurant_address = local && [local.address, local.city].filter(Boolean).join(', ');
+    }
     res.json({ order });
   } catch (error) {
     responderFallo(res, error, 'Error al obtener orden');

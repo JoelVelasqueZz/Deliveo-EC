@@ -1,82 +1,73 @@
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { adminService } from '../api/administracion';
+import { restaurantService } from '../api/restaurantes';
 import { paymentMethod, paymentStatusText } from '../../pedidos/utilidades/pago-pedido';
+import { ESTADOS, estadoPedido, esAnterior, esRetiro } from '../../pedidos/utilidades/estado-pedido';
+import { useEnVivo } from '../../compartido/hooks/useEnVivo';
+import { diaYHora, fechaYHora, mensajeDe } from '../../compartido/utilidades/formato';
 import './GestionPedidos.css';
+
+// A dónde puede hacer avanzar un administrador cada pedido, como lo haría el restaurante. El servidor lo comprueba.
+const SIGUIENTE = { placed: ['preparing'], preparing: ['ready'] };
+const cambiosDe = (order) => {
+  if (['delivered', 'cancelled'].includes(order.status)) return [];
+  const avances = esAnterior(order) ? { confirmed: ['preparing', 'ready'], preparing: ['ready'] } : SIGUIENTE;
+  return [...(avances[order.status] ?? []), 'cancelled'];
+};
+const COLOR = { pending: 'warning', scheduled: 'info', placed: 'warning', preparing: 'primary', delivered: 'success', cancelled: 'error' };
+
+const SIN_FILTROS = { status: '', searchTerm: '', dateFrom: '', dateTo: '', restaurant: '', refunds: '' };
 
 function GestionPedidos() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [filters, setFilters] = useState({
-    status: '',
-    searchTerm: '',
-    dateFrom: '',
-    dateTo: ''
-  });
+  const [parametros] = useSearchParams();
+  const [filters, setFilters] = useState({ ...SIN_FILTROS, refunds: parametros.get('refunds') ? 'true' : '' });
+  const [restaurants, setRestaurants] = useState([]);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showStatusModal, setShowStatusModal] = useState(false);
   const [newStatus, setNewStatus] = useState('');
   const [statusNotes, setStatusNotes] = useState('');
+  const [prepMinutes, setPrepMinutes] = useState('30');
   const [updating, setUpdating] = useState(false);
   const [modalError, setModalError] = useState('');
 
-  // Estados completos para visualización (incluyendo los que solo repartidores pueden establecer)
-  const allStatusOptions = [
-    { value: 'pending', label: 'Pendiente', icon: '⏳', color: 'warning' },
-    { value: 'confirmed', label: 'Confirmado', icon: '✅', color: 'info' },
-    { value: 'preparing', label: 'Preparando', icon: '👨‍🍳', color: 'primary' },
-    { value: 'ready', label: 'Listo para Recoger', icon: '📦', color: 'info' },
-    { value: 'delivering', label: 'En Camino', icon: '🚚', color: 'info' },
-    { value: 'delivered', label: 'Entregado', icon: '🎉', color: 'success' },
-    { value: 'cancelled', label: 'Cancelado', icon: '❌', color: 'error' }
-  ];
-
-  // "En camino" y "Entregado" los marca el repartidor; "Pendiente" es solo el estado inicial
-  const statusOptions = allStatusOptions.filter(s => ['confirmed', 'preparing', 'ready', 'cancelled'].includes(s.value));
-  const canChangeStatus = (order) => !['delivering', 'delivered', 'cancelled'].includes(order.status);
-
   useEffect(() => {
-    let vigente = true; // ignora la respuesta de un filtro que ya se cambió
+    restaurantService.getAll().then((data) => setRestaurants(data.restaurants)).catch((err) => console.error('Error al cargar restaurantes:', err?.message));
+  }, []);
 
-    const loadOrders = async () => {
-      try {
-        const data = await adminService.getAllOrders({
-          ...(filters.status && { status: filters.status }),
-          ...(filters.searchTerm && { search: filters.searchTerm }),
-          ...(filters.dateFrom && { dateFrom: filters.dateFrom }),
-          ...(filters.dateTo && { dateTo: filters.dateTo })
-        });
-        if (!vigente) return;
-        setOrders(data.orders || []);
-        setError('');
-      } catch (err) {
-        console.error('❌ Error al cargar pedidos:', err?.message);
-        if (vigente) setError('Error al cargar los pedidos');
-      } finally {
-        if (vigente) setLoading(false);
-      }
-    };
-
-    loadOrders();
-
-    // Cada 30 segundos se actualiza sin quitar la lista de la pantalla
-    const pollInterval = setInterval(loadOrders, 30000);
-    return () => {
-      vigente = false;
-      clearInterval(pollInterval);
-    };
+  const pedido = useRef(null); // ignora la respuesta de un filtro que ya se cambió
+  const loadOrders = useCallback(async () => {
+    const este = {};
+    pedido.current = este;
+    try {
+      const data = await adminService.getAllOrders({
+        ...(filters.status && { status: filters.status }),
+        ...(filters.searchTerm && { search: filters.searchTerm }),
+        ...(filters.dateFrom && { dateFrom: filters.dateFrom }),
+        ...(filters.dateTo && { dateTo: filters.dateTo }),
+        ...(filters.restaurant && { restaurant_id: filters.restaurant }),
+        ...(filters.refunds && { refunds: 'true' })
+      });
+      if (pedido.current !== este) return;
+      setOrders(data.orders || []);
+      setError('');
+    } catch (err) {
+      console.error('❌ Error al cargar pedidos:', err?.message);
+      if (pedido.current === este) setError('Error al cargar los pedidos');
+    } finally {
+      if (pedido.current === este) setLoading(false);
+    }
   }, [filters]);
-
-  const getStatusInfo = (status) => {
-    // Usar allStatusOptions para visualización (incluye estados de repartidor)
-    return allStatusOptions.find(s => s.value === status) || allStatusOptions[0];
-  };
+  useEnVivo(loadOrders); // se actualiza sin quitar la lista de la pantalla
 
   const handleStatusChange = (order) => {
     setSelectedOrder(order);
     setNewStatus('');
     setStatusNotes('');
+    setPrepMinutes('30');
     setModalError('');
     setShowStatusModal(true);
   };
@@ -88,25 +79,17 @@ function GestionPedidos() {
       setUpdating(true);
       setModalError('');
 
-      const data = await adminService.updateOrderStatus(
-        selectedOrder.id,
-        newStatus,
-        statusNotes
-      );
-
-      // Actualizar la orden en la lista
-      setOrders(orders.map(order =>
-        order.id === selectedOrder.id
-          ? { ...order, status: newStatus, payment_status: data.order?.payment_status || order.payment_status }
-          : order
-      ));
+      await adminService.updateOrderStatus(selectedOrder.id, {
+        status: newStatus, notes: statusNotes, ...(newStatus === 'preparing' && { prep_minutes: Number(prepMinutes) })
+      });
+      await loadOrders();
 
       setShowStatusModal(false);
       setSelectedOrder(null);
       setStatusNotes('');
     } catch (err) {
       console.error('Error al actualizar estado:', err?.message);
-      setModalError(err.response?.data?.error || 'Error al actualizar el estado del pedido');
+      setModalError(mensajeDe(err, 'Error al actualizar el estado del pedido'));
     } finally {
       setUpdating(false);
     }
@@ -117,30 +100,7 @@ function GestionPedidos() {
   };
 
   const clearFilters = () => {
-    setFilters({
-      status: '',
-      searchTerm: '',
-      dateFrom: '',
-      dateTo: ''
-    });
-  };
-
-  const formatDate = (dateString) => {
-    try {
-      if (!dateString) return 'Fecha no disponible';
-      const date = new Date(dateString);
-      if (isNaN(date.getTime())) return 'Fecha inválida';
-      return date.toLocaleDateString('es-ES', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
-      });
-    } catch (error) {
-      console.error('Error al formatear fecha:', error?.message);
-      return 'Error en fecha';
-    }
+    setFilters(SIN_FILTROS);
   };
 
   if (loading && orders.length === 0) {
@@ -187,11 +147,17 @@ function GestionPedidos() {
                 className="filter-select"
               >
                 <option value="">Todos los estados</option>
-                {allStatusOptions.map(status => (
-                  <option key={status.value} value={status.value}>
-                    {status.icon} {status.label}
-                  </option>
+                {Object.entries(ESTADOS).map(([estado, { texto, emoji }]) => (
+                  <option key={estado} value={estado}>{emoji} {texto}</option>
                 ))}
+              </select>
+            </div>
+
+            <div className="filter-group">
+              <label className="filter-label" htmlFor="f-restaurant">Restaurante</label>
+              <select id="f-restaurant" value={filters.restaurant} onChange={(e) => handleFilterChange('restaurant', e.target.value)} className="filter-select">
+                <option value="">Todos</option>
+                {restaurants.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
               </select>
             </div>
 
@@ -227,7 +193,11 @@ function GestionPedidos() {
             </div>
           </div>
 
-          {(filters.status || filters.searchTerm || filters.dateFrom || filters.dateTo) && (
+          <label className="refunds-filter">
+            <input type="checkbox" checked={Boolean(filters.refunds)} onChange={(e) => handleFilterChange('refunds', e.target.checked ? 'true' : '')} /> Solo transferencias por devolver
+          </label>
+
+          {Object.values(filters).some(Boolean) && (
             <button onClick={clearFilters} className="btn btn-ghost btn-sm">
               🗑️ Limpiar filtros
             </button>
@@ -250,6 +220,7 @@ function GestionPedidos() {
                 <thead>
                   <tr>
                     <th>ID</th>
+                    <th>Restaurante</th>
                     <th>Cliente</th>
                     <th>Fecha</th>
                     <th>Items</th>
@@ -268,20 +239,22 @@ function GestionPedidos() {
                         return null;
                       }
 
-                      const statusInfo = getStatusInfo(order.status);
+                      const estado = estadoPedido(order.status);
+                      const cambios = cambiosDe(order);
                       const orderId = String(order.id).substring(0, 8).toUpperCase();
                       const orderTotal = parseFloat(order.total || 0).toFixed(2);
 
                       return (
                         <tr key={order.id} className="order-row">
                           <td className="order-id">#{orderId}</td>
+                          <td>{order.restaurant_name || restaurants.find((r) => r.id === order.restaurant_id)?.name || '—'}</td>
                           <td>
                             <div className="customer-info">
                               <div className="customer-name">{order.user_name || 'Desconocido'}</div>
                               <div className="customer-email">{order.user_email || 'N/A'}</div>
                             </div>
                           </td>
-                          <td className="order-date">{formatDate(order.created_at)}</td>
+                          <td className="order-date">{fechaYHora(order.created_at)}{order.scheduled_for && <div className="order-scheduled">🗓️ Para {diaYHora(order.scheduled_for)}</div>}</td>
                           <td className="order-items">{order.item_count || 0} item(s)</td>
                           <td className="order-total">
                             ${orderTotal}
@@ -290,7 +263,7 @@ function GestionPedidos() {
                             </div>
                           </td>
                         <td className="order-address">
-                          {order.street && order.city ? (
+                          {esRetiro(order) ? '🏪 Retiro en el local' : order.street && order.city ? (
                             <div className="address-info">
                               <div>{order.street}</div>
                               <div className="text-muted">{order.city}</div>
@@ -300,8 +273,8 @@ function GestionPedidos() {
                           )}
                         </td>
                         <td>
-                          <span className={`status-badge status-${statusInfo.color}`}>
-                            {statusInfo.icon} {statusInfo.label}
+                          <span className={`status-badge status-${COLOR[order.status] ?? 'info'}`}>
+                            {estado.emoji} {estado.texto}
                           </span>
                         </td>
                         <td>
@@ -316,9 +289,9 @@ function GestionPedidos() {
                             <button
                               onClick={() => handleStatusChange(order)}
                               className="btn-icon btn-icon-sm"
-                              title={canChangeStatus(order) ? 'Cambiar estado' : 'Este pedido ya no se puede cambiar desde aquí'}
-                              disabled={!canChangeStatus(order)}
-                              style={canChangeStatus(order) ? undefined : { opacity: 0.4, cursor: 'not-allowed' }}
+                              title={cambios.length ? 'Cambiar estado' : 'Este pedido ya terminó'}
+                              disabled={cambios.length === 0}
+                              style={cambios.length ? undefined : { opacity: 0.4, cursor: 'not-allowed' }}
                             >
                               🔄
                             </button>
@@ -368,20 +341,26 @@ function GestionPedidos() {
                     disabled={updating}
                   >
                     <option value="" disabled>Selecciona un estado</option>
-                    {statusOptions.filter(status => status.value !== selectedOrder.status).map(status => (
-                      <option key={status.value} value={status.value}>
-                        {status.icon} {status.label}
-                      </option>
+                    {cambiosDe(selectedOrder).map((estado) => (
+                      <option key={estado} value={estado}>{ESTADOS[estado].emoji} {ESTADOS[estado].texto}</option>
                     ))}
                   </select>
                 </div>
 
+                {newStatus === 'preparing' && (
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="prep">Minutos de preparación</label>
+                    <input id="prep" type="number" min="1" max="180" className="form-input" value={prepMinutes} onChange={(e) => setPrepMinutes(e.target.value)} disabled={updating} />
+                  </div>
+                )}
+
                 <div className="form-group">
-                  <label className="form-label">Notas (opcional)</label>
+                  <label className="form-label">{newStatus === 'cancelled' ? 'Motivo (lo verá el cliente)' : 'Notas (opcional)'}</label>
                   <textarea
                     value={statusNotes}
                     onChange={(e) => setStatusNotes(e.target.value)}
-                    placeholder="Agregar notas sobre el cambio de estado..."
+                    placeholder={newStatus === 'cancelled' ? 'Por qué se cancela. Si ya pagó, se le devuelve todo' : 'Agregar notas sobre el cambio de estado...'}
+                    maxLength={300}
                     className="form-textarea"
                     rows="3"
                     disabled={updating}
@@ -402,7 +381,7 @@ function GestionPedidos() {
                 <button
                   onClick={handleUpdateStatus}
                   className="btn btn-primary"
-                  disabled={updating || !newStatus}
+                  disabled={updating || !newStatus || (newStatus === 'cancelled' && !statusNotes.trim())}
                 >
                   {updating ? (
                     <>

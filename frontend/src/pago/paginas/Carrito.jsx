@@ -1,25 +1,15 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useCart, MAX_POR_PRODUCTO } from '../../compartido/contexto/ContextoCarrito';
-import { usePrecios } from '../hooks/usePrecios';
-import { useAuth } from '../../compartido/contexto/ContextoAutenticacion';
+import { useCotizacion } from '../hooks/useCotizacion';
+import ResumenCobro from '../componentes/ResumenCobro';
+import AvisoCotizacion from '../componentes/AvisoCotizacion';
 import './Carrito.css';
 
 function Carrito() {
-  const { cartItems, restaurant, updateQuantity, removeFromCart, getCartTotal, clearCart } = useCart();
-  const { isAuthenticated } = useAuth();
+  const { cartItems, restaurant, updateQuantity, removeFromCart, clearCart } = useCart();
   const navigate = useNavigate();
-
-  const handleCheckout = () => {
-    if (!isAuthenticated) {
-      navigate('/login');
-      return;
-    }
-    navigate('/checkout');
-  };
-
-  const { calculateTotals, error } = usePrecios();
-  const totals = calculateTotals(getCartTotal());
-  const dolares = (valor) => (totals ? `$${totals[valor].toFixed(2)}` : '...');
+  const cotizacion = useCotizacion();
+  const { quote, loading } = cotizacion;
 
   if (cartItems.length === 0) {
     return (
@@ -50,6 +40,8 @@ function Carrito() {
             {cartItems.length} producto{cartItems.length !== 1 ? 's' : ''} de <Link to={`/restaurants/${restaurant.id}`}><strong>{restaurant.name}</strong></Link>
           </p>
         </div>
+
+        <AvisoCotizacion cotizacion={cotizacion} cartItems={cartItems} onQuitar={removeFromCart} />
 
         <div className="cart-layout">
           {/* Cart Items */}
@@ -134,31 +126,10 @@ function Carrito() {
             <div className="summary-card card card-elevated sticky-summary animate-fade-in-up animate-delay-2">
               <h3 className="summary-title heading-4">Resumen del Pedido</h3>
 
-              <div className="summary-row">
-                <span>Subtotal:</span>
-                <span className="font-semibold">${getCartTotal().toFixed(2)}</span>
-              </div>
+              <ResumenCobro quote={quote} loading={loading} />
+              <p className="form-hint">Con envío a domicilio. Al pagar puedes elegir retiro, programarlo, dejar propina o usar un cupón.</p>
 
-              <div className="summary-row">
-                <span>Envío:</span>
-                <span className="font-semibold">{dolares('delivery_fee')}</span>
-              </div>
-
-              <div className="summary-row">
-                <span>{totals?.taxLabel || 'IVA'}:</span>
-                <span className="font-semibold">{dolares('tax')}</span>
-              </div>
-
-              <div className="summary-divider"></div>
-
-              <div className="summary-total">
-                <span className="total-label">Total:</span>
-                <span className="total-value text-gradient">{dolares('total')}</span>
-              </div>
-
-              {error && <p className="text-muted" role="alert">⚠️ {error}</p>}
-
-              <button onClick={handleCheckout} className="btn btn-primary btn-lg btn-block hover-lift mt-6">
+              <button onClick={() => navigate('/checkout')} disabled={!quote} className="btn btn-primary btn-lg btn-block hover-lift mt-6">
                 Proceder al Pago 💳
               </button>
 

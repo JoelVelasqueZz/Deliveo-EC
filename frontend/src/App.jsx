@@ -29,12 +29,17 @@ import GestionUsuarios from './administracion/paginas/GestionUsuarios';
 import Reportes from './administracion/paginas/Reportes';
 import PedidosDisponibles from './repartidor/paginas/PedidosDisponibles';
 import MisEntregas from './repartidor/paginas/MisEntregas';
+import Ganancias from './repartidor/paginas/Ganancias';
+import PedidosRestaurante from './restaurante/paginas/PedidosRestaurante';
+import MenuRestaurante from './restaurante/paginas/MenuRestaurante';
+import AjustesRestaurante from './restaurante/paginas/AjustesRestaurante';
 import Notificaciones from './compartido/paginas/Notificaciones';
 import EntradaGoogle from './cuenta/paginas/EntradaGoogle';
 
 // Importar componentes
 import RutaAdministrador from './compartido/componentes/RutaAdministrador';
 import ModalCuponBienvenida from './menu/componentes/ModalCuponBienvenida';
+import { inicioDe } from './compartido/utilidades/inicio';
 
 // Componente para rutas protegidas
 function ProtectedRoute({ children }) {
@@ -51,15 +56,15 @@ function ProtectedRoute({ children }) {
   return children;
 }
 
-// Componente para rutas que solo usa el repartidor
-function ProtectedDeliveryRoute({ children }) {
+// Rutas de un solo rol: el repartidor o el restaurante. Los permisos de verdad los comprueba cada servicio
+function RutaDeRol({ rol, children }) {
   const { user } = useAuth();
 
   if (!user) {
     return <Navigate to="/login" replace />;
   }
 
-  return user.role === 'delivery' ? children : <Navigate to="/menu" replace />;
+  return user.role === rol ? children : <Navigate to="/menu" replace />;
 }
 
 // Componente para rutas públicas (solo para usuarios no autenticados)
@@ -71,7 +76,7 @@ function PublicRoute({ children }) {
   }
 
   if (user) {
-    return <Navigate to="/menu" replace />;
+    return <Navigate to={inicioDe(user)} replace />;
   }
 
   return children;
@@ -285,19 +290,25 @@ function AppRoutes() {
         <Route
           path="/delivery/available-orders"
           element={
-            <ProtectedDeliveryRoute>
+            <RutaDeRol rol="delivery">
               <PedidosDisponibles />
-            </ProtectedDeliveryRoute>
+            </RutaDeRol>
           }
         />
         <Route
           path="/delivery/my-deliveries"
           element={
-            <ProtectedDeliveryRoute>
+            <RutaDeRol rol="delivery">
               <MisEntregas />
-            </ProtectedDeliveryRoute>
+            </RutaDeRol>
           }
         />
+        <Route path="/delivery/earnings" element={<RutaDeRol rol="delivery"><Ganancias /></RutaDeRol>} />
+
+        {/* Panel de cada restaurante */}
+        <Route path="/restaurant/orders" element={<RutaDeRol rol="restaurant"><PedidosRestaurante /></RutaDeRol>} />
+        <Route path="/restaurant/menu" element={<RutaDeRol rol="restaurant"><MenuRestaurante /></RutaDeRol>} />
+        <Route path="/restaurant/settings" element={<RutaDeRol rol="restaurant"><AjustesRestaurante /></RutaDeRol>} />
 
         {/* Ruta 404 */}
         <Route path="*" element={<NotFound />} />

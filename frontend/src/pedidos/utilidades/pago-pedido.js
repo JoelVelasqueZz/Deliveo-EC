@@ -12,6 +12,8 @@ export const paymentStatusText = (order) => {
   if (order.payment_status === 'completed') return '✅ Pagado';
   if (order.payment_status === 'refunded') return '↩️ Reembolsado';
   if (order.payment_status === 'refund_pending') return '↩️ Devolución pendiente';
+  if (order.payment_status === 'refund_review') return '🔎 Devolución por revisar';
+  if (order.payment_status === 'not_received') return 'El dinero no llegó';
   if (order.status === 'cancelled') return 'No se cobró';
   if (order.payment_method === 'cash') return order.status === 'delivered' ? '✅ Pagado' : 'Se paga al recibir';
   if (order.status === 'pending') return '⏳ Pendiente de pago';

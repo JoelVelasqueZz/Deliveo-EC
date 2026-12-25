@@ -931,3 +931,84 @@
     width: 100%;
   }
 }
+
+/* Opciones de entrega, propina y desglose */
+.option-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: var(--space-4);
+}
+
+.option-card {
+  padding: var(--space-4);
+}
+
+.option-card .payment-icon {
+  width: 44px;
+  height: 44px;
+  font-size: var(--text-2xl);
+}
+
+.payment-option.disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.payment-option:focus-within {
+  outline: 3px solid var(--primary-lighter);
+}
+
+.schedule-row,
+.delivery-option-label {
+  margin-top: var(--space-5);
+}
+
+.delivery-option-label {
+  display: block;
+  margin-bottom: var(--space-3);
+}
+
+.option-grid + .form-group {
+  margin-top: var(--space-5);
+}
+
+.tip-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.tip-chip {
+  padding: var(--space-3) var(--space-5);
+  font-weight: var(--font-semibold);
+  color: var(--dark);
+  background: var(--white);
+  border: 2px solid var(--gray-300);
+  border-radius: var(--radius-full);
+  transition: all var(--transition-base);
+}
+
+.tip-chip:hover,
+.tip-chip.active,
+.tip-input.active {
+  border-color: var(--primary);
+}
+
+.tip-chip.active {
+  color: var(--white);
+  background: var(--gradient-primary);
+}
+
+.tip-options .tip-input {
+  width: 140px;
+}
+
+.quote-stale {
+  opacity: 0.5;
+}
+
+.quote-waiting {
+  min-height: 3rem;
+  color: var(--gray-600);
+}

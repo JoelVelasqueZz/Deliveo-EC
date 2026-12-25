@@ -1,7 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import deliveryService from '../api/entregas';
+import Dato from '../componentes/Dato';
+import { useEnVivo } from '../../compartido/hooks/useEnVivo';
+import { dinero, mensajeDe } from '../../compartido/utilidades/formato';
 import { paymentToCollect } from '../../pedidos/utilidades/pago-pedido';
+import { numeroDe, ENTREGA } from '../../pedidos/utilidades/estado-pedido';
 import './PedidosDisponibles.css';
 
 const PedidosDisponibles = () => {
@@ -11,7 +15,7 @@ const PedidosDisponibles = () => {
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async () => {
     try {
       const data = await deliveryService.getAvailableOrders();
       setOrders(data.orders || []);
@@ -22,15 +26,8 @@ const PedidosDisponibles = () => {
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchOrders();
-
-    // Auto-refresh cada 30 segundos
-    const interval = setInterval(fetchOrders, 30000);
-    return () => clearInterval(interval);
   }, []);
+  useEnVivo(fetchOrders, (evento) => evento.type === 'available');
 
   const handleAcceptOrder = async (orderId) => {
     if (!window.confirm('¿Deseas aceptar este pedido?')) return;
@@ -38,12 +35,11 @@ const PedidosDisponibles = () => {
     setAccepting(orderId);
     try {
       await deliveryService.acceptOrder(orderId);
-      alert('✅ Pedido aceptado exitosamente');
       navigate('/delivery/my-deliveries');
     } catch (error) {
-      console.error('Error al aceptar pedido:', error);
-      alert('Error al aceptar pedido: ' + (error.response?.data?.error || error.message));
-      fetchOrders(); // otro repartidor pudo tomarlo antes
+      console.error('Error al aceptar pedido:', error?.message);
+      await fetchOrders(); // otro repartidor pudo tomarlo antes
+      setError(mensajeDe(error, 'No se pudo aceptar el pedido'));
     } finally {
       setAccepting(null);
     }
@@ -67,74 +63,35 @@ const PedidosDisponibles = () => {
         </button>
       </header>
 
-      {error && <div className="alert alert-error" role="alert">⚠️ {error}</div>}
+      {error && <div className="alert alert-error" role="alert"><span>⚠️</span><p>{error}</p></div>}
 
       {orders.length === 0 ? (
         <div className="no-orders">
           <div className="no-orders-icon">📭</div>
           <h2>No hay pedidos disponibles</h2>
-          <p>Los pedidos listos para recoger aparecerán aquí automáticamente</p>
-          <p className="hint">La página se actualiza cada 30 segundos</p>
+          <p>Los pedidos listos para recoger aparecen aquí al instante, sin recargar</p>
         </div>
       ) : (
         <div className="orders-grid">
           {orders.map(order => (
             <div key={order.id} className="order-card">
               <div className="order-header">
-                <h3>Pedido #{order.id.slice(0, 8).toUpperCase()}</h3>
-                <span className="order-amount">${parseFloat(order.total || 0).toFixed(2)}</span>
+                <h3>{order.restaurant_name || `Pedido ${numeroDe(order)}`}</h3>
+                {order.earnings && <span className="order-amount" title="Tu ganancia estimada">+{dinero(order.earnings)}</span>}
               </div>
 
               <div className="order-info">
-                <div className="info-row">
-                  <span className="icon">👤</span>
-                  <div className="info-content">
-                    <span className="label">Cliente</span>
-                    <span className="value">{order.customer_name}</span>
-                  </div>
-                </div>
-
-                <div className="info-row">
-                  <span className="icon">📞</span>
-                  <div className="info-content">
-                    <span className="label">Teléfono</span>
-                    <span className="value">{order.customer_phone || 'No registrado'}</span>
-                  </div>
-                </div>
-
-                <div className="info-row">
-                  <span className="icon">📍</span>
-                  <div className="info-content">
-                    <span className="label">Dirección</span>
-                    <span className="value">{order.street}, {order.city}</span>
-                  </div>
-                </div>
-
-                {order.reference && (
-                  <div className="info-row reference">
-                    <span className="icon">📝</span>
-                    <div className="info-content">
-                      <span className="label">Referencia</span>
-                      <span className="value">{order.reference}</span>
-                    </div>
-                  </div>
+                {order.earnings && (
+                  <Dato icono="💰" nombre="Tu ganancia estimada">
+                    Envío {dinero(order.courier_fee)}{Number(order.tip_amount) > 0 && ` + propina ${dinero(order.tip_amount)}`}
+                  </Dato>
                 )}
-
-                <div className="info-row">
-                  <span className="icon">💵</span>
-                  <div className="info-content">
-                    <span className="label">Cobro</span>
-                    <span className="value">{paymentToCollect(order)}</span>
-                  </div>
-                </div>
-
-                <div className="info-row waiting-time">
-                  <span className="icon">⏱️</span>
-                  <div className="info-content">
-                    <span className="label">Esperando</span>
-                    <span className="value">{Math.floor(order.minutes_waiting || 0)} minutos</span>
-                  </div>
-                </div>
+                <Dato icono="🏪" nombre="Recoger en">{order.restaurant_address || order.restaurant_name || 'El local'}</Dato>
+                <Dato icono="📍" nombre="Llevar a">{order.street}, {order.city}</Dato>
+                {order.reference && <Dato icono="📝" nombre="Referencia" clase="reference">{order.reference}</Dato>}
+                {order.delivery_option && <Dato icono={ENTREGA[order.delivery_option].emoji} nombre="Entrega">{ENTREGA[order.delivery_option].nombre}{order.needs_pin && ', con PIN'}</Dato>}
+                <Dato icono="💵" nombre="Cobro">{paymentToCollect(order)}</Dato>
+                <Dato icono="⏱️" nombre="Esperando" clase="waiting-time">{Math.floor(order.minutes_waiting || 0)} minutos</Dato>
               </div>
 
               <button

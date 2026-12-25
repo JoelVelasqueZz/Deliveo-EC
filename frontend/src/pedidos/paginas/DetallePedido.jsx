@@ -6,7 +6,14 @@ import { adminService } from '../../administracion/api/administracion';
 import { useAuth } from '../../compartido/contexto/ContextoAutenticacion';
 import PagoTarjeta from '../../pago/componentes/PagoTarjeta';
 import FormularioTransferencia from '../../pago/componentes/FormularioTransferencia';
+import LineaDeTiempo from '../componentes/LineaDeTiempo';
+import PinDeEntrega from '../componentes/PinDeEntrega';
+import PropinaPosterior from '../componentes/PropinaPosterior';
+import RevisionAdministrador from '../componentes/RevisionAdministrador';
 import { paymentMethod, paymentStatusText } from '../utilidades/pago-pedido';
+import { estadoPedido, esAnterior, esRetiro, numeroDe, sePuedeCancelar, ENTREGA, QUIEN_CANCELO } from '../utilidades/estado-pedido';
+import { useEnVivo } from '../../compartido/hooks/useEnVivo';
+import { dinero, diaYHora, fechaYHora, mensajeDe } from '../../compartido/utilidades/formato';
 import './DetallePedido.css';
 
 function DetallePedido() {
@@ -43,10 +50,8 @@ function DetallePedido() {
     setLoading(true);
     setReceiptUrl('');
     setReceiptSeen(false);
-    loadOrder();
-    const interval = setInterval(loadOrder, 15000); // sigue el estado sin recargar la página
-    return () => clearInterval(interval);
-  }, [loadOrder]);
+  }, [id]);
+  useEnVivo(loadOrder, (evento) => evento.order_id === id); // sigue el estado sin recargar la página
 
   useEffect(() => () => {
     if (receiptUrl) URL.revokeObjectURL(receiptUrl);
@@ -61,52 +66,15 @@ function DetallePedido() {
       await action();
     } catch (err) {
       console.error(fallback, err?.message);
-      setActionError(err.response?.data?.error || fallback);
+      setActionError(mensajeDe(err, fallback));
     } finally {
       await loadOrder();
       setWorking(false);
     }
   };
 
-  const getStatusConfig = (status) => {
-    const config = {
-      pending: { text: 'Pendiente', emoji: '⏳', color: '#fbbf24' },
-      confirmed: { text: 'Confirmado', emoji: '✅', color: '#10b981' },
-      preparing: { text: 'En preparación', emoji: '👨‍🍳', color: '#3b82f6' },
-      ready: { text: 'Listo para Recoger', emoji: '📦', color: '#9b59b6' },
-      delivering: { text: 'En camino', emoji: '🚚', color: '#ec4899' },
-      delivered: { text: 'Entregado', emoji: '🎉', color: '#22c55e' },
-      cancelled: { text: 'Cancelado', emoji: '❌', color: '#ef4444' }
-    };
-    return config[status] || config.pending;
-  };
-
-  const getStatusBadgeClass = (status) => {
-    const statusMap = {
-      pending: 'badge-pending',
-      confirmed: 'badge-confirmed',
-      preparing: 'badge-preparing',
-      ready: 'badge-ready',
-      delivering: 'badge-delivering',
-      delivered: 'badge-delivered',
-      cancelled: 'badge-cancelled'
-    };
-    return statusMap[status] || 'badge-pending';
-  };
-
-  const formatDate = (dateString) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('es-ES', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
-
   const handleCancelOrder = () => {
-    if (window.confirm('¿Estás seguro de cancelar este pedido?')) {
+    if (window.confirm('¿Cancelar este pedido? No tiene costo mientras el restaurante no lo haya aceptado.')) {
       runAction(() => orderService.cancelOrder(id), 'No se pudo cancelar el pedido');
     }
   };
@@ -118,7 +86,7 @@ function DetallePedido() {
   };
 
   const handleConfirmPayment = () => {
-    if (window.confirm(`¿Confirmas que recibiste $${parseFloat(order.total).toFixed(2)} por este pedido?`)) {
+    if (window.confirm(order.approval_warning || `¿Confirmas que recibiste ${dinero(order.total)} por este pedido?`)) {
       runAction(() => adminService.confirmTransferPayment(id), 'No se pudo confirmar el pago');
     }
   };
@@ -173,9 +141,10 @@ function DetallePedido() {
     );
   }
 
-  const statusConfig = getStatusConfig(order.status);
-  const isOwner = order.user_id === user?.id;
-  const awaitingPayment = order.status === 'pending' && !['completed', 'refunded'].includes(order.payment_status);
+  const estado = estadoPedido(order.status);
+  const retiro = esRetiro(order);
+  const isOwner = !isAdmin || order.user_id === user.id; // a los demás el servidor solo les da los suyos
+  const awaitingPayment = order.status === 'pending' && !['completed', 'refunded'].includes(order.payment_status) && !(order.scheduled_for && new Date(order.scheduled_for) < new Date());
   const discount = parseFloat(order.discount_amount || 0);
 
   return (
@@ -203,22 +172,34 @@ function DetallePedido() {
           <div className="header-content">
             <div className="header-info">
               <h1 className="heading-1">
-                Pedido #{order.id.slice(0, 8).toUpperCase()}
+                Pedido {numeroDe(order)}
               </h1>
               <p className="order-date-detail text-muted">
-                📅 Realizado el {formatDate(order.created_at)}
+                📅 Realizado el {fechaYHora(order.created_at)}
               </p>
+              {order.restaurant_name && <p className="order-restaurant">🏪 <Link to={`/restaurants/${order.restaurant_id}`}>{order.restaurant_name}</Link></p>}
             </div>
             <div className="header-status">
-              <span
-                className={`badge ${getStatusBadgeClass(order.status)} badge-lg badge-dot animate-status-update`}
-                style={{ '--status-color': statusConfig.color }}
-              >
-                {statusConfig.emoji} {statusConfig.text}
+              <span className={`badge ${estado.clase} badge-lg badge-dot animate-status-update`}>
+                {estado.emoji} {estado.texto}
               </span>
             </div>
           </div>
         </div>
+
+        {order.status === 'cancelled' && (order.cancel_reason || order.cancelled_by) && (
+          <div className="alert alert-warning" role="status">
+            <span>❌</span>
+            <p>Lo canceló {QUIEN_CANCELO[order.cancelled_by] ?? 'el sistema'}{order.cancel_reason ? <>: <strong>{order.cancel_reason}</strong></> : '.'} {['refunded', 'refund_pending'].includes(order.payment_status) && 'Tu dinero se devuelve completo.'}</p>
+          </div>
+        )}
+        {order.scheduled_for && !['delivered', 'cancelled'].includes(order.status) && (
+          <div className="alert alert-info" role="status"><span>🗓️</span><p>Programado para <strong>{diaYHora(order.scheduled_for)}</strong></p></div>
+        )}
+        {!order.scheduled_for && order.estimated_delivery && ['preparing', 'ready', 'delivering'].includes(order.status) && (
+          <div className="alert alert-info" role="status"><span>⏱️</span><p>{retiro ? 'Estará listo' : 'Llega'} aproximadamente <strong>{diaYHora(retiro ? order.estimated_ready_at : order.estimated_delivery)}</strong></p></div>
+        )}
+        {isOwner && <PinDeEntrega order={order} ocupado={working} onRenovar={() => runAction(() => orderService.renewPin(id), 'No se pudo generar otro PIN')} />}
 
         {/* Admin Info Section */}
         {isAdmin && order.user_name && (
@@ -302,25 +283,37 @@ function DetallePedido() {
                   </div>
                 )}
                 <div className="summary-row">
-                  <span className="summary-label">Envío:</span>
-                  <span className="summary-value">${parseFloat(order.delivery_fee).toFixed(2)}</span>
-                </div>
-                <div className="summary-row">
                   <span className="summary-label">IVA:</span>
-                  <span className="summary-value">${parseFloat(order.tax).toFixed(2)}</span>
+                  <span className="summary-value">{dinero(order.tax)}</span>
                 </div>
+                {!retiro && (
+                  <div className="summary-row">
+                    <span className="summary-label">Envío:</span>
+                    <span className="summary-value">{dinero(order.delivery_fee)}</span>
+                  </div>
+                )}
+                {Number(order.tip_amount) > 0 && (
+                  <div className="summary-row">
+                    <span className="summary-label">Propina:</span>
+                    <span className="summary-value">{dinero(order.tip_amount)}</span>
+                  </div>
+                )}
                 <div className="summary-row summary-total">
                   <span className="summary-label">Total:</span>
                   <span className="summary-value text-gradient">
                     ${parseFloat(order.total).toFixed(2)}
                   </span>
                 </div>
+                {Number(order.tip_after_amount) > 0 && <p className="form-hint">💛 Después de la entrega dejaste {dinero(order.tip_after_amount)} de propina, con tarjeta.</p>}
               </div>
             </div>
 
+            {isOwner && <PropinaPosterior order={order} onPagada={loadOrder} />}
+            {isAdmin && <RevisionAdministrador order={order} ocupado={working} onDevolver={(result) => runAction(() => adminService.refundOrder(id, result), 'No se pudo guardar')} />}
+
             {/* Pagar el pedido: el reintento usa este mismo pedido */}
             {isOwner && awaitingPayment && order.payment_method === 'card' && (
-              <div className="section-card card card-elevated" style={{ marginTop: '1.5rem' }}>
+              <div className="section-card card card-elevated">
                 <h2 className="section-title">💳 Completa el pago</h2>
                 <PagoTarjeta
                   amount={parseFloat(order.total)}
@@ -333,7 +326,7 @@ function DetallePedido() {
               </div>
             )}
             {isOwner && awaitingPayment && order.payment_method === 'transfer' && (
-              <div style={{ marginTop: '1.5rem' }}>
+              <div>
                 <FormularioTransferencia
                   amount={parseFloat(order.total)}
                   orderId={order.id}
@@ -349,10 +342,12 @@ function DetallePedido() {
             {/* Delivery Address */}
             <div className="info-card card card-elevated animate-fade-in-up animate-delay-2">
               <h2 className="section-title">
-                📍 Dirección de Entrega
+                {retiro ? '🏪 Retiro en el local' : '📍 Dirección de Entrega'}
               </h2>
               <div className="info-content">
-                {order.street && order.city ? (
+                {retiro ? (
+                  <p className="info-line">{order.restaurant_name}{order.restaurant_address ? `, ${order.restaurant_address}` : ''}</p>
+                ) : order.street && order.city ? (
                   <>
                     <p className="info-line">
                       <strong>Calle:</strong> {order.street}
@@ -374,6 +369,8 @@ function DetallePedido() {
                 ) : (
                   <p className="text-muted">Dirección no especificada</p>
                 )}
+                {order.delivery_option && <p className="info-line"><strong>Entrega:</strong> {ENTREGA[order.delivery_option].emoji} {ENTREGA[order.delivery_option].nombre}</p>}
+                {order.delivery_instructions && <p className="info-line"><strong>Para el repartidor:</strong> {order.delivery_instructions}</p>}
               </div>
             </div>
 
@@ -415,6 +412,7 @@ function DetallePedido() {
                       >
                         ✅ Confirmar pago recibido
                       </button>
+                      {order.approval_warning && <p className="form-hint">⚠️ {order.approval_warning}</p>}
                       {!receiptSeen && <p className="text-sm text-muted mt-2">Abre el comprobante antes de confirmar</p>}
                     </>
                   ) : (
@@ -428,7 +426,7 @@ function DetallePedido() {
             {order.special_instructions && (
               <div className="info-card card card-elevated animate-fade-in-up animate-delay-4">
                 <h2 className="section-title">
-                  📝 Instrucciones Especiales
+                  📝 Notas para el restaurante
                 </h2>
                 <div className="info-content">
                   <p className="special-instructions">{order.special_instructions}</p>
@@ -442,60 +440,7 @@ function DetallePedido() {
                 📊 Estado del Pedido
               </h2>
               <div className="info-content">
-                <div className="order-timeline">
-                  <div className={`timeline-step ${['pending', 'confirmed', 'preparing', 'ready', 'delivering', 'delivered'].includes(order.status) ? 'completed' : ''}`}>
-                    <div className="timeline-dot"></div>
-                    <div className="timeline-content">
-                      <p className="timeline-title">📝 Pedido Recibido</p>
-                      <p className="timeline-date">{formatDate(order.created_at)}</p>
-                    </div>
-                  </div>
-                  <div className={`timeline-step ${['confirmed', 'preparing', 'ready', 'delivering', 'delivered'].includes(order.status) ? 'completed' : ''}`}>
-                    <div className="timeline-dot"></div>
-                    <div className="timeline-content">
-                      <p className="timeline-title">✅ Pedido Confirmado</p>
-                      {order.confirmed_at && ['confirmed', 'preparing', 'ready', 'delivering', 'delivered'].includes(order.status) && (
-                        <p className="timeline-date">{formatDate(order.confirmed_at)}</p>
-                      )}
-                    </div>
-                  </div>
-                  <div className={`timeline-step ${['preparing', 'ready', 'delivering', 'delivered'].includes(order.status) ? 'completed' : ''}`}>
-                    <div className="timeline-dot"></div>
-                    <div className="timeline-content">
-                      <p className="timeline-title">👨‍🍳 En Preparación</p>
-                      {order.preparing_at && ['preparing', 'ready', 'delivering', 'delivered'].includes(order.status) && (
-                        <p className="timeline-date">{formatDate(order.preparing_at)}</p>
-                      )}
-                    </div>
-                  </div>
-                  <div className={`timeline-step ${['ready', 'delivering', 'delivered'].includes(order.status) ? 'completed' : ''}`}>
-                    <div className="timeline-dot"></div>
-                    <div className="timeline-content">
-                      <p className="timeline-title">📦 Listo para Recoger</p>
-                      {order.ready_at && ['ready', 'delivering', 'delivered'].includes(order.status) && (
-                        <p className="timeline-date">{formatDate(order.ready_at)}</p>
-                      )}
-                    </div>
-                  </div>
-                  <div className={`timeline-step ${['delivering', 'delivered'].includes(order.status) ? 'completed' : ''}`}>
-                    <div className="timeline-dot"></div>
-                    <div className="timeline-content">
-                      <p className="timeline-title">🚚 En Camino</p>
-                      {order.picked_up_at && ['delivering', 'delivered'].includes(order.status) && (
-                        <p className="timeline-date">{formatDate(order.picked_up_at)}</p>
-                      )}
-                    </div>
-                  </div>
-                  <div className={`timeline-step ${order.status === 'delivered' ? 'completed' : ''}`}>
-                    <div className="timeline-dot"></div>
-                    <div className="timeline-content">
-                      <p className="timeline-title">🎉 Entregado</p>
-                      {order.delivered_at && order.status === 'delivered' && (
-                        <p className="timeline-date">{formatDate(order.delivered_at)}</p>
-                      )}
-                    </div>
-                  </div>
-                </div>
+                <LineaDeTiempo order={order} />
 
                 {/* Información del repartidor cuando esté asignado */}
                 {order.status === 'ready' && order.delivery_person_id && (
@@ -522,7 +467,7 @@ function DetallePedido() {
             </div>
 
             {/* Action Buttons */}
-            {isOwner && (order.status === 'pending' || order.status === 'confirmed') && (
+            {isOwner && sePuedeCancelar(order) && (
               <div className="cancel-order-section animate-fade-in-up animate-delay-6">
                 <button
                   onClick={handleCancelOrder}
@@ -535,7 +480,7 @@ function DetallePedido() {
             )}
 
             {/* Confirm Delivery Button */}
-            {isOwner && order.status === 'delivering' && (
+            {isOwner && esAnterior(order) && order.status === 'delivering' && (
               <div className="confirm-delivery-section animate-fade-in-up animate-delay-6">
                 <button
                   onClick={handleConfirmDelivery}

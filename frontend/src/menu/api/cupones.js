@@ -20,12 +20,8 @@ const couponService = {
   // ============================================
   // VALIDAR CUPÓN Y CALCULAR DESCUENTO
   // ============================================
-  validateCoupon: async (code, subtotal, items) => {
-    const response = await api.post('/coupons/validate', {
-      code,
-      subtotal,
-      items
-    });
+  validateCoupon: async (code, { subtotal, restaurantId, fulfillment }) => {
+    const response = await api.post('/coupons/validate', { code, subtotal, restaurant_id: restaurantId, fulfillment });
     return response.data;
   },
 

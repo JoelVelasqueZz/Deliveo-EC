@@ -608,3 +608,27 @@
     left: 11px;
   }
 }
+
+.order-restaurant {
+  margin-top: 0.25rem;
+  font-weight: 600;
+}
+
+.order-items-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.refund-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.split-detail {
+  display: block;
+  font-weight: 400;
+  color: var(--gray-600);
+}

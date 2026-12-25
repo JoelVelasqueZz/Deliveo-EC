@@ -1,7 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { orderService } from '../api/pedidos';
 import { paymentMethod, paymentStatusText } from '../utilidades/pago-pedido';
+import { ESTADOS, estadoPedido, esRetiro, numeroDe, sePuedeCancelar } from '../utilidades/estado-pedido';
+import { useEnVivo } from '../../compartido/hooks/useEnVivo';
+import { diaYHora, fechaYHora, mensajeDe } from '../../compartido/utilidades/formato';
 import './MisPedidos.css';
 
 function MisPedidos() {
@@ -10,85 +13,36 @@ function MisPedidos() {
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('all');
 
-  useEffect(() => {
-    let vigente = true; // ignora la respuesta de un filtro que ya se cambió
-
-    const loadOrders = async () => {
-      try {
-        const data = await orderService.getUserOrders(filter === 'all' ? null : filter);
-        if (!vigente) return;
-        setOrders(data.orders || []);
-        setError('');
-      } catch (err) {
-        console.error('❌ [MisPedidos.jsx] Error al cargar órdenes:', err?.message);
-        if (vigente) setError('Error al cargar tus pedidos');
-      } finally {
-        if (vigente) setLoading(false);
-      }
-    };
-
-    setLoading(true);
-    loadOrders();
-
-    // Cada 30 segundos se actualiza el estado sin quitar la lista de la pantalla
-    const pollInterval = setInterval(loadOrders, 30000);
-
-    return () => {
-      vigente = false;
-      clearInterval(pollInterval);
-    };
+  const pedido = useRef(null); // ignora la respuesta de un filtro que ya se cambió
+  const loadOrders = useCallback(async () => {
+    const este = {};
+    pedido.current = este;
+    try {
+      const data = await orderService.getUserOrders(filter === 'all' ? null : filter);
+      if (pedido.current !== este) return;
+      setOrders(data.orders || []);
+      setError('');
+    } catch (err) {
+      console.error('❌ [MisPedidos.jsx] Error al cargar órdenes:', err?.message);
+      if (pedido.current === este) setError('Error al cargar tus pedidos');
+    } finally {
+      if (pedido.current === este) setLoading(false);
+    }
   }, [filter]);
-
-  const getStatusBadgeClass = (status) => {
-    const statusMap = {
-      pending: 'badge-pending',
-      confirmed: 'badge-confirmed',
-      preparing: 'badge-preparing',
-      ready: 'badge-ready',
-      delivering: 'badge-delivering',
-      delivered: 'badge-delivered',
-      cancelled: 'badge-cancelled'
-    };
-    return statusMap[status] || 'badge-pending';
-  };
-
-  const getStatusConfig = (status) => {
-    const config = {
-      pending: { text: 'Pendiente', emoji: '⏳' },
-      confirmed: { text: 'Confirmado', emoji: '✅' },
-      preparing: { text: 'En preparación', emoji: '👨‍🍳' },
-      ready: { text: 'Listo', emoji: '📦' },
-      delivering: { text: 'En camino', emoji: '🚚' },
-      delivered: { text: 'Entregado', emoji: '🎉' },
-      cancelled: { text: 'Cancelado', emoji: '❌' }
-    };
-    return config[status] || config.pending;
-  };
-
-  const formatDate = (dateString) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('es-ES', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
+  useEffect(() => { setLoading(true); }, [filter]);
+  useEnVivo(loadOrders); // se actualiza sin quitar la lista de la pantalla
 
   const handleCancelOrder = async (orderId) => {
-    if (!window.confirm('¿Estás seguro de cancelar este pedido?')) {
+    if (!window.confirm('¿Cancelar este pedido? No tiene costo mientras el restaurante no lo haya aceptado.')) {
       return;
     }
 
     try {
       await orderService.cancelOrder(orderId);
-      const statusFilter = filter === 'all' ? null : filter;
-      const data = await orderService.getUserOrders(statusFilter);
-      setOrders(data.orders);
+      await loadOrders();
     } catch (err) {
       console.error('Error al cancelar pedido:', err?.message);
-      setError(err.response?.data?.error || 'No se pudo cancelar el pedido');
+      setError(mensajeDe(err, 'No se pudo cancelar el pedido'));
     }
   };
 
@@ -118,48 +72,11 @@ function MisPedidos() {
           >
             📋 Todos
           </button>
-          <button
-            onClick={() => setFilter('pending')}
-            className={`filter-chip ${filter === 'pending' ? 'active' : ''} hover-grow`}
-          >
-            ⏳ Pendientes
-          </button>
-          <button
-            onClick={() => setFilter('confirmed')}
-            className={`filter-chip ${filter === 'confirmed' ? 'active' : ''} hover-grow`}
-          >
-            ✅ Confirmados
-          </button>
-          <button
-            onClick={() => setFilter('preparing')}
-            className={`filter-chip ${filter === 'preparing' ? 'active' : ''} hover-grow`}
-          >
-            👨‍🍳 Preparando
-          </button>
-          <button
-            onClick={() => setFilter('ready')}
-            className={`filter-chip ${filter === 'ready' ? 'active' : ''} hover-grow`}
-          >
-            📦 Listo
-          </button>
-          <button
-            onClick={() => setFilter('delivering')}
-            className={`filter-chip ${filter === 'delivering' ? 'active' : ''} hover-grow`}
-          >
-            🚚 En Camino
-          </button>
-          <button
-            onClick={() => setFilter('delivered')}
-            className={`filter-chip ${filter === 'delivered' ? 'active' : ''} hover-grow`}
-          >
-            🎉 Entregados
-          </button>
-          <button
-            onClick={() => setFilter('cancelled')}
-            className={`filter-chip ${filter === 'cancelled' ? 'active' : ''} hover-grow`}
-          >
-            ❌ Cancelados
-          </button>
+          {Object.entries(ESTADOS).filter(([estado]) => estado !== 'confirmed').map(([estado, { texto, emoji }]) => (
+            <button key={estado} onClick={() => setFilter(estado)} className={`filter-chip ${filter === estado ? 'active' : ''} hover-grow`}>
+              {emoji} {texto}
+            </button>
+          ))}
         </div>
 
         {/* Error Alert */}
@@ -178,12 +95,12 @@ function MisPedidos() {
               <h2 className="heading-2">No tienes pedidos</h2>
               <p className="text-lg text-muted mb-6">
                 {filter !== 'all'
-                  ? `No hay pedidos con estado "${getStatusConfig(filter).text}"`
+                  ? `No hay pedidos con estado "${estadoPedido(filter).texto}"`
                   : 'Haz tu primer pedido ahora'}
               </p>
               <Link to="/menu">
                 <button className="btn btn-primary btn-lg hover-lift">
-                  🍕 Explorar Menú
+                  🍽️ Ver restaurantes
                 </button>
               </Link>
             </div>
@@ -191,7 +108,7 @@ function MisPedidos() {
         ) : (
           <div className="orders-grid">
             {orders.map((order, index) => {
-              const statusConfig = getStatusConfig(order.status);
+              const estado = estadoPedido(order.status);
               return (
                 <div
                   key={order.id}
@@ -201,24 +118,33 @@ function MisPedidos() {
                   {/* Card Header */}
                   <div className="order-header">
                     <div className="order-info">
-                      <h3 className="order-number">Pedido #{order.id.slice(0, 8).toUpperCase()}</h3>
+                      <h3 className="order-number">{order.restaurant_name || `Pedido ${numeroDe(order)}`}</h3>
                       <p className="order-date text-muted">
-                        📅 {formatDate(order.created_at)}
+                        {order.restaurant_name && `${numeroDe(order)} · `}{fechaYHora(order.created_at)}
                       </p>
                     </div>
-                    <span className={`badge ${getStatusBadgeClass(order.status)} badge-dot animate-status-update`}>
-                      {statusConfig.emoji} {statusConfig.text}
+                    <span className={`badge ${estado.clase} badge-dot animate-status-update`}>
+                      {estado.emoji} {estado.texto}
                     </span>
                   </div>
 
                   {/* Card Body */}
                   <div className="order-body">
+                    {order.scheduled_for && (
+                      <div className="order-detail-row">
+                        <span className="detail-icon">🗓️</span>
+                        <div className="detail-content">
+                          <span className="detail-label">Programado para:</span>
+                          <span className="detail-value">{diaYHora(order.scheduled_for)}</span>
+                        </div>
+                      </div>
+                    )}
                     <div className="order-detail-row">
-                      <span className="detail-icon">📍</span>
+                      <span className="detail-icon">{esRetiro(order) ? '🏪' : '📍'}</span>
                       <div className="detail-content">
-                        <span className="detail-label">Dirección:</span>
+                        <span className="detail-label">{esRetiro(order) ? 'Entrega:' : 'Dirección:'}</span>
                         <span className="detail-value">
-                          {order.street && order.city
+                          {esRetiro(order) ? 'Retiro en el local' : order.street && order.city
                             ? `${order.street}, ${order.city}${order.postal_code ? ` (${order.postal_code})` : ''}${order.reference ? ` - ${order.reference}` : ''}`
                             : 'No especificada'}
                         </span>
@@ -251,7 +177,7 @@ function MisPedidos() {
                           Ver Detalle
                         </button>
                       </Link>
-                      {(order.status === 'pending' || order.status === 'confirmed') && (
+                      {sePuedeCancelar(order) && (
                         <button
                           onClick={() => handleCancelOrder(order.id)}
                           className="btn btn-danger btn-sm hover-shrink"

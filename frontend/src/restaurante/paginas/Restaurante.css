@@ -1,0 +1,300 @@
+/* Panel del restaurante: mismo fondo y tarjetas que el de administración */
+.restaurant-panel {
+  min-height: 100vh;
+  padding: 2rem 0;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.panel-card,
+.local-state {
+  margin-bottom: 1.5rem;
+  padding: 1.5rem;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.panel-card h2 {
+  margin-bottom: 0.75rem;
+  font-size: 1.25rem;
+}
+
+.panel-card > .form-hint {
+  margin-bottom: 1rem;
+}
+
+.panel-card > .btn {
+  margin-top: 1rem;
+}
+
+.local-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+}
+
+.local-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.field-error {
+  font-size: 0.875rem;
+  color: var(--error-dark);
+}
+
+.panel-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.panel-tabs button {
+  padding: 0.6rem 1.25rem;
+  font-weight: 600;
+  color: white;
+  background: rgba(255, 255, 255, 0.2);
+  border: none;
+  border-radius: 999px;
+}
+
+.panel-tabs button.active {
+  color: #4c51bf;
+  background: white;
+}
+
+.panel-loading {
+  color: white;
+  text-align: center;
+}
+
+.kitchen-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.kitchen-column {
+  padding: 1rem;
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 12px;
+}
+
+.kitchen-column > h2 {
+  margin-bottom: 1rem;
+  font-size: 1.1rem;
+}
+
+.kitchen-column > h2 span {
+  margin-left: 0.25rem;
+  padding: 0.1rem 0.6rem;
+  font-size: 0.875rem;
+  color: white;
+  background: #667eea;
+  border-radius: 999px;
+}
+
+.kitchen-scheduled {
+  margin-top: 1.25rem;
+}
+
+.kitchen-empty {
+  padding: 0.5rem 0;
+  font-size: 0.9rem;
+  color: var(--gray-600);
+}
+
+.kitchen-history {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+
+.kitchen-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding: 1rem;
+  background: white;
+  border: 1px solid var(--gray-200);
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+
+.kitchen-history .kitchen-card {
+  margin-bottom: 0;
+}
+
+.kitchen-card.new {
+  border: 2px solid var(--primary);
+}
+
+.kitchen-card header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.kitchen-card h3 {
+  font-size: 1rem;
+}
+
+.kitchen-card header p,
+.kitchen-card small {
+  font-size: 0.8125rem;
+  color: var(--gray-600);
+}
+
+.countdown {
+  padding: 0.25rem 0.75rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: white;
+  background: #4c51bf;
+  border-radius: 999px;
+}
+
+.countdown.urgent {
+  background: var(--error-dark);
+}
+
+.kitchen-items {
+  list-style: none;
+}
+
+.kitchen-items li {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px dashed var(--gray-200);
+}
+
+.kitchen-items small {
+  display: block;
+}
+
+.kitchen-note {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  background: var(--warning-bg);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.kitchen-money {
+  font-size: 0.9rem;
+}
+
+.kitchen-card footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.kitchen-card footer .btn {
+  flex: 1;
+  padding: 0.6rem 0.9rem;
+}
+
+.kitchen-time,
+.kitchen-late {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.kitchen-late {
+  color: var(--error-dark);
+}
+
+.panel-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.minutes-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.minutes-chip {
+  padding: 0.5rem 1rem;
+  background: white;
+  border: 2px solid var(--gray-300);
+  border-radius: 999px;
+}
+
+.minutes-chip.active {
+  font-weight: 600;
+  border-color: #667eea;
+}
+
+.minutes-options input {
+  width: 6rem;
+}
+
+.hours-day {
+  display: grid;
+  grid-template-columns: 6.5rem 9rem 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--gray-200);
+}
+
+.hours-shifts,
+.hours-shift,
+.hours-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.hours-shift input {
+  width: auto;
+}
+
+.hours-shift small {
+  color: var(--gray-600);
+}
+
+.hours-actions {
+  gap: 1rem;
+  font-size: 0.875rem;
+}
+
+@media (max-width: 1024px) {
+  .kitchen-board {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .hours-day {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .hours-shifts,
+  .hours-actions {
+    grid-column: 1 / -1;
+  }
+}
