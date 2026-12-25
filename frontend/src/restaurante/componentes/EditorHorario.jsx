@@ -12,12 +12,12 @@ function EditorHorario({ hours, onCambiar }) {
   const copiar = (dia) => onCambiar(SEMANA.flatMap((d) => de(dia).map((t) => ({ ...t, day_of_week: d }))));
 
   return (
-    <div className="hours-editor">
+    <div className="horas">
       {SEMANA.map((dia) => {
         const turnos = de(dia);
         const siempre = turnos.length === 1 && todoElDia(turnos[0]);
         return (
-          <div key={dia} className="hours-day">
+          <div key={dia} className="horas-dia">
             <strong>{DIAS[dia]}</strong>
             <select className="form-input" aria-label={`Horario del ${DIAS[dia]}`} value={turnos.length === 0 ? 'closed' : siempre ? 'always' : 'hours'}
               onChange={(e) => poner(dia, { closed: [], always: [TODO_EL_DIA], hours: [{ opens: '09:00', closes: '21:00' }] }[e.target.value])}>
@@ -25,9 +25,9 @@ function EditorHorario({ hours, onCambiar }) {
               <option value="hours">Con horario</option>
               <option value="always">24 horas</option>
             </select>
-            <div className="hours-shifts">
+            <div className="horas-turnos">
               {!siempre && turnos.map((t, i) => (
-                <span key={i} className="hours-shift">
+                <span key={i} className="horas-turno">
                   <input type="time" className="form-input" required value={t.opens} aria-label="Abre" onChange={(e) => cambiar(dia, i, 'opens', e.target.value)} />
                   a
                   <input type="time" className="form-input" required value={t.closes} aria-label="Cierra" onChange={(e) => cambiar(dia, i, 'closes', e.target.value)} />
@@ -36,7 +36,7 @@ function EditorHorario({ hours, onCambiar }) {
                 </span>
               ))}
             </div>
-            <span className="hours-actions">
+            <span className="horas-acciones">
               {!siempre && turnos.length === 1 && <button type="button" className="link-button" onClick={() => poner(dia, [...turnos, { opens: '18:00', closes: '22:00' }])}>+ Otro turno</button>}
               <button type="button" className="link-button" onClick={() => copiar(dia)}>Copiar a todos</button>
             </span>

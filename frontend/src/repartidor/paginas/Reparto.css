@@ -1,0 +1,28 @@
+@layer paginas {
+  /* El repartidor mira esto en la calle, con una mano: poco texto, grande y en el orden en que lo necesita */
+  .reparto { max-width: 1080px; }
+  .reparto-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); align-items: start; gap: 22px; }
+  .reparto > h2 { margin-bottom: 12px; font-size: var(--t-4); }
+  .reparto-lista + h2 { margin-top: 32px; }
+  .reparto-gana { display: grid; flex: none; justify-items: end; font-variant-numeric: tabular-nums; }
+  .reparto-gana strong { font-size: 1.5rem; line-height: 1.1; font-stretch: 78%; color: var(--hoja); }
+  .reparto-gana small { color: var(--gris); }
+
+  .ruta li { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; padding-bottom: 14px; }
+  .ruta li:last-child { padding-bottom: 0; }
+  .ruta li:not(:last-child)::before { content: ''; position: absolute; top: 26px; bottom: 0; left: 11px; border-left: 2px dashed #bfaeb6; }
+  .ruta .icono { width: 24px; height: 24px; color: var(--mora); }
+  .ruta small, .ruta span { display: block; color: var(--gris); }
+  .ruta strong { font-size: 1.0625rem; line-height: 1.35; }
+
+  .reparto-datos { display: grid; gap: 8px; }
+  .reparto-datos p { display: flex; gap: 10px; }
+  .reparto-datos .icono { margin-top: 2px; color: var(--gris); }
+  .reparto-quien { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .reparto-pie { display: grid; flex: 1; gap: 10px; }
+
+  .efectivo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin-bottom: 4px; }
+  .efectivo strong { font-size: 2.25rem; line-height: 1.1; font-stretch: 78%; font-variant-numeric: tabular-nums; }
+  .recibos { margin-top: 8px; }
+  .recibos li { display: flex; justify-content: space-between; gap: 16px; padding-block: 9px; border-top: 1px solid var(--linea); }
+}

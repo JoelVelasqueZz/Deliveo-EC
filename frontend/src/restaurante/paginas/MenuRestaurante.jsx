@@ -1,22 +1,18 @@
 import EditorMenu from '../../compartido/componentes/EditorMenu';
 import { menuPropio } from '../../compartido/api/editor-menu';
 
-
-
 const menu = menuPropio();
 
 function MenuRestaurante() {
   return (
-    <div className="menu-management">
-      <div className="container container-7xl">
-        <div className="admin-header">
-          <div>
-            <h1 className="heading-1">🍽️ Mi menú</h1>
-            <p className="text-lg text-muted">Categorías, productos, precios, extras y lo que está agotado</p>
-          </div>
+    <div className="panel-page">
+      <header className="panel-cabeza">
+        <div>
+          <h1>Mi menú</h1>
+          <p>Categorías, productos, precios, extras y lo que está agotado</p>
         </div>
-        <EditorMenu menu={menu} />
-      </div>
+      </header>
+      <EditorMenu menu={menu} />
     </div>
   );
 }

@@ -5,18 +5,20 @@ import TarjetaPedido from '../componentes/TarjetaPedido';
 import Dialogo from '../../compartido/componentes/Dialogo';
 import ElegirMinutos from '../componentes/ElegirMinutos';
 import { activarSonido, puedeSonar, timbre } from '../utilidades/sonido';
+import Icono from '../../compartido/componentes/Icono';
+import Mensaje from '../../compartido/componentes/Mensaje';
+import { Cargando, Vacio } from '../../compartido/componentes/Vacio';
 import { useEnVivo } from '../../compartido/hooks/useEnVivo';
 import { numeroDe } from '../../pedidos/utilidades/estado-pedido';
 import { mensajeDe } from '../../compartido/utilidades/formato';
-import '../../compartido/estilos/paneles.css';
 import './Restaurante.css';
 
 const REPETIR_TIMBRE = 20000;
 const MOTIVOS = ['Se nos acabó un ingrediente', 'La cocina está llena', 'Estamos por cerrar'];
 const COLUMNAS = [
-  { titulo: '🔔 Nuevos', estados: ['placed', 'confirmed'], vacio: 'Los pedidos nuevos aparecen aquí al instante' },
-  { titulo: '👨‍🍳 En preparación', estados: ['preparing'], vacio: 'Nada en preparación' },
-  { titulo: '📦 Listos y en camino', estados: ['ready', 'delivering'], vacio: 'Nada por entregar' }
+  { titulo: 'Nuevos', estados: ['placed', 'confirmed'], vacio: 'Los pedidos nuevos aparecen aquí al instante' },
+  { titulo: 'En preparación', estados: ['preparing'], vacio: 'Nada en preparación' },
+  { titulo: 'Listos y en camino', estados: ['ready', 'delivering'], vacio: 'Nada por entregar' }
 ];
 
 function PedidosRestaurante() {
@@ -103,69 +105,67 @@ function PedidosRestaurante() {
 
   return (
     <div className="panel-page">
-      <div className="container container-7xl">
-        <div className="admin-header">
-          <div>
-            <h1 className="heading-1">📋 Pedidos</h1>
-            <p className="text-lg text-muted">{perfil?.name ?? 'Tu restaurante'}</p>
-          </div>
-          {!conSonido && <button className="btn btn-secondary" onClick={() => activarSonido().then((si) => { setConSonido(si); timbre(); })}>🔔 Activar el sonido</button>}
+      <header className="panel-cabeza">
+        <div>
+          <h1>Pedidos</h1>
+          <p>{perfil?.name ?? 'Tu restaurante'}</p>
         </div>
+        {!conSonido && <button className="btn btn-secondary" onClick={() => activarSonido().then((si) => { setConSonido(si); timbre(); })}><Icono nombre="sonido" /> Activar el sonido</button>}
+      </header>
 
-        {perfil && <EstadoDelLocal perfil={perfil} onCambio={setPerfil} />}
-        {error && <div className="alert alert-error" role="alert"><span>⚠️</span><p>{error}</p></div>}
+      {perfil && <EstadoDelLocal perfil={perfil} onCambio={setPerfil} />}
+      {error && <Mensaje tipo="error">{error}</Mensaje>}
 
-        <div className="panel-tabs" role="tablist">
-          {[['active', 'Activos'], ['history', 'Historial']].map(([valor, texto]) => (
-            <button key={valor} role="tab" aria-selected={vista === valor} className={vista === valor ? 'active' : ''} onClick={() => { setPagina(1); setVista(valor); }}>{texto}</button>
-          ))}
-        </div>
-
-        {!pedidos && !error && <p className="panel-loading">Cargando pedidos...</p>}
-
-        {pedidos && vista === 'active' && (
-          <>
-            <div className="kitchen-board">
-              {COLUMNAS.map(({ titulo, estados, vacio }) => {
-                const suyos = pedidos.filter((o) => estados.includes(o.status));
-                return (
-                  <section key={titulo} className="kitchen-column">
-                    <h2>{titulo} <span>{suyos.length}</span></h2>
-                    {suyos.length === 0 ? <p className="kitchen-empty">{vacio}</p> : suyos.map(tarjeta)}
-                  </section>
-                );
-              })}
-            </div>
-            {programados.length > 0 && (
-              <section className="kitchen-column kitchen-scheduled">
-                <h2>🗓️ Programados <span>{programados.length}</span></h2>
-                <p className="kitchen-empty">Pasan a &quot;Nuevos&quot; una hora antes de la hora elegida</p>
-                <div className="kitchen-history">{programados.map(tarjeta)}</div>
-              </section>
-            )}
-          </>
-        )}
-
-        {pedidos && vista === 'history' && (
-          <section className="kitchen-column">
-            {pedidos.length === 0 ? <p className="kitchen-empty">Todavía no hay pedidos terminados</p> : <div className="kitchen-history">{pedidos.map(tarjeta)}</div>}
-            {datos.pages > 1 && (
-              <div className="panel-pages">
-                <button className="btn btn-outline btn-sm" disabled={pagina === 1} onClick={() => setPagina(pagina - 1)}>← Anterior</button>
-                <span>Página {pagina} de {datos.pages}</span>
-                <button className="btn btn-outline btn-sm" disabled={pagina >= datos.pages} onClick={() => setPagina(pagina + 1)}>Siguiente →</button>
-              </div>
-            )}
-          </section>
-        )}
+      <div className="pestanas" role="tablist">
+        {[['active', 'Activos'], ['history', 'Historial']].map(([valor, texto]) => (
+          <button key={valor} role="tab" aria-selected={vista === valor} className={vista === valor ? 'active' : ''} onClick={() => { setPagina(1); setVista(valor); }}>{texto}</button>
+        ))}
       </div>
+
+      {!pedidos && !error && <Cargando texto="Cargando pedidos..." />}
+
+      {pedidos && vista === 'active' && (
+        <>
+          <div className="tablero">
+            {COLUMNAS.map(({ titulo, estados, vacio }) => {
+              const suyos = pedidos.filter((o) => estados.includes(o.status));
+              return (
+                <section key={titulo} className="riel">
+                  <h2>{titulo} <span>{suyos.length}</span></h2>
+                  <div className="riel-comandas">{suyos.length === 0 ? <p className="riel-vacio">{vacio}</p> : suyos.map(tarjeta)}</div>
+                </section>
+              );
+            })}
+          </div>
+          {programados.length > 0 && (
+            <section className="riel riel-ancho">
+              <h2>Programados <span>{programados.length}</span></h2>
+              <p className="form-hint">Pasan a &quot;Nuevos&quot; una hora antes de la hora elegida</p>
+              <div className="riel-comandas">{programados.map(tarjeta)}</div>
+            </section>
+          )}
+        </>
+      )}
+
+      {pedidos && vista === 'history' && (pedidos.length === 0 ? <Vacio icono="comanda" titulo="Todavía no hay pedidos terminados" /> : (
+        <section className="riel riel-ancho">
+          <div className="riel-comandas">{pedidos.map(tarjeta)}</div>
+          {datos.pages > 1 && (
+            <div className="paginas">
+              <button className="btn btn-outline btn-sm" disabled={pagina === 1} onClick={() => setPagina(pagina - 1)}>Anterior</button>
+              <span>Página {pagina} de {datos.pages}</span>
+              <button className="btn btn-outline btn-sm" disabled={pagina >= datos.pages} onClick={() => setPagina(pagina + 1)}>Siguiente</button>
+            </div>
+          )}
+        </section>
+      ))}
 
       {ventana?.tipo === 'aceptar' && (
         <Dialogo titulo={`Aceptar ${numeroDe(ventana.order)}`} confirmar="Aceptar pedido" ocupado={ocupado} error={errorVentana} onCerrar={() => setVentana(null)}
           onEnviar={() => hacer(ventana.order, () => miRestaurante.accept(ventana.order.id, Number(minutos)), setErrorVentana)}>
           <ElegirMinutos id="prep-minutes" etiqueta="¿En cuántos minutos estará listo?" opciones={[10, 15, 20, 30, 45, 60]} valor={minutos} onCambiar={setMinutos} min={1} max={180} />
-          {perfil?.is_busy && <p className="form-hint">👩‍🍳 Con la cocina ocupada se suman {perfil.busy_minutes} minutos: el cliente verá {Number(minutos) + perfil.busy_minutes}.</p>}
-          {ventana.order.scheduled_for && <p className="form-hint">🗓️ Es un pedido programado: la hora de entrega no se adelanta.</p>}
+          {perfil?.is_busy && <p className="form-hint">Con la cocina ocupada se suman {perfil.busy_minutes} minutos: el cliente verá {Number(minutos) + perfil.busy_minutes}.</p>}
+          {ventana.order.scheduled_for && <p className="form-hint">Es un pedido programado: la hora de entrega no se adelanta.</p>}
         </Dialogo>
       )}
       {ventana?.tipo === 'rechazar' && (
@@ -173,7 +173,7 @@ function PedidosRestaurante() {
           onEnviar={() => hacer(ventana.order, () => miRestaurante.reject(ventana.order.id, motivo), setErrorVentana)}>
           <div className="form-group">
             <label className="form-label" htmlFor="reject-reason">Motivo *</label>
-            <div className="minutes-options">{MOTIVOS.map((m) => <button key={m} type="button" className={`minutes-chip ${motivo === m ? 'active' : ''}`} onClick={() => setMotivo(m)}>{m}</button>)}</div>
+            <div className="fichas">{MOTIVOS.map((m) => <button key={m} type="button" className={`ficha ${motivo === m ? 'active' : ''}`} onClick={() => setMotivo(m)}>{m}</button>)}</div>
             <input id="reject-reason" className="form-input" required maxLength={200} placeholder="El cliente lo leerá" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
           </div>
           <p className="form-hint">El pedido se cancela y, si ya pagó, se le devuelve todo.</p>

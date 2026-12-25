@@ -3,6 +3,7 @@ import { miRestaurante } from '../api/restaurante';
 import { estadoDe } from '../../compartido/utilidades/estado-restaurante';
 import { diaYHora, mensajeDe } from '../../compartido/utilidades/formato';
 import Dialogo from '../../compartido/componentes/Dialogo';
+import Icono from '../../compartido/componentes/Icono';
 import ElegirMinutos from './ElegirMinutos';
 
 /** Si el local recibe pedidos ahora, con la pausa y la cocina ocupada. */
@@ -30,21 +31,22 @@ function EstadoDelLocal({ perfil, onCambio }) {
   const abrir = (cual) => { setError(''); setMotivo(''); setMinutos(cual === 'pausa' ? '30' : '60'); setVentana(cual); };
 
   return (
-    <section className="local-state">
-      <div className="local-state-text">
-        <p><span className={`badge ${estado.clase}`}>{estado.texto}</span> {estado.detalle}</p>
+    <section className="local">
+      <span className={`badge badge-lg ${estado.clase}`}>{estado.texto}</span>
+      <div className="local-texto">
+        <p>{estado.detalle}</p>
         {perfil.paused_until && <p className="form-hint">Motivo: {perfil.pause_reason}. Los pedidos que ya tienes y los programados siguen llegando.</p>}
-        {perfil.is_busy && <p className="form-hint">👩‍🍳 Cocina ocupada: se suman {perfil.busy_minutes} minutos hasta {diaYHora(perfil.busy_until)}</p>}
+        {perfil.is_busy && <p className="form-hint">Cocina ocupada: se suman {perfil.busy_minutes} minutos hasta {diaYHora(perfil.busy_until)}</p>}
         {perfil.status === 'suspended' && <p className="form-hint">Un administrador suspendió tu restaurante: no recibes pedidos nuevos. Puedes terminar los que ya aceptaste.</p>}
-        {!ventana && error && <p className="field-error" role="alert">⚠️ {error}</p>}
+        {!ventana && error && <p className="field-error" role="alert">{error}</p>}
       </div>
-      <div className="local-state-actions">
+      <div className="panel-acciones">
         {perfil.paused_until
-          ? <button className="btn btn-success btn-sm" disabled={ocupado} onClick={() => hacer(miRestaurante.resume)}>▶️ Volver a recibir pedidos</button>
-          : <button className="btn btn-outline btn-sm" onClick={() => abrir('pausa')}>⏸️ Pausar pedidos</button>}
+          ? <button className="btn btn-success btn-sm" disabled={ocupado} onClick={() => hacer(miRestaurante.resume)}><Icono nombre="reanudar" /> Volver a recibir pedidos</button>
+          : <button className="btn btn-outline btn-sm" onClick={() => abrir('pausa')}><Icono nombre="pausa" /> Pausar pedidos</button>}
         {perfil.is_busy
-          ? <button className="btn btn-success btn-sm" disabled={ocupado} onClick={() => hacer(miRestaurante.clearBusy)}>Cocina normal</button>
-          : <button className="btn btn-outline btn-sm" onClick={() => abrir('ocupada')}>👩‍🍳 Cocina ocupada</button>}
+          ? <button className="btn btn-success btn-sm" disabled={ocupado} onClick={() => hacer(miRestaurante.clearBusy)}><Icono nombre="cocina" /> Cocina normal</button>
+          : <button className="btn btn-outline btn-sm" onClick={() => abrir('ocupada')}><Icono nombre="cocina" /> Cocina ocupada</button>}
       </div>
 
       {ventana === 'pausa' && (
