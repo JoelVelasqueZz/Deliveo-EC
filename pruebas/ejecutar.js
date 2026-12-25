@@ -3,6 +3,7 @@
 // Reparte las pruebas en lotes simultaneos; cada lote tiene sus bases y sus puertos.
 const path = require('path');
 const crypto = require('crypto');
+const net = require('net');
 const { fork } = require('child_process');
 
 const args = process.argv.slice(2);
@@ -40,11 +41,27 @@ async function lote() {
   process.send({ salida, mal, sinProbar });
 }
 
+const libre = (puerto) => new Promise((ok) => {
+  const s = net.createServer().once('error', () => ok(false));
+  s.listen(puerto, '127.0.0.1', () => s.close(() => ok(true)));
+});
+/** Un tramo de puertos libre para cada lote: otro programa puede tener ocupado alguno. */
+async function tramos(cuantos) {
+  const hallados = [];
+  for (let p = 4100; hallados.length < cuantos && p < 9000; p += 100) {
+    const usados = [0, 50, 60].flatMap((x) => [0, 1, 2, 3, 4].map((y) => p + x + y)).concat(p + 90);
+    if ((await Promise.all(usados.map(libre))).every(Boolean)) hallados.push(p);
+  }
+  if (hallados.length < cuantos) throw new Error('No hay puertos libres para las pruebas');
+  return hallados;
+}
+
 async function principal() {
   const inicio = Date.now();
+  const puertos = await tramos(LOTES.length);
   const probar = (ids, n) => new Promise((ok) => {
     let res = null;
-    const h = fork(__filename, args, { env: { ...process.env, PRUEBAS_LOTE: String(n), PRUEBAS_IDS: ids.join(',') } });
+    const h = fork(__filename, args, { env: { ...process.env, PRUEBAS_LOTE: String(n), PRUEBAS_PUERTO: String(puertos[n]), PRUEBAS_IDS: ids.join(',') } });
     h.on('message', (m) => { res = m; });
     h.on('exit', () => ok(res || { salida: [[ids[0], `ERROR     el lote ${ids} no termino`]], mal: 1 }));
   });
