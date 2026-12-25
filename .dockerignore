@@ -1,0 +1,14 @@
+# Solo entra lo que hace falta para construir. Ningún .env, correo ni comprobante de este equipo.
+*
+!backend
+!base-de-datos
+!docker
+!frontend
+**/node_modules
+**/dist
+**/.env
+**/.env.local
+**/.env.*.local
+**/correos-locales
+**/comprobantes
+**/*.log

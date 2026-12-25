@@ -16,6 +16,9 @@ const PORT = process.env.PORT || 3000;
 // Solo este equipo. Para abrir el gateway a la red hay que pedirlo con HOST en el .env.
 const HOST = process.env.HOST || '127.0.0.1';
 
+// Solo en Docker: ahí delante está nginx y es él quien sabe la IP del cliente. Sin esto no se cree a nadie.
+if (process.env.TRUST_PROXY) app.set('trust proxy', process.env.TRUST_PROXY);
+
 app.use(helmet());
 
 // CORS
