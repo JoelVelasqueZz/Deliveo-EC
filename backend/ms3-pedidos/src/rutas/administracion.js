@@ -6,6 +6,7 @@ const { isAdmin } = require('../intermediarios/verificar-rol');
 const { elegido } = require('../intermediarios/alcance');
 const cupones = require('../controladores/cupones-gestion');
 const dinero = require('../controladores/liquidaciones');
+const despues = require('../controladores/despues-de-la-entrega');
 
 // ============================================
 // RUTAS DE ADMIN (Todas requieren autenticación y rol admin)
@@ -44,5 +45,9 @@ router.post('/settlements/:id/pay', dinero.paySettlement);
 // Efectivo que los repartidores cobraron y deben entregar
 router.get('/couriers/cash', dinero.getCourierCash);
 router.post('/couriers/:id/cash', dinero.receiveCourierCash);
+
+// Reclamos de los clientes
+router.get('/issues', despues.getIssues);
+router.post('/issues/:id/resolve', despues.resolveIssue);
 
 module.exports = router;

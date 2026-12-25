@@ -6,6 +6,7 @@ const { anotarCambio } = require('../servicios/eventos-vivo');
 const { paraRepartidor } = require('../servicios/vistas');
 const { conPersonas } = require('../servicios/usuarios');
 const { efectivoDe, recibosDe } = require('../servicios/efectivo');
+const { notaDeRepartidor } = require('../servicios/resenas');
 const { responderFallo, esUuid } = require('../servicios/interno');
 
 /** Dónde recoger cada pedido. Si el menú no responde, la lista sale igual, sin la dirección del local. */
@@ -120,7 +121,7 @@ const getDeliveryHistory = async (req, res) => {
 const getEarnings = async (req, res) => {
   try {
     const { userId } = req.user;
-    const [{ rows: [ganancias] }, { rows: dias }, efectivo, recibos] = await Promise.all([
+    const [{ rows: [ganancias] }, { rows: dias }, efectivo, recibos, rating] = await Promise.all([
       pool.query(
         `SELECT COALESCE(SUM(${GANADO}) FILTER (WHERE delivered_at >= CURRENT_DATE), 0) AS today,
                 COALESCE(SUM(${GANADO}) FILTER (WHERE delivered_at >= date_trunc('week', CURRENT_DATE)), 0) AS week,
@@ -133,9 +134,10 @@ const getEarnings = async (req, res) => {
          FROM orders WHERE delivery_person_id = $1 AND status = 'delivered' AND fulfillment IS NOT NULL
          GROUP BY 1 ORDER BY 1 DESC LIMIT 14`, [userId]),
       efectivoDe(userId),
-      recibosDe(userId)
+      recibosDe(userId),
+      notaDeRepartidor(userId)
     ]);
-    res.json({ success: true, earnings: ganancias, days: dias, cash: efectivo, receipts: recibos });
+    res.json({ success: true, earnings: ganancias, days: dias, cash: efectivo, receipts: recibos, rating });
   } catch (error) {
     responderFallo(res, error, 'Error al obtener tus ganancias');
   }

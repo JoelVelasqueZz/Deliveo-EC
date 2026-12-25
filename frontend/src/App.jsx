@@ -29,6 +29,7 @@ import GestionUsuarios from './administracion/paginas/GestionUsuarios';
 import Reportes from './administracion/paginas/Reportes';
 import GestionCupones from './administracion/paginas/GestionCupones';
 import Liquidaciones from './administracion/paginas/Liquidaciones';
+import Reclamos from './administracion/paginas/Reclamos';
 import PedidosDisponibles from './repartidor/paginas/PedidosDisponibles';
 import MisEntregas from './repartidor/paginas/MisEntregas';
 import Ganancias from './repartidor/paginas/Ganancias';
@@ -37,6 +38,7 @@ import MenuRestaurante from './restaurante/paginas/MenuRestaurante';
 import AjustesRestaurante from './restaurante/paginas/AjustesRestaurante';
 import VentasRestaurante from './restaurante/paginas/VentasRestaurante';
 import CuponesRestaurante from './restaurante/paginas/CuponesRestaurante';
+import ResenasRestaurante from './restaurante/paginas/ResenasRestaurante';
 import Notificaciones from './compartido/paginas/Notificaciones';
 import EntradaGoogle from './cuenta/paginas/EntradaGoogle';
 
@@ -298,6 +300,14 @@ function AppRoutes() {
           }
         />
         <Route
+          path="/admin/issues"
+          element={
+            <RutaAdministrador>
+              <Reclamos />
+            </RutaAdministrador>
+          }
+        />
+        <Route
           path="/admin/settlements"
           element={
             <RutaAdministrador>
@@ -320,6 +330,14 @@ function AppRoutes() {
           element={
             <RutaDeRol rol="restaurant">
               <VentasRestaurante />
+            </RutaDeRol>
+          }
+        />
+        <Route
+          path="/restaurant/reviews"
+          element={
+            <RutaDeRol rol="restaurant">
+              <ResenasRestaurante />
             </RutaDeRol>
           }
         />

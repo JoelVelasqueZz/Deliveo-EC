@@ -99,4 +99,16 @@ const leer = (orderId) => {
   return real && { contenido, mime: real.mime, ext: real.ext };
 };
 
-module.exports = { MAXIMO, revisar, existe, guardar, leer };
+/** Responde con el archivo de forma que el navegador nunca lo ejecute ni lo guarde. */
+const enviarArchivo = (res, archivo, nombre) => {
+  res.set({
+    'Content-Type': archivo.mime,
+    'Content-Disposition': `${archivo.ext === 'pdf' ? 'attachment' : 'inline'}; filename="${nombre}.${archivo.ext}"`,
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'; sandbox",
+    'Cache-Control': 'private, no-store'
+  });
+  res.send(archivo.contenido);
+};
+
+module.exports = { MAXIMO, revisar, existe, guardar, leer, enviarArchivo };

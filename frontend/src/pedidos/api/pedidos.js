@@ -16,5 +16,12 @@ export const orderService = {
 
   // Comprobante de una transferencia
   uploadReceipt: (id, file) => datos(api.put(`/orders/${id}/receipt`, file, { headers: { 'Content-Type': file.type } })),
-  getReceipt: (id) => datos(api.get(`/orders/${id}/receipt`, { responseType: 'blob' }))
+  getReceipt: (id) => datos(api.get(`/orders/${id}/receipt`, { responseType: 'blob' })),
+
+  // Después de la entrega
+  review: (id, resena) => datos(api.post(`/orders/${id}/review`, resena)),
+  reportIssue: (id, reclamo) => datos(api.post(`/orders/${id}/issue`, reclamo)),
+  uploadIssuePhoto: (id, file) => datos(api.put(`/orders/${id}/issue/photo`, file, { headers: { 'Content-Type': file.type } })),
+  getIssuePhoto: (id) => datos(api.get(`/orders/${id}/issue/photo`, { responseType: 'blob' })),
+  getRepeat: (id) => datos(api.get(`/orders/${id}/repeat`))
 };

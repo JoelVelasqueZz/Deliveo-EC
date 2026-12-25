@@ -632,3 +632,11 @@
   font-weight: 400;
   color: var(--gray-600);
 }
+
+.section-card textarea {
+  width: 100%;
+}
+
+.section-card .form-hint {
+  margin: var(--space-2) 0;
+}

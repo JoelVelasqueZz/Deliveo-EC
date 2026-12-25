@@ -275,3 +275,11 @@
     height: 160px;
   }
 }
+
+.restaurant-reviews {
+  margin-top: var(--space-8);
+  padding: var(--space-6);
+  background: var(--white);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-md);
+}

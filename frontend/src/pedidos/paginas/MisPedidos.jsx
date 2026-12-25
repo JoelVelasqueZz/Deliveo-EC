@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { orderService } from '../api/pedidos';
+import PedirDeNuevo from '../componentes/PedirDeNuevo';
 import { paymentMethod, paymentStatusText } from '../utilidades/pago-pedido';
 import { ESTADOS, estadoPedido, esRetiro, numeroDe, sePuedeCancelar } from '../utilidades/estado-pedido';
 import { useEnVivo } from '../../compartido/hooks/useEnVivo';
@@ -177,6 +178,7 @@ function MisPedidos() {
                           Ver Detalle
                         </button>
                       </Link>
+                      <PedirDeNuevo order={order} />
                       {sePuedeCancelar(order) && (
                         <button
                           onClick={() => handleCancelOrder(order.id)}

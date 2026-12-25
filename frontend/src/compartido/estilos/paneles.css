@@ -178,3 +178,20 @@
     white-space: normal;
   }
 }
+
+.issue-text {
+  margin: 0.5rem 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.issue-actions {
+  margin-top: 0.75rem;
+}
+
+.private-photo {
+  display: block;
+  max-width: min(100%, 420px);
+  margin: 0.75rem 0;
+  border-radius: 8px;
+}

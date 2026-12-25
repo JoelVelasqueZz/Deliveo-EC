@@ -10,10 +10,14 @@ import LineaDeTiempo from '../componentes/LineaDeTiempo';
 import PinDeEntrega from '../componentes/PinDeEntrega';
 import PropinaPosterior from '../componentes/PropinaPosterior';
 import RevisionAdministrador from '../componentes/RevisionAdministrador';
+import ResenaPedido from '../componentes/ResenaPedido';
+import ReclamoPedido from '../componentes/ReclamoPedido';
+import PedirDeNuevo from '../componentes/PedirDeNuevo';
 import { paymentMethod, paymentStatusText } from '../utilidades/pago-pedido';
 import { estadoPedido, esAnterior, esRetiro, numeroDe, sePuedeCancelar, ENTREGA, QUIEN_CANCELO } from '../utilidades/estado-pedido';
 import { useEnVivo } from '../../compartido/hooks/useEnVivo';
 import { dinero, diaYHora, fechaYHora, mensajeDe } from '../../compartido/utilidades/formato';
+import '../../compartido/estilos/paneles.css';
 import './DetallePedido.css';
 
 function DetallePedido() {
@@ -308,7 +312,9 @@ function DetallePedido() {
               </div>
             </div>
 
+            <ResenaPedido order={order} puedeCalificar={isOwner} onGuardada={loadOrder} />
             {isOwner && <PropinaPosterior order={order} onPagada={loadOrder} />}
+            <ReclamoPedido order={order} puedeReclamar={isOwner} onCambio={loadOrder} />
             {isAdmin && <RevisionAdministrador order={order} ocupado={working} onDevolver={(result) => runAction(() => adminService.refundOrder(id, result), 'No se pudo guardar')} />}
 
             {/* Pagar el pedido: el reintento usa este mismo pedido */}
@@ -467,6 +473,7 @@ function DetallePedido() {
             </div>
 
             {/* Action Buttons */}
+            {isOwner && <PedirDeNuevo order={order} className="btn btn-primary btn-block" />}
             {isOwner && sePuedeCancelar(order) && (
               <div className="cancel-order-section animate-fade-in-up animate-delay-6">
                 <button

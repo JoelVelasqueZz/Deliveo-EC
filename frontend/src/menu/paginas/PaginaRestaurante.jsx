@@ -6,6 +6,7 @@ import { useCart } from '../../compartido/contexto/ContextoCarrito';
 import { useAuth } from '../../compartido/contexto/ContextoAutenticacion';
 import Calificacion from '../../compartido/componentes/Calificacion';
 import PortadaRestaurante from '../componentes/PortadaRestaurante';
+import ResenasPublicas from '../componentes/ResenasPublicas';
 import { dinero } from '../../compartido/utilidades/formato';
 import { DIAS, estadoDe } from '../../compartido/utilidades/estado-restaurante';
 import './PaginaRestaurante.css';
@@ -197,6 +198,8 @@ function PaginaRestaurante() {
             </div>
           </section>
         ))}
+
+        <ResenasPublicas key={r.id} restaurante={r} />
       </div>
     </div>
   );

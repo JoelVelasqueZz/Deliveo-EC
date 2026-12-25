@@ -10,6 +10,7 @@ const addressRoutes = require('./rutas/direcciones');
 const couponRoutes = require('./rutas/cupones');
 const restaurantRoutes = require('./rutas/panel-restaurante');
 const liveRoutes = require('./rutas/en-vivo');
+const reviewRoutes = require('./rutas/resenas');
 const internoRoutes = require('./rutas/interno');
 const pool = require('./configuracion/base-de-datos');
 const { iniciarTareas } = require('./servicios/tareas-pedidos');
@@ -55,6 +56,7 @@ app.use('/api/addresses', addressRoutes);
 app.use('/api/coupons', couponRoutes);
 app.use('/api/restaurant', restaurantRoutes);
 app.use('/api/live', liveRoutes);
+app.use('/api/reviews', reviewRoutes);
 app.use('/interno', internoRoutes);
 
 app.use((req, res) => {

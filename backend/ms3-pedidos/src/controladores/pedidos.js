@@ -11,6 +11,8 @@ const { paraCliente, paraAdmin } = require('../servicios/vistas');
 const { nuevoPin } = require('../servicios/pin');
 const comprobantes = require('../servicios/comprobantes');
 const { conPersonas } = require('../servicios/usuarios');
+const { resenaDe } = require('../servicios/resenas');
+const { reclamoDe } = require('../servicios/reclamos');
 const { responderFallo, esUuid } = require('../servicios/interno');
 
 const METODOS_PAGO = ['cash', 'card', 'transfer'];
@@ -269,6 +271,7 @@ const getOrderById = async (req, res) => {
       user_name, user_email, user_phone, delivery_person_name, delivery_person_phone,
       items: await itemsDe(id)
     };
+    if (order.status === 'delivered') [order.review, order.issue] = await Promise.all([resenaDe(id), reclamoDe(id)]);
     if (order.payment_method === 'transfer') order.has_receipt = comprobantes.existe(order.id);
     if (order.fulfillment === 'pickup') { // a dónde ir a retirarlo
       const local = await restauranteDe(fila).catch(() => null);
@@ -433,14 +436,7 @@ const getReceipt = async (req, res) => {
     const permitido = order && (req.user.role === 'admin' || order.user_id === req.user.userId);
     const archivo = permitido && comprobantes.leer(order.id);
     if (!archivo) return res.status(404).json({ error: 'Comprobante no encontrado' });
-    res.set({
-      'Content-Type': archivo.mime,
-      'Content-Disposition': `${archivo.ext === 'pdf' ? 'attachment' : 'inline'}; filename="comprobante-${order.id.slice(0, 8)}.${archivo.ext}"`,
-      'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': "default-src 'none'; sandbox",
-      'Cache-Control': 'private, no-store'
-    });
-    res.send(archivo.contenido);
+    comprobantes.enviarArchivo(res, archivo, `comprobante-${order.id.slice(0, 8)}`);
   } catch (error) {
     responderError(res, error, 'Error al leer el comprobante');
   }

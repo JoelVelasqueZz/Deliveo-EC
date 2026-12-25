@@ -26,7 +26,7 @@ function Ganancias() {
   if (!datos) {
     return <div className="earnings-page">{error ? <div className="alert alert-error" role="alert"><span>⚠️</span><p>{error}</p></div> : <p>Cargando tus ganancias...</p>}</div>;
   }
-  const { earnings: g, days, cash, receipts } = datos;
+  const { earnings: g, days, cash, receipts, rating } = datos;
   const debe = Number(cash.owed);
 
   return (
@@ -38,6 +38,7 @@ function Ganancias() {
         <div className="earnings-card"><span>Hoy</span><strong>{dinero(g.today)}</strong></div>
         <div className="earnings-card"><span>Esta semana</span><strong>{dinero(g.week)}</strong></div>
         <div className="earnings-card"><span>Desde el inicio</span><strong>{dinero(g.total)}</strong><small>{g.deliveries} {g.deliveries === 1 ? 'entrega' : 'entregas'}: {dinero(g.fees)} de envíos y {dinero(g.tips)} de propinas</small></div>
+        {rating.total > 0 && <div className="earnings-card"><span>Tu calificación</span><strong>⭐ {rating.average.toFixed(1)}</strong><small>{rating.total} {rating.total === 1 ? 'cliente te calificó' : 'clientes te calificaron'}</small></div>}
       </div>
 
       <section className="earnings-section">

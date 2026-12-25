@@ -20,5 +20,8 @@ export const miRestaurante = {
 
   getSales: (rango) => datos(api.get('/restaurant/sales', { params: rango })),
   getSettlements: (page = 1) => datos(api.get('/restaurant/settlements', { params: { page } })),
-  getSettlement: (id) => datos(api.get(`/restaurant/settlements/${id}`))
+  getSettlement: (id) => datos(api.get(`/restaurant/settlements/${id}`)),
+
+  getReviews: (page = 1) => datos(api.get('/restaurant/reviews', { params: { page } })),
+  replyReview: (id, reply) => datos(api.post(`/restaurant/reviews/${id}/reply`, { reply }))
 };

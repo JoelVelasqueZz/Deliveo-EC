@@ -38,5 +38,9 @@ export const adminService = {
 
   // Efectivo de los repartidores: se salda la lista exacta de pedidos que se ve en pantalla
   getCourierCash: async () => (await api.get('/admin/couriers/cash')).data,
-  receiveCourierCash: async (courierId, orderIds) => (await api.post(`/admin/couriers/${courierId}/cash`, { order_ids: orderIds })).data
+  receiveCourierCash: async (courierId, orderIds) => (await api.post(`/admin/couriers/${courierId}/cash`, { order_ids: orderIds })).data,
+
+  // Reclamos: se aprueban con un cupón o se rechazan con una explicación
+  getIssues: async (filtros) => (await api.get('/admin/issues', { params: filtros })).data,
+  resolveIssue: async (id, decision) => (await api.post(`/admin/issues/${id}/resolve`, decision)).data
 };

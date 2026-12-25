@@ -4,6 +4,7 @@ const orderController = require('../controladores/pedidos');
 const authMiddleware = require('../intermediarios/verificar-sesion');
 const { isAdminOrDelivery, authorize } = require('../intermediarios/verificar-rol');
 const { MAXIMO } = require('../servicios/comprobantes');
+const despues = require('../controladores/despues-de-la-entrega');
 
 router.use(authMiddleware);
 
@@ -36,5 +37,12 @@ router.post('/:id/pin', orderController.renewPin);
 // Comprobante de transferencia: el cuerpo es el archivo tal cual
 router.put('/:id/receipt', express.raw({ type: () => true, limit: MAXIMO }), orderController.uploadReceipt);
 router.get('/:id/receipt', orderController.getReceipt);
+
+// Después de la entrega
+router.post('/:id/review', despues.createReview);
+router.post('/:id/issue', despues.createIssue);
+router.put('/:id/issue/photo', express.raw({ type: () => true, limit: MAXIMO }), despues.uploadIssuePhoto);
+router.get('/:id/issue/photo', despues.getIssuePhoto);
+router.get('/:id/repeat', despues.repeatOrder);
 
 module.exports = router;

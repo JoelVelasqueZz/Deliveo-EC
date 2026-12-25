@@ -30,7 +30,7 @@ function todasLasRutas(backend) {
 const PUBLICAS = [
   /^POST \/api\/auth\/(register|login|refresh-token|logout|google\/exchange)$/, /^GET \/api\/auth\/google(\/callback)?$/,
   /^POST \/api\/auth\/2fa\/(generate|verify)$/, /^POST \/api\/auth\/totp\/verify$/, /^POST \/api\/auth\/password-reset\/(request|verify|reset)$/,
-  /^GET \/api\/menu\/(categories|products|restaurants)/, /^POST \/api\/payments\/webhook$/,
+  /^GET \/api\/menu\/(categories|products|restaurants)/, /^GET \/api\/reviews$/, /^POST \/api\/payments\/webhook$/,
 ];
 const esPublica = (r) => PUBLICAS.some((p) => p.test(`${r.metodo} ${r.ruta}`));
 const soloAdmin = (r) => /^\/api\/(admin|reports|users|menu\/admin|auth\/admin)(\/|$)/.test(r.ruta) || r.ruta.endsWith('/refund');

@@ -111,17 +111,18 @@ const avisar = async (order, evento, previo) => {
   enviarCorreo(order, evento, titulo, mensaje).catch((error) => console.error('Error al enviar el correo del pedido:', error.message));
 };
 
-const avisarComprobante = async (order) => {
+/** Un aviso en la app para cada administrador. Tampoco lanza errores. */
+const avisarAdministradores = async (tipo, titulo, mensaje, order, url) => {
   try {
     const { ids } = await pedir('auth', '/administradores');
-    await Promise.all(ids.map((id) => crearNotificacion(
-      id, 'receipt_uploaded', '📎 Comprobante por revisar',
-      `Pedido #${numero(order.id)}: revisa el comprobante de ${dolares(order.total)} y confirma el pago`, order.id, `/orders/${order.id}`
-    )));
+    await Promise.all(ids.map((id) => crearNotificacion(id, tipo, titulo, `Pedido #${numero(order.id)}: ${mensaje}`, order.id, url)));
   } catch (error) {
-    console.error('Error al avisar del comprobante:', error.message);
+    console.error('Error al avisar a los administradores:', error.message);
   }
 };
+const avisarComprobante = (order) => avisarAdministradores('receipt_uploaded', '📎 Comprobante por revisar',
+  `revisa el comprobante de ${dolares(order.total)} y confirma el pago`, order, `/orders/${order.id}`);
+const avisarReclamo = (order) => avisarAdministradores('issue_opened', '📣 Reclamo por revisar', 'el cliente dice que algo faltó o vino mal', order, '/admin/issues');
 
 /** Un aviso suelto en la app. Tampoco lanza errores. */
 const notificar = async (userId, tipo, titulo, mensaje, order, url = `/orders/${order.id}`) => {
@@ -129,4 +130,4 @@ const notificar = async (userId, tipo, titulo, mensaje, order, url = `/orders/${
     .catch((error) => console.error('Error al crear la notificación:', error.message));
 };
 
-module.exports = { avisar, avisarComprobante, notificar };
+module.exports = { avisar, avisarComprobante, avisarReclamo, notificar };

@@ -5,6 +5,7 @@ const authMiddleware = require('../intermediarios/verificar-sesion');
 const { suRestaurante } = require('../intermediarios/alcance');
 const cupones = require('../controladores/cupones-gestion');
 const dinero = require('../controladores/liquidaciones');
+const despues = require('../controladores/despues-de-la-entrega');
 
 // Todo lo de aquí es del restaurante de la cuenta que entra
 router.use(authMiddleware);
@@ -24,5 +25,8 @@ router.patch('/coupons/:id', cupones.updateCoupon);
 router.get('/sales', dinero.getSales);
 router.get('/settlements', dinero.getMySettlements);
 router.get('/settlements/:id', dinero.getSettlement);
+
+router.get('/reviews', despues.getMyReviews);
+router.post('/reviews/:id/reply', despues.replyReview);
 
 module.exports = router;

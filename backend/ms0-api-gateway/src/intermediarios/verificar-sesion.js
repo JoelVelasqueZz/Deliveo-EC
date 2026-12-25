@@ -10,6 +10,7 @@ const RUTAS_PUBLICAS = [
   ['GET', /^\/api\/auth\/google(\/callback)?$/],
   ['POST', /^\/api\/auth\/google\/exchange$/],
   ['GET', /^\/api\/menu\/(?!(admin|mine)(\/|$))/],
+  ['GET', /^\/api\/reviews$/],
   ['POST', /^\/api\/payments\/webhook$/]
 ];
 
