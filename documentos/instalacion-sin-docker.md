@@ -2,7 +2,7 @@
 
 Para probar el proyecto basta con [Docker](../README.md#cómo-ejecutarlo-con-docker). Esta instalación hace falta para cambiar el código, usar las apps en un celular o poner tus credenciales.
 
-Para cambiar el código, usar las apps o poner tus credenciales. Los comandos son para PowerShell, en Windows, y se ejecutan desde la carpeta del proyecto. En Mac o Linux es más fácil usar Docker.
+Los comandos son para PowerShell, en Windows, y se ejecutan desde la carpeta del proyecto. En Mac o Linux es más fácil usar Docker.
 
 **Necesitas:**
 
