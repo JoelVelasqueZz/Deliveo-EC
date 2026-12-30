@@ -63,7 +63,7 @@ El cálculo está solo en `backend/ms3-pedidos/src/servicios/precios.js`. Cada p
 
 ## Pruebas
 
-Con la aplicación instalada [sin Docker](../README.md#instalarla-sin-docker), desde la carpeta del proyecto:
+Con la aplicación instalada [sin Docker](instalacion-sin-docker.md), desde la carpeta del proyecto:
 
 ```powershell
 node pruebas/ejecutar.js

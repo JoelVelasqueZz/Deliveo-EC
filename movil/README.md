@@ -10,7 +10,7 @@ Apps hechas en Flutter que usan el mismo backend que la web, por el gateway. Lo 
 
 ## Instalar en un celular
 
-Hace falta [Flutter](https://docs.flutter.dev/get-started/install) 3.44 o posterior, el SDK de Android y los servicios encendidos en la computadora, como explica el [README principal](../README.md).
+Hace falta [Flutter](https://docs.flutter.dev/get-started/install) 3.44 o posterior, el SDK de Android y los servicios encendidos en la computadora, como explica [instalarlo sin Docker](../documentos/instalacion-sin-docker.md).
 
 1. En el celular, abre **Ajustes > Acerca del teléfono** y toca siete veces **Número de compilación**. Luego, en **Opciones para desarrolladores**, activa **Depuración por USB**.
 2. Conéctalo con el cable y, desde la carpeta del proyecto, une el celular a tu computadora. Acepta el aviso que sale en el celular y espera a que diga `listo`:
@@ -35,7 +35,7 @@ Para quitarlas: `adb uninstall ec.deliveo.cliente` y `adb uninstall ec.deliveo.r
 
 ## Usarlas por el wifi, sin cable
 
-Enciende la computadora con `iniciar-deliveo.bat`, como explica el [README principal](../README.md#usarla-en-el-wifi-de-casa), y compila cada app con la dirección que muestra:
+Enciende la computadora con `iniciar-deliveo.bat`, como explica el [README principal](../documentos/instalacion-sin-docker.md#usarla-en-el-wifi-de-casa), y compila cada app con la dirección que muestra:
 
 ```powershell
 flutter build apk --release --target-platform android-arm,android-arm64 --dart-define=SERVIDOR=192.168.1.5
