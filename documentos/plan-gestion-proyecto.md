@@ -1623,4 +1623,4 @@ used
 
 *Fin del documento. Versión 1.0 — Plan de Gestión de Proyecto Deliveo EC*  
 *Documento generado el 14 de mayo de 2026*  
-*Todos los derechos reservados — Proyecto Académico — Programación Web, 6to Semestre*
+*Proyecto Académico — Programación Web, 6to Semestre*

@@ -31,7 +31,7 @@ El usuario `deliveo_pruebas` solo sirve para las pruebas: crea y borra bases `de
 
 ## Los datos de demostración
 
-`demo.js` escribe en las cuatro bases a la vez y no envía ningún correo. Los comandos están en el [README principal](../README.md#renovar-o-borrar-los-datos-de-ejemplo). Así se asegura de no tocar lo demás:
+`demo.js` escribe en las cuatro bases a la vez y no envía ningún correo. Los comandos están en [datos, cuentas y correos](../documentos/uso.md#renovar-o-borrar-los-datos-de-ejemplo). Así se asegura de no tocar lo demás:
 
 - **Sabe qué es suyo.** Todos sus identificadores terminan en `dec0de301e00`, y los de las cuentas para entrar en `dec0de301eac`. Solo borra filas con esas marcas.
 - **Compara antes de guardar.** Toma una huella de todas las filas ajenas al empezar y otra al terminar. Si alguna cambió, no guarda nada. La única excepción es el contador de usos de los cupones, que suma al crear y resta al deshacer.
